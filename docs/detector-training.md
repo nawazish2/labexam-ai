@@ -14,7 +14,7 @@ Train on problem-matched data: human and AI code for the same kinds of problems,
 | [deepmind/code\_contests](https://huggingface.co/datasets/deepmind/code_contests) | Human code with English problem descriptions | C++, Python, Java | The `solutions` field (correct human solutions) | CC BY 4.0 |
 | [SemEval-2026 Task 13, subtask A](https://huggingface.co/datasets/DaniilOr/SemEval-2026-Task13) | AI code from many generators (Qwen2.5-Coder, CodeLlama, Phi-3, StarCoder, Yi-Coder, CodeGemma, Granite and more) | C++, Python, Java | Machine-generated rows. Use its human rows only if the task paper confirms they come from before 2022 | Apache-2.0 |
 | [CoDet-M4](https://huggingface.co/datasets/DaniilOr/CoDET-M4) | AI code from CodeLlama, Llama 3.1, CodeQwen 1.5, Nxcode and GPT-4o, plus human code | Python, Java, C++ | AI rows, and human rows from CodeForces and CodeSearchNet (2019). Skip its LeetCode human rows, which have no dates | MIT |
-| Your own lab-style AI samples | AI code that looks like what students would paste in a lab exam | Your lab languages | About 3,000 samples: Qwen2.5-Coder and one other open model, prompted with CodeNet and code\_contests descriptions and your lab problems, with "write like a beginner student" style prompts | Yours |
+| Your own lab-style AI samples | AI code that looks like what students would paste in a lab exam | C++, Java, Python | About 3,000 samples: Qwen2.5-Coder and one other open model, prompted with CodeNet and code\_contests descriptions and your lab problems, with "write like a beginner student" style prompts | Yours |
 
 **For testing only** (never used in training):
 
@@ -47,7 +47,7 @@ Setup, once:
 
 Data quality decides the result more than the model does. Run these steps in this order in `01_build_dataset.ipynb`, and print the row count after each one, because those counts go into the report.
 
-1. **Keep only lab-like code.** Your lab languages only, 10 to 150 lines, code that parses (tree-sitter) or compiles (`gcc -fsyntax-only` for C/C++). Drop files that are mostly input/output boilerplate.
+1. **Keep only lab-like code.** C++, Java and Python only (the lab's languages), 10 to 150 lines, code that parses (tree-sitter) or compiles (`g++ -fsyntax-only` for C++). Drop files that are mostly input/output boilerplate.
 2. **Strip LLM leftovers from AI rows.** Remove markdown code fences and lines like "Here is the solution". Otherwise the model learns to spot the fences.
 3. **Normalise both classes the same way.** Remove comments, then format with clang-format (C/C++), black (Python) or google-java-format (Java). Keep the raw version in a second column for one comparison run.
 4. **Remove duplicates.** First exact duplicates on the normalised code, then near-duplicates with MinHash (the `datasketch` library, token 5-grams, similarity 0.8 or higher). Run it across all sources together, so the same program never lands in both train and test. Code that appears in both the human and AI sets is dropped: those are the trivial programs where nobody can tell, and they belong in the false-flag discussion, not in training.
@@ -113,7 +113,8 @@ One in-distribution score is not enough; examiners trust a detector that is test
 
 Tick these before calling the detector done. Dates match the tracker in [plan.md](plan.md).
 
-- [ ] Lab languages confirmed, datasets downloaded (26 to 29 Oct)
+- [x] Lab languages confirmed: C++, Java, Python
+- [ ] Datasets downloaded (26 to 29 Oct)
 - [ ] Pipeline run, counts after every step recorded in the data card (by 1 Nov)
 - [ ] Own lab-style AI samples generated and passed through the same pipeline (by 1 Nov)
 - [ ] No problem and no near-duplicate shared between train, validation and test

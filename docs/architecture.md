@@ -16,7 +16,7 @@ The web part uses Vite + React instead of Next.js: the app sits behind a login, 
 | Backend | FastAPI + SQLAlchemy + Alembic + PostgreSQL | API, database, migrations, WebSockets for the live timer |
 | Auth | JWT + argon2 password hashing | Teacher and student logins |
 | Slow jobs | FastAPI BackgroundTasks (Redis + RQ only if needed) | Variants, viva scoring, detector runs |
-| Code runner | go-judge in Docker (GCC, G++, Python) | Hidden tests, variant checks and viva output checks. Chosen over Judge0, whose latest release needs cgroup v1 and fails on Docker Desktop and current Linux |
+| Code runner | go-judge in Docker (G++, OpenJDK 21, Python 3, and GCC for C) | Hidden tests, variant checks and viva output checks. Chosen over Judge0, whose latest release needs cgroup v1 and fails on Docker Desktop and current Linux |
 | AI | Ollama (Qwen2.5-Coder), faster-whisper, AI-code detector (UniXcoder, ModernBERT or Qwen2.5-Coder-1.5B, whichever wins) | Variants and viva questions, transcription, detection |
 | Testing and CI | pytest, one Playwright end-to-end test, Ruff, oxlint, GitHub Actions | Checks on every pull request |
 | Deploy | Docker Compose + nginx | One command to start everything on one laptop, offline |
