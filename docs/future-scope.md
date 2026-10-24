@@ -39,6 +39,6 @@ The viva works on its own. For a physics, circuits, chemistry or workshop practi
 - **Language packs:** one sandbox image per department (a CS pack, an ECE pack with Icarus Verilog and Octave), so each image stays small.
 - **College login and gradebook:** connect to Moodle or another LMS through LTI 1.3, so students sign in with college accounts and marks go straight to the gradebook.
 - **Shared problem banks:** departments, or several colleges, share reviewed base problems and variants.
-- **Viva in Hindi or Punjabi:** Whisper and Qwen both handle several Indian languages, so students could answer in the language they think in.
+- **Viva in Hindi or Punjabi:** Whisper already transcribes both, and with a multilingual LLM for the questions, students could answer in the language they think in.
 - **Typed viva:** for students who can't speak or are in a noisy lab.
 - **Hosted version:** one server for many colleges, each college's data kept separate.
