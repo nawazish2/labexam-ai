@@ -1,0 +1,3 @@
+# Run package scripts (vite, tsc, oxlint) with the Bun runtime, so Node.js is never needed.
+[run]
+bun = true
