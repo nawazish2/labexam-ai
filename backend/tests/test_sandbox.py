@@ -154,3 +154,49 @@ def test_java_heap_exhaustion_is_a_memory_limit():
     result = client.run("java", "public class Main {}")
 
     assert result.status == "Memory Limit Exceeded"
+
+
+def test_tests_compile_once_and_run_once_per_input():
+    seen, deleted = [], []
+    responses = [accepted(fileIds={"main": "BIN1"}), accepted("5\n"), accepted("30\n")]
+    client = SandboxClient("http://sandbox", transport=fake_go_judge(responses, seen, deleted))
+
+    batch = client.run_tests("cpp", "int main(){}", ["2 3\n", "10 20\n"], time_limit_ms=500)
+
+    assert batch.compile_error is None
+    assert [run.stdout for run in batch.runs] == ["5\n", "30\n"]
+    assert len(seen) == 3
+    assert [request["cmd"][0]["files"][0] for request in seen[1:]] == [
+        {"content": "2 3\n"},
+        {"content": "10 20\n"},
+    ]
+    assert all(request["cmd"][0]["cpuLimit"] == 500_000_000 for request in seen[1:])
+    assert deleted == ["BIN1"]
+
+
+def test_tests_that_dont_compile_are_not_run():
+    seen, deleted = [], []
+    failed = {
+        "status": "Nonzero Exit Status",
+        "exitStatus": 1,
+        "files": {"stdout": "", "stderr": "error: expected ';'"},
+    }
+    client = SandboxClient("http://sandbox", transport=fake_go_judge([failed], seen, deleted))
+
+    batch = client.run_tests("cpp", "int main() { return 0 }", ["1\n", "2\n"])
+
+    assert batch.compile_error.status == "Compile Error"
+    assert batch.runs == []
+    assert len(seen) == 1
+
+
+def test_the_compiled_program_is_deleted_even_if_a_run_fails():
+    seen, deleted = [], []
+    broken = {"status": "Internal Error", "error": "out of disk"}
+    responses = [accepted(fileIds={"main": "BIN1"}), accepted("5\n"), broken]
+    client = SandboxClient("http://sandbox", transport=fake_go_judge(responses, seen, deleted))
+
+    with pytest.raises(SandboxError, match="out of disk"):
+        client.run_tests("c", "int main(){}", ["1\n", "2\n", "3\n"])
+
+    assert deleted == ["BIN1"]

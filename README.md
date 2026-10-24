@@ -64,7 +64,7 @@ docker compose exec api python -m app.users demo
 
 Open http://localhost:5173 and sign in as the demo teacher (`teacher@example.com`) or the demo student (`9990001`), both with the password `labexam-demo`. The System status card should show three green **Running** badges.
 
-Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api web`.
+Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api worker web`.
 
 ### Everyday commands
 
@@ -75,6 +75,7 @@ Same commands on both laptops, from the repo folder:
 | Backend lint and tests | `docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"` |
 | Frontend lint and build | `docker compose exec web sh -c "bun run lint && bun run build"` |
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
+| Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |

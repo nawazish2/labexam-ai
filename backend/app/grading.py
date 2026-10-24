@@ -1,0 +1,205 @@
+"""Grading: compile a submission once in the sandbox, run it on every test of its variant and
+store how it did on each. Marks are the share of hidden tests passed, out of 10; sample tests
+are run too, so students and teachers can see them, but never count.
+
+Run `python -m app.grading` while the worker is running to check grading end to end.
+"""
+
+import sys
+import time
+import uuid
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app import jobs
+from app.db import SessionLocal
+from app.models import (
+    Job,
+    JobKind,
+    JudgeResult,
+    Problem,
+    Role,
+    Submission,
+    SubmissionKind,
+    SubmissionStatus,
+    TestCase,
+    User,
+    Variant,
+    Verdict,
+    utcnow,
+)
+from app.sandbox import HELLO, RunResult, SandboxClient, SandboxError
+
+# How much of each program's output is kept for the review page
+OUTPUT_KEPT = 4000
+COMPILE_OUTPUT_KEPT = 8000
+
+VERDICTS = {
+    "Time Limit Exceeded": Verdict.time_limit,
+    "Memory Limit Exceeded": Verdict.memory_limit,
+    "Output Limit Exceeded": Verdict.output_limit,
+}
+
+
+def same_output(actual: str, expected: str) -> bool:
+    """The same words and numbers in the same order. Spaces, tabs, line breaks and blank lines
+    don't matter, so nobody loses marks over formatting."""
+    return actual.split() == expected.split()
+
+
+def verdict(run: RunResult, expected_output: str) -> Verdict:
+    if run.ok:
+        return Verdict.passed if same_output(run.stdout, expected_output) else Verdict.wrong_answer
+    # Anything else (a crash, a non-zero exit, a signal) is the program's own error
+    return VERDICTS.get(run.status, Verdict.runtime_error)
+
+
+def submit(
+    db: Session, variant: Variant, user: User, kind: SubmissionKind, language: str, source: str
+) -> Submission:
+    """Saves a submission and queues it for grading when the caller commits."""
+    submission = Submission(
+        variant=variant, user_id=user.id, kind=kind, language=language, source=source
+    )
+    db.add(submission)
+    db.flush()
+    jobs.enqueue(db, JobKind.grade, submission.id)
+    return submission
+
+
+def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
+    """The worker's grading job. A SandboxError is left to the worker, which tries again."""
+    submission = db.get(Submission, submission_id)
+    if submission is None:
+        return  # deleted with its problem while it waited in the queue
+    submission.status = SubmissionStatus.grading
+    db.commit()
+
+    variant = submission.variant
+    tests = variant.tests
+    try:
+        batch = sandbox.run_tests(
+            submission.language,
+            submission.source,
+            [test.input for test in tests],
+            time_limit_ms=variant.problem.time_limit_ms,
+            memory_limit_mb=variant.problem.memory_limit_mb,
+        )
+    except SandboxError:
+        submission.status = SubmissionStatus.queued  # back in line until the worker tries again
+        db.commit()
+        raise
+
+    submission.results.clear()  # grading again replaces the old results
+    hidden = [test for test in tests if not test.sample]
+    submission.total = len(hidden)
+    if batch.compile_error:
+        compiler = batch.compile_error
+        submission.status = SubmissionStatus.compile_error
+        submission.compile_output = (compiler.stderr or compiler.stdout)[:COMPILE_OUTPUT_KEPT]
+        submission.passed = 0
+    else:
+        for test, run in zip(tests, batch.runs, strict=True):
+            submission.results.append(
+                JudgeResult(
+                    test_case=test,
+                    verdict=verdict(run, test.expected_output),
+                    time_ms=run.time_ms,
+                    memory_kb=run.memory_kb,
+                    output=run.stdout[:OUTPUT_KEPT],
+                    stderr=run.stderr[:OUTPUT_KEPT],
+                )
+            )
+        submission.status = SubmissionStatus.graded
+        submission.compile_output = None
+        submission.passed = sum(
+            result.verdict == Verdict.passed and not result.test_case.sample
+            for result in submission.results
+        )
+    submission.error = None
+    submission.graded_at = utcnow()
+    db.commit()
+
+
+def gave_up(db: Session, submission_id: int, error: str) -> None:
+    """Called when grading failed for good, so the submission shows it rather than waiting."""
+    submission = db.get(Submission, submission_id)
+    if submission is not None:
+        submission.status = SubmissionStatus.failed
+        submission.error = error
+        db.commit()
+
+
+# The end-to-end check: A + B in every language, plus a wrong answer and a compile error
+CHECKS = [
+    *((language, source, SubmissionStatus.graded, 2) for language, source in HELLO.items()),
+    ("python", "a, b = map(int, input().split())\nprint(a - b)\n", SubmissionStatus.graded, 0),
+    ("cpp", "int main() { return 0 }\n", SubmissionStatus.compile_error, 0),
+]
+CHECK_TIMEOUT_S = 90
+
+
+def main() -> int:
+    with SessionLocal() as db:
+        teacher = User(
+            name="Grading check",
+            email=f"grading-check-{uuid.uuid4().hex[:8]}@example.com",
+            role=Role.teacher,
+            password_hash="!",  # no password works with this
+        )
+        variant = Variant(
+            number=0,
+            statement="Print the sum of two integers.",
+            solution=HELLO["python"],
+            solution_language="python",
+            tests=[
+                TestCase(position=0, input="2 3\n", expected_output="5\n", sample=True),
+                TestCase(position=1, input="10 20\n", expected_output="30\n"),
+                TestCase(position=2, input="-4 4\n", expected_output="0"),
+            ],
+        )
+        problem = Problem(title="A + B (grading check)", variants=[variant])
+        db.add_all([teacher, problem])
+        db.flush()
+        submissions = [
+            submit(db, variant, teacher, SubmissionKind.teacher_run, language, source)
+            for language, source, _, _ in CHECKS
+        ]
+        db.commit()
+        ids = [submission.id for submission in submissions]
+        try:
+            print(f"Queued {len(submissions)} submissions; waiting for the worker...")
+            deadline = time.monotonic() + CHECK_TIMEOUT_S
+            while time.monotonic() < deadline:
+                db.expire_all()
+                waiting = db.scalars(
+                    select(Submission.id).where(
+                        Submission.id.in_(ids),
+                        Submission.status.in_([SubmissionStatus.queued, SubmissionStatus.grading]),
+                    )
+                ).all()
+                if not waiting:
+                    break
+                time.sleep(0.5)
+            failed = False
+            for submission, (language, _, status, passed) in zip(submissions, CHECKS, strict=True):
+                ok = submission.status == status and submission.passed == passed
+                failed |= not ok
+                print(
+                    f"{language:>6}: {'ok' if ok else 'FAILED'} "
+                    f"({submission.status}, {submission.passed}/{submission.total} hidden tests)"
+                )
+            if any(s.status == SubmissionStatus.queued for s in submissions):
+                print("Nothing was graded: is the worker running? (docker compose ps worker)")
+            return 1 if failed else 0
+        finally:
+            db.rollback()
+            db.execute(delete(Job).where(Job.kind == JobKind.grade, Job.subject_id.in_(ids)))
+            db.delete(problem)
+            db.delete(teacher)
+            db.commit()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
