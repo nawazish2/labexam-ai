@@ -3,7 +3,7 @@ import { HealthCard } from '@/components/HealthCard'
 
 export function StudentDashboard() {
   return (
-    <AppShell role="Student">
+    <AppShell>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Student dashboard</h1>
         <p className="mt-1 text-muted-foreground">

@@ -117,7 +117,7 @@ Seventeen tables cover the whole system. Nawazish creates them with Alembic migr
 
 | Area | Tables | Holds |
 | --- | --- | --- |
-| People | users | Name, role (teacher or student), password hash |
+| People | users | Name, role (teacher or student), email, roll number (students sign in with it), password hash |
 | Questions | problems, variants, test\_cases | Base problem and solution, approved variants, sample and hidden tests |
 | Exams | exams, seat\_assignments, exam\_sessions | Exam time window, which variant each seat gets, each student's state and deadline |
 | Coding | code\_snapshots, submissions, judge\_results, integrity\_events | Autosaves, final code, per-test results, tab switches, pastes, fullscreen exits |
