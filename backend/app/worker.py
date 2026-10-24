@@ -1,5 +1,6 @@
 """The background worker: runs slow jobs outside the API, a few at a time. Today that is
-grading; viva questions, transcription and the AI-code detector will join it.
+grading; viva questions, transcription and the AI-code detector will join it. It also hands in
+the code of students whose time is up (app.exams.submit_overdue).
 
     python -m app.worker
 
@@ -17,13 +18,15 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import grading, jobs
+from app import exams, grading, jobs
 from app.db import SessionLocal
 from app.models import JobKind
 from app.sandbox import SandboxClient, SandboxError
 
 THREADS = 4
 POLL_SECONDS = 0.5
+# How often to look for students past their deadline
+SWEEP_SECONDS = 5
 
 log = logging.getLogger("worker")
 
@@ -80,6 +83,18 @@ def loop(handlers: dict[JobKind, Task], stop: threading.Event) -> None:
             stop.wait(5)
 
 
+def sweep(stop: threading.Event) -> None:
+    while not stop.is_set():
+        try:
+            with SessionLocal() as db:
+                handed_in = exams.submit_overdue(db)
+            if handed_in:
+                log.info("handed in %d answer(s) at the deadline", handed_in)
+        except Exception:
+            log.exception("deadline sweep error")
+        stop.wait(SWEEP_SECONDS)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per sandbox call otherwise
@@ -96,6 +111,7 @@ def main() -> None:
         threading.Thread(target=loop, args=(handlers, stop), name=f"worker-{n}")
         for n in range(THREADS)
     ]
+    threads.append(threading.Thread(target=sweep, args=(stop,), name="deadlines"))
     for thread in threads:
         thread.start()
     log.info("worker started with %d threads", THREADS)

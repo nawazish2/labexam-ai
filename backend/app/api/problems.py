@@ -12,15 +12,14 @@ from sqlalchemy.orm import Session
 
 from app.auth import Teacher
 from app.db import get_db
-from app.grading import submit
+from app.grading import check_state, solution_checks, submit
 from app.models import (
+    Exam,
     Problem,
     Submission,
     SubmissionKind,
-    SubmissionStatus,
     TestCase,
     Variant,
-    Verdict,
     utcnow,
 )
 
@@ -105,28 +104,10 @@ class ProblemSummary(BaseModel):
 
 
 def latest_checks(db: Session, variant_ids: list[int]) -> dict[int, Check]:
-    checks = db.scalars(
-        select(Submission)
-        .where(
-            Submission.variant_id.in_(variant_ids),
-            Submission.kind == SubmissionKind.solution_check,
-        )
-        .order_by(Submission.id.desc())
-    ).all()
-    latest: dict[int, Check] = {}
-    for check in checks:
-        if check.variant_id in latest:
-            continue
-        if check.status in (SubmissionStatus.queued, SubmissionStatus.grading):
-            state = "checking"
-        elif check.status == SubmissionStatus.graded and all(
-            result.verdict == Verdict.passed for result in check.results
-        ):
-            state = "passed"
-        else:
-            state = "failed"
-        latest[check.variant_id] = Check(status=state, submission_id=check.id)
-    return latest
+    return {
+        variant_id: Check(status=check_state(check), submission_id=check.id)
+        for variant_id, check in solution_checks(db, variant_ids).items()
+    }
 
 
 def problem_out(db: Session, problem: Problem) -> ProblemOut:
@@ -162,6 +143,13 @@ def has_answers(db: Session, problem: Problem) -> bool:
             )
         )
     )
+
+
+def in_exam(db: Session, problem: Problem, *, started: bool = False) -> bool:
+    query = exists().where(Exam.problem_id == problem.id)
+    if started:
+        query = query.where(Exam.started_at.is_not(None))
+    return db.scalar(select(query))
 
 
 def fill_original(variant: Variant, body: ProblemIn) -> None:
@@ -231,6 +219,11 @@ def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -
             status.HTTP_409_CONFLICT,
             "Students have answered this problem, so its tests can't change any more.",
         )
+    if in_exam(db, problem, started=True):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This problem is in an exam that has started, so it can't change any more.",
+        )
     problem.title = body.title
     problem.updated_at = utcnow()  # also when only the tests changed
     problem.time_limit_ms = body.time_limit_ms
@@ -258,6 +251,10 @@ def delete_problem(problem_id: int, teacher: Teacher, db: Db) -> Response:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Students have answered this problem, so it can't be deleted.",
+        )
+    if in_exam(db, problem):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "An exam uses this problem. Delete the exam first."
         )
     db.delete(problem)
     db.commit()
