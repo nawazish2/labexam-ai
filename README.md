@@ -12,7 +12,7 @@ B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya
 - [Architecture and design](docs/architecture.md): stack, diagrams, design rules, data model
 - [Detector training guide](docs/detector-training.md): datasets, pipeline, training, evaluation
 - [Future scope](docs/future-scope.md): how other branches (ECE, EE, Mech, Civil, BCA) could use it
-- [Tracker](https://github.com/nawazish2/labexam-ai/milestones): one issue per task, grouped by sprint
+- [Tracker](https://github.com/nawazish2/labexam-ai/milestones): one issue per task, grouped by sprint, also on the [project board](https://github.com/users/nawazish2/projects/2)
 - [Weekly log](docs/weekly-log.md): three lines each, every Sunday
 
 ## Repository layout
