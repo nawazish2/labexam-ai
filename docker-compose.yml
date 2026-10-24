@@ -1,0 +1,51 @@
+# The database, the code sandbox and the API. For day-to-day work, `docker compose up` also
+# merges docker-compose.override.yml (live reload and the web app); see README.md.
+# Every port is bound to 127.0.0.1, so nothing is reachable from the Wi-Fi until nginx is
+# added for the team trial.
+name: labexam
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-labexam}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-labexam}
+      POSTGRES_DB: ${POSTGRES_DB:-labexam}
+    ports:
+      # Set DB_PORT in .env if another Postgres on your laptop already uses 5432
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  sandbox:
+    build: ./sandbox
+    # go-judge needs privileged mode to build a locked-down container for each program.
+    # It has no login, so it must only ever be reachable from this laptop.
+    privileged: true
+    shm_size: 256m
+    ports:
+      - "127.0.0.1:5050:5050"
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labexam}:${POSTGRES_PASSWORD:-labexam}@db:5432/${POSTGRES_DB:-labexam}
+      SANDBOX_URL: http://sandbox:5050
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      sandbox:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  pgdata:

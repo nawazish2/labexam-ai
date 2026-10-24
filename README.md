@@ -1,2 +1,96 @@
-# labexam-ai
-AI-powered platform for fair and cheat-resistant lab practical exams: a unique question per student, hidden tests, and a voice viva on the student’s own code.
+# LabExam AI
+
+An AI-powered platform for fair and cheat-resistant lab practical exams. Every student gets a unique question, their code is graded on hidden tests, and then they take a short voice viva on their own code. A copy checker compares students, and an AI-code detector points the viva at code a student may not have written.
+
+**How marks work:** marks come only from the hidden tests and the viva. The detector, copy checker and integrity logs are hints for the teacher, never penalties, and the teacher signs off every final mark.
+
+B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya Gupta.
+
+## Docs
+
+- [Build plan](docs/plan.md): schedule, setup steps, who owns what, risks
+- [Architecture and design](docs/architecture.md): stack, diagrams, design rules, data model
+- [Detector training guide](docs/detector-training.md): datasets, pipeline, training, evaluation
+- [Future scope](docs/future-scope.md): how other branches (ECE, EE, Mech, Civil, BCA) could use it
+- [Tracker](https://github.com/nawazish2/labexam-ai/milestones): one issue per task, grouped by sprint, also on the [project board](https://github.com/users/nawazish2/projects/2)
+- [Weekly log](docs/weekly-log.md): three lines each, every Sunday
+
+## Repository layout
+
+| Folder | What lives there |
+| --- | --- |
+| `backend/` | FastAPI app, database models and migrations, sandbox client |
+| `frontend/` | React app (Vite, TypeScript, Tailwind, shadcn/ui) |
+| `sandbox/` | The code sandbox image that runs student programs |
+| `detector/` | AI-code detector notebooks and model code |
+| `docs/` | Plan, architecture, results, screenshots, report material |
+| `data/` | Local data only; nothing here is committed |
+
+## Run it on your laptop
+
+Everything runs in Docker, so the app behaves the same on the Mac and on Windows, and you don't need Python or Node installed to run it. The images are built for both Intel/AMD and Apple Silicon.
+
+### One-time setup
+
+**Mac (OrbStack).** Install [OrbStack](https://orbstack.dev) (a lighter, faster replacement for Docker Desktop on macOS) and Git (`xcode-select --install`), then clone the repo anywhere.
+
+**Windows (Docker Desktop + WSL2).**
+
+1. In PowerShell as administrator, run `wsl --install`, restart, and create your Ubuntu user when it asks.
+2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/). In Settings, check that "Use the WSL 2 based engine" is on, and under Resources > WSL integration turn on Ubuntu.
+3. Open the **Ubuntu** app and clone the repo inside Linux, not on `C:\`. Docker reads files much faster there and live reload works:
+
+   ```bash
+   sudo apt update && sudo apt install -y git gh
+   gh auth login                          # sign in to GitHub in the browser
+   gh repo clone nawazish2/labexam-ai ~/labexam-ai
+   cd ~/labexam-ai && code .              # opens VS Code connected to Ubuntu
+   ```
+
+   Run every command below in the Ubuntu terminal (or VS Code's terminal), never in PowerShell.
+
+### Start it
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+The first build takes 5 to 10 minutes (it downloads the compilers and the JDK); after that it starts in seconds. Open http://localhost:5173, choose **Teacher view**, and the System status card should show three green **Running** badges.
+
+Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api web`.
+
+### Everyday commands
+
+Same commands on both laptops, from the repo folder:
+
+| To do this | Run |
+| --- | --- |
+| Backend lint and tests | `docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"` |
+| Frontend lint and build | `docker compose exec web sh -c "npm run lint && npm run build"` |
+| Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
+| Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
+| Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
+| Add an npm package | `docker compose exec web npm install <package>` |
+| Start over with an empty database | `docker compose down -v` |
+
+API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
+
+### Editor (VS Code or Cursor)
+
+Open the repo folder and accept the recommended extensions. The app runs in Docker, but the editor needs its own copy of the dependencies for autocomplete and type errors, so install them on your laptop once: `cd backend && uv sync` (needs [uv](https://docs.astral.sh/uv/getting-started/installation/)) and `cd frontend && npm install` (needs Node 22). The containers keep separate copies, so the two never clash.
+
+### If something goes wrong
+
+| Problem | Fix |
+| --- | --- |
+| "port 5432 is already allocated" | Another Postgres is running on the laptop. Set `DB_PORT=5433` in `.env` (and the port in `DATABASE_URL`). |
+| Edits don't reload on Windows | The repo is on `C:\`. Move it inside Ubuntu as above, or set `WATCH_POLLING=true` in `.env`. |
+| The sandbox shows "Internal Error" or won't start | Docker Desktop must use the WSL 2 engine. Restart Docker and run `docker compose up -d sandbox` again. |
+| Anything else | `docker compose logs <service>` shows what failed; paste it into the chat with Claude. |
+
+## How we work
+
+- `main` always runs. Work on a branch, open a pull request, and the other person reviews it before merging.
+- Write `Closes #N` in the pull request description so the task's issue closes when it merges.
+- Claude writes most of the code; you two review it, run it and test it.
