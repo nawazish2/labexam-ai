@@ -1,0 +1,34 @@
+# sandbox/
+
+The code sandbox that runs every student program: [go-judge](https://github.com/criyle/go-judge) with GCC, G++, OpenJDK 21 and Python 3 installed. The lab uses C++, Java and Python; C comes free with G++.
+
+Each program runs in its own locked-down container inside the sandbox:
+
+- no network (a connection attempt fails with "Network is unreachable")
+- only system folders such as `/bin`, `/lib` and `/usr` are visible, read-only, plus an empty working folder (`/etc/passwd` is not even there)
+- CPU time, wall time, memory and process limits per run (a fork bomb or an infinite loop is stopped)
+
+Why go-judge instead of Judge0: Judge0 1.13.1 (its latest release) needs cgroup v1, but Docker Desktop on Windows and macOS and current Linux use cgroup v2, where Judge0 fails with "Internal Error". go-judge supports both, and it is one container instead of four.
+
+## Check it works
+
+```bash
+docker compose up -d
+docker compose exec api python -m app.sandbox
+```
+
+You should see `ok` for c, cpp, java and python. The backend talks to the sandbox through `backend/app/sandbox.py`.
+
+## Adding a language
+
+Install the compiler in `Dockerfile`, then add an entry to `LANGUAGES` in `backend/app/sandbox.py` and a hello program to `HELLO` so CI checks it.
+
+## Java notes
+
+- Students can name their class anything. The backend names the file after the public class and starts the class that has `main()`, and a `package` line works too.
+- The JVM gets 64 MB on top of the problem's memory limit (the heap itself is capped at the limit with `-Xmx`), twice the time limit, and more threads. Running out of heap is reported as "Memory Limit Exceeded".
+- `javac` writes one `.class` file per class, so the compile step packs them into `main.jar`.
+
+## Safety
+
+The sandbox runs in privileged mode (go-judge needs it to build a container per program) and has no login. `docker-compose.yml` binds it to 127.0.0.1 only. Never publish its port on the Wi-Fi; only the backend talks to it.
