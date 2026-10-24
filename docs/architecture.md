@@ -1,0 +1,150 @@
+# Architecture and design
+
+How LabExam AI is built: the stack, how the parts connect, the exam flow, the rules that keep it reliable, and how each part works. The schedule and tracker are in [plan.md](plan.md).
+
+## Tech stack
+
+The web part uses Vite + React instead of Next.js: the app sits behind a login, needs no SEO or server rendering, and FastAPI is the only backend. Install each tool only in the week its feature is built.
+
+| Layer | Tool | Used for |
+| --- | --- | --- |
+| Frontend | Vite + React + TypeScript + Tailwind, shadcn/ui | Pages and dashboard components |
+| Frontend helpers | React Router, TanStack Query, react-hook-form + zod | Pages by role, API calls, validated forms |
+| Code editor | @monaco-editor/react | Student coding, with integrity events logged |
+| Charts and audio | Recharts, browser MediaRecorder and speechSynthesis | Results charts, recording answers, reading questions aloud |
+| API types | openapi-typescript | Frontend types generated from FastAPI, so the two never drift |
+| Backend | FastAPI + SQLAlchemy + Alembic + PostgreSQL | API, database, migrations, WebSockets for the live timer |
+| Auth | JWT + argon2 password hashing | Teacher and student logins |
+| Slow jobs | FastAPI BackgroundTasks (Redis + RQ only if needed) | Variants, viva scoring, detector runs |
+| Code runner | Judge0 in Docker | Hidden tests and viva output checks |
+| AI | Ollama (Qwen2.5-Coder), faster-whisper, AI-code detector (UniXcoder, ModernBERT or Qwen2.5-Coder-1.5B, whichever wins) | Variants and viva questions, transcription, detection |
+| Testing and CI | pytest, one Playwright end-to-end test, Ruff, ESLint, GitHub Actions | Checks on every pull request |
+| Deploy | Docker Compose + nginx | One command to start everything on one laptop, offline |
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browsers["Browsers on any laptop"]
+        T["Teacher dashboard<br/>problems, variants, results"]
+        S["Student exam page<br/>Monaco editor, autosave, timer"]
+        V["Viva page<br/>voice or typed answers"]
+    end
+    subgraph Server["Server laptop · docker compose · offline"]
+        N["nginx<br/>serves the React build, forwards /api and /ws"]
+        F["FastAPI backend<br/>login, exams, grading, results, WebSocket timer"]
+        P[("PostgreSQL<br/>all data, states, jobs, audit log")]
+        W["Background worker<br/>viva questions, Whisper, scoring, AI detector, JPlag"]
+        J["Judge0 sandbox<br/>no network, time and memory limits"]
+        O["Ollama (Qwen2.5-Coder)<br/>variants, viva questions, answer scoring"]
+    end
+    T --> N
+    S -- "HTTPS and WebSocket" --> N
+    V --> N
+    N -- "/api, /ws" --> F
+    F -- writes --> P
+    W -- "jobs" --> P
+    F -- "hidden tests" --> J
+    W -- "variant checks and viva output" --> J
+    W -- prompts --> O
+```
+
+PNG copies for the report are in [diagrams/](diagrams/). Students and teachers only reach nginx and FastAPI. The background worker runs every slow AI job, and Judge0 has no network, so student code cannot reach anything else.
+
+## Exam flow
+
+```mermaid
+flowchart TB
+    subgraph Before["Before the exam"]
+        direction LR
+        B1["Base problem<br/>teacher writes problem and solution"] --> B2["LLM variants<br/>with hidden tests"]
+        B2 --> B3{"Auto-check<br/>passes own tests, similar size"}
+        B3 -- "fails: regenerate" --> B2
+        B3 --> B4["Teacher approves<br/>pool of 10 to 15, seats get variants"]
+    end
+    subgraph During["During the exam"]
+        direction LR
+        D1["Student codes<br/>own variant, saved every 10 s"] --> D2["Hidden tests<br/>Judge0 runs them, marks saved"]
+        D2 --> D3["Viva questions<br/>3 on own code, +1 if detector score high"]
+        D3 --> D4["Answers scored<br/>output checked by Judge0, rest by LLM"]
+    end
+    subgraph After["After the exam"]
+        direction LR
+        A1["Copy check<br/>JPlag compares every pair"] --> A2["Teacher review<br/>flags, transcripts, integrity logs"]
+        A2 --> A3["Overrides<br/>every change goes to the audit log"]
+        A3 --> A4["Final marks<br/>hidden tests + viva; flags never count"]
+    end
+    Before --> During
+    During --> After
+```
+
+Only the hidden tests and the viva produce marks. The detector, copy checker and integrity logs only reach the teacher's review screen, and the teacher signs off every final mark.
+
+## Design rules
+
+These ten rules are what make the system behave on demo day. Build them in from the first sprint; they are hard to add at the end.
+
+1. **The database is the only truth.** Every exam session moves through fixed states: not started, coding, submitted, viva, scored, finalised by teacher. Each state is saved in Postgres, so any page refresh or server restart resumes from the right step.
+2. **The server owns the clock.** The exam end time is stored on the server. The WebSocket timer only displays it. A late submission is rejected by the server, and the last autosave is submitted automatically at the deadline.
+3. **Autosave every 10 seconds.** Student code is saved to the server while they type. A crashed browser or laptop loses nothing; the student logs in again and continues.
+4. **Hidden tests never leave the server.** Students see only sample tests. The API never returns hidden inputs or expected outputs to a student account.
+5. **Nothing slow runs live during the exam if it can run earlier.** Variants are generated and approved days before. Ollama is warmed up before the exam starts. Viva questions are generated the moment a student submits, while hidden tests run.
+6. **Slow AI work runs as background jobs with a status.** Each job (viva questions, transcription, scoring, detection, copy check) has a row with pending, done or failed, and is retried once. The page shows "scoring..." instead of freezing.
+7. **Every AI part has a fallback, and no AI part can cut marks on its own.** See the table below. The detector, copy checker and integrity logs only raise flags for the teacher.
+8. **The teacher can override every score, and every change is logged.** An audit table records who changed what, from what, to what, and why.
+9. **The sandbox is locked down.** Judge0 runs with no network, and with time, memory and process limits per problem. Students cannot reach the database or the AI models directly; only FastAPI can.
+10. **The demo resets with one command.** `docker compose up` starts everything offline on one laptop, and a seed script creates a demo teacher, students, problems and an approved variant pool.
+
+## When something fails
+
+Every part can fail without stopping the exam. Test each fallback once before the team trial by switching that service off.
+
+| What fails | What the student or teacher sees | Fallback |
+| --- | --- | --- |
+| Browser crash or laptop restart | Logs in again, code is still there | Autosave every 10 seconds, session state in Postgres |
+| Network drops for a student | "Reconnecting..." banner, typing continues | Code kept in the browser and synced when back; deadline still enforced by the server |
+| Judge0 busy | "Running tests..." for longer | Submissions queue and run in order; nothing is lost |
+| Ollama slow or down | Viva starts with standard questions | Teacher writes 3 fallback questions per problem; the predict-output question still works through Judge0 |
+| Microphone or Whisper fails | Answer box switches to typing | Typed answers are scored the same way |
+| LLM scoring fails or looks wrong | Score shows "needs teacher review" | Teacher scores from the transcript |
+| Detector fails | No hint shown | Nothing else changes, because the hint never affects marks |
+| JPlag fails | Copy check shows "not run" | Teacher re-runs it after the exam from the dashboard |
+| Server laptop dies | Exam pauses | Restart with `docker compose up`; every session resumes from its saved state |
+
+## Data model
+
+Seventeen tables cover the whole system. Nawazish creates them with Alembic migrations in setup and adds columns as features land.
+
+| Area | Tables | Holds |
+| --- | --- | --- |
+| People | users | Name, role (teacher or student), password hash |
+| Questions | problems, variants, test\_cases | Base problem and solution, approved variants, sample and hidden tests |
+| Exams | exams, seat\_assignments, exam\_sessions | Exam time window, which variant each seat gets, each student's state and deadline |
+| Coding | code\_snapshots, submissions, judge\_results, integrity\_events | Autosaves, final code, per-test results, tab switches, pastes, fullscreen exits |
+| Viva | viva\_questions, viva\_answers | Questions with expected answers, transcripts and scores |
+| Flags | detector\_scores, similarity\_pairs | AI probability per submission, JPlag pairs above threshold |
+| Trust | jobs, score\_changes | Background job status, audit log of every teacher override |
+
+## How each part works
+
+Build the simplest version that works, then improve only what the demo or results need.
+
+**Sandbox and grading.** Send one Judge0 batch per submission, one entry per hidden test, and compare output after trimming whitespace. Marks are the share of tests passed. Set time and memory limits per problem. Run slow work with FastAPI's BackgroundTasks; add Redis + RQ only if jobs start timing out.
+
+**Problem variants.** One prompt template: base problem and solution in, JSON out (statement, solution, 8 to 10 tests). Reject a variant if its solution fails any of its own tests in Judge0, or if its lines of code or complexity (measured with the lizard tool) differ from the base by more than about 30%. The teacher approves the pool. Assign by seat grid so no two neighbours (left, right, front, back) share a variant.
+
+**Detector.** Fine-tune UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B to tell human-written from AI-written code, and keep the one that does best on unseen code. The full method is in [detector-training.md](detector-training.md).
+
+**Viva.** Give the LLM the problem and the student's code and ask for three questions: explain a part, change something, and predict the output for a new input. Judge0 runs the student's code on that input, so the third question is scored exactly. Whisper transcribes the answers and the LLM scores the other two on a 0 to 2 rubric. A high detector score adds one extra question and never changes marks. The teacher sees the transcript and can override any score.
+
+**Copy checker.** Run JPlag (it supports C, C++, Java and Python) on all submissions of an exam and show pairs above a similarity threshold to the teacher. A custom checker is not needed by 15 Nov.
+
+**Team trial.** Nawazish's laptop runs the server on shared Wi-Fi, and the two of you act as students, each running 7 or 8 sessions back to back on your own laptop or a spare one (separate browsers or incognito windows count as extra students). Run about 15 sessions of three kinds: 5 honest (write your own solution, then take the viva), 5 planted (submit AI-written code a teammate prepared that you have not studied, then try to pass the viva), and 5 copy (submit a teammate's code with small edits). A Locust script adds 30 virtual students submitting at once. Record marks, viva scores, detector scores, copy-checker flags and integrity events for every session. In the report, call it a controlled evaluation and state the limitation: the testers knew the system.
+
+**What to measure.** These five results carry the report:
+
+1. Viva catch rate on the planted cases vs the detector's false-flag rate on honest sessions
+2. Detector F1 vs MOSS and TF-IDF baselines on the held-out test set
+3. Variant fairness: pass rate and median time per variant
+4. Load test: response time with 30 simultaneous submissions
+5. Copy checker: copy sessions caught vs honest pairs wrongly flagged
