@@ -1,4 +1,5 @@
-import '@fontsource-variable/inter'
+import '@fontsource-variable/inter/opsz.css'
+import '@fontsource-variable/jetbrains-mono'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -8,12 +9,14 @@ import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { ME_KEY } from '@/lib/auth'
+import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { StudentDashboard } from '@/pages/StudentDashboard'
 import { TeacherDashboard } from '@/pages/TeacherDashboard'
 
 const router = createBrowserRouter([
-  { path: '/', element: <LoginPage /> },
+  { path: '/', element: <LandingPage /> },
+  { path: '/login', element: <LoginPage /> },
   {
     element: <RequireRole role="teacher" />,
     children: [{ path: '/teacher', element: <TeacherDashboard /> }],

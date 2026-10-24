@@ -1,11 +1,14 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+/* Light and dark follow the computer's setting; Tailwind's dark: variant uses the same media
+   query, so there is no theme switch to keep in sync. */
 
 @theme {
-  /* Inter is bundled with the app, so it looks the same on every lab computer, even offline */
+  /* Both fonts are bundled with the app, so it looks the same on every lab computer, even
+     offline. Inter's optical sizes keep big headings tight and small text readable. */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
 }
 
 @theme inline {
@@ -13,6 +16,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -32,51 +36,68 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
 }
 
+/* Neutrals carry a faint teal tint so the greys sit well next to the brand colour */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  color-scheme: light dark;
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.002 197);
+  --foreground: oklch(0.2 0.012 220);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.012 220);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.2 0.012 220);
+  --primary: oklch(0.22 0.014 220);
+  --primary-foreground: oklch(0.985 0.002 197);
+  --secondary: oklch(0.955 0.004 197);
+  --secondary-foreground: oklch(0.22 0.014 220);
+  --muted: oklch(0.955 0.004 197);
+  --muted-foreground: oklch(0.5 0.014 220);
+  --accent: oklch(0.955 0.01 190);
+  --accent-foreground: oklch(0.22 0.014 220);
   --destructive: oklch(0.577 0.245 27.325);
   --success: oklch(0.527 0.154 150.069);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.915 0.005 197);
+  --input: oklch(0.885 0.006 197);
+  --ring: oklch(0.6 0.104 185);
+  /* Teal 700 on light, teal 400 on dark */
+  --brand: oklch(0.511 0.096 186.391);
+  --brand-foreground: oklch(1 0 0);
+  --brand-soft: oklch(0.953 0.051 180.801);
+  --brand-soft-foreground: oklch(0.437 0.078 188.216);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.723 0.219 149.579);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.155 0.008 220);
+    --foreground: oklch(0.965 0.003 197);
+    --card: oklch(0.195 0.01 220);
+    --card-foreground: oklch(0.965 0.003 197);
+    --popover: oklch(0.195 0.01 220);
+    --popover-foreground: oklch(0.965 0.003 197);
+    --primary: oklch(0.965 0.003 197);
+    --primary-foreground: oklch(0.2 0.012 220);
+    --secondary: oklch(0.25 0.011 220);
+    --secondary-foreground: oklch(0.965 0.003 197);
+    --muted: oklch(0.25 0.011 220);
+    --muted-foreground: oklch(0.72 0.012 210);
+    --accent: oklch(0.26 0.018 200);
+    --accent-foreground: oklch(0.965 0.003 197);
+    --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.723 0.219 149.579);
+    --border: oklch(1 0 0 / 9%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.777 0.152 181.912);
+    --brand: oklch(0.777 0.152 181.912);
+    --brand-foreground: oklch(0.277 0.046 192.524);
+    --brand-soft: oklch(0.277 0.046 192.524);
+    --brand-soft-foreground: oklch(0.91 0.096 180.426);
+  }
 }
 
 @layer base {
@@ -84,6 +105,42 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+    /* Inter's single-storey a reads a little softer */
+    font-feature-settings: 'cv11';
+  }
+  html {
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--brand) 25%, transparent);
+  }
+}
+
+/* A faint grid that fades out from the top, with a soft teal glow: the backdrop behind the
+   landing page hero and the sign-in form */
+@utility backdrop-grid {
+  background:
+    radial-gradient(55% 45% at 50% 0%, color-mix(in oklch, var(--brand) 16%, transparent), transparent),
+    linear-gradient(to right, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px)
+      0 0 / 44px 44px,
+    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px)
+      0 0 / 44px 44px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 35%, transparent 100%);
+}
+
+/* Moving between the landing page and sign-in cross-fades instead of jumping */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

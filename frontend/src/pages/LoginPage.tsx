@@ -1,18 +1,13 @@
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 
-import { Logo } from '@/components/Logo'
+import { Brand } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
 import { HOME, useMe, useSignIn } from '@/lib/auth'
-
-const STEPS = [
-  ['A unique question', 'Neighbouring seats never get the same variant.'],
-  ['Hidden tests', 'C++, Java and Python run in a locked-down sandbox.'],
-  ['A viva on your own code', 'Three short questions, answered out loud or typed.'],
-]
 
 function problem(error: Error): string {
   if (error instanceof ApiError) {
@@ -29,6 +24,7 @@ export function LoginPage() {
   const location = useLocation()
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const passwordInput = useRef<HTMLInputElement>(null)
 
   if (me.isPending) return null
@@ -56,98 +52,86 @@ export function LoginPage() {
   const error = signIn.error ? problem(signIn.error) : null
 
   return (
-    <div className="grid min-h-svh bg-muted/40 lg:grid-cols-[11fr_10fr]">
-      <section className="hidden flex-col justify-between gap-12 bg-teal-950 px-[clamp(1.5rem,6vw,5.5rem)] py-14 text-teal-50 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <Logo onDark className="size-8" />
-          <span className="text-lg font-semibold tracking-tight">LabExam AI</span>
-        </div>
-        <div className="max-w-lg">
-          <h1 className="text-4xl leading-tight font-semibold tracking-tight xl:text-5xl">
-            Fair lab practical exams.
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-teal-100">
-            Every student gets their own question, the code is marked on hidden tests, and a short
-            viva checks that they understand what they wrote.
-          </p>
-          <ol className="mt-10 grid gap-5">
-            {STEPS.map(([title, detail], index) => (
-              <li key={title} className="flex items-start gap-3.5">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-900 text-sm font-semibold text-teal-200">
-                  {index + 1}
-                </span>
-                <span>
-                  <strong className="block font-semibold">{title}</strong>
-                  <span className="text-teal-200/80">{detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <p className="text-sm text-teal-200/80">
-          The teacher reviews and signs off every final mark.
-        </p>
-      </section>
+    <div className="relative isolate flex min-h-svh flex-col">
+      <div aria-hidden="true" className="absolute inset-0 -z-10 backdrop-grid" />
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Brand to="/" />
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+          <Link to="/" viewTransition>
+            <ArrowLeft />
+            Home
+          </Link>
+        </Button>
+      </header>
 
-      <main className="flex items-center justify-center px-6 py-12">
-        <div className="grid w-full max-w-sm gap-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <Logo />
-            <span className="font-semibold tracking-tight">LabExam AI</span>
-          </div>
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-            <p className="mt-1.5 text-muted-foreground">
-              Students use the roll number and password from their teacher.
+      {/* Top-aligned on phones, so the keyboard never covers the Sign in button */}
+      <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:pt-0">
+        <div className="w-full max-w-sm">
+          <div className="rounded-2xl border bg-card/90 p-6 shadow-xl shadow-foreground/5 backdrop-blur sm:p-8">
+            <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+            <p className="mt-1.5 text-sm text-pretty text-muted-foreground">
+              Students use their roll number and the password from their teacher.
             </p>
+
+            <form onSubmit={handleSubmit} className="mt-6 grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="username">Roll number or email</Label>
+                <Input
+                  id="username"
+                  name="username"
+                  value={login}
+                  onChange={(event) => setLogin(event.target.value)}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  autoFocus
+                  required
+                  aria-invalid={error ? true : undefined}
+                  className="h-11 bg-background"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="current-password">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="current-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    ref={passwordInput}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    enterKeyHint="go"
+                    required
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? 'sign-in-error' : undefined}
+                    className="h-11 bg-background pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    aria-label="Show password"
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+              {error && (
+                <p id="sign-in-error" role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" className="mt-1 h-11 w-full" disabled={signIn.isPending}>
+                {signIn.isPending ? 'Signing in…' : 'Sign in'}
+              </Button>
+            </form>
           </div>
-
-          <form onSubmit={handleSubmit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="login">Roll number or email</Label>
-              <Input
-                id="login"
-                name="username"
-                value={login}
-                onChange={(event) => setLogin(event.target.value)}
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                autoFocus
-                required
-                aria-invalid={error ? true : undefined}
-                className="h-11 bg-background"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                ref={passwordInput}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-                required
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'sign-in-error' : undefined}
-                className="h-11 bg-background"
-              />
-            </div>
-            {error && (
-              <p id="sign-in-error" role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button type="submit" className="h-11 w-full" disabled={signIn.isPending}>
-              {signIn.isPending ? 'Signing in…' : 'Sign in'}
-            </Button>
-          </form>
-
-          <p className="text-sm text-muted-foreground">
-            Forgot your password? Ask your teacher to reset it from the Students page.
+          <p className="mt-6 text-center text-sm text-pretty text-muted-foreground">
+            Forgot your password? Ask your teacher to reset it.
           </p>
         </div>
       </main>
