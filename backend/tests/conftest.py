@@ -7,9 +7,11 @@ from sqlalchemy.pool import StaticPool
 from app import models  # noqa: F401  (registers every table on Base.metadata)
 from app.auth import SESSION_COOKIE
 from app.db import Base, get_db
+from app.grading import grade, submit
 from app.main import app
-from app.models import Problem, Role, TestCase, User, Variant
+from app.models import Problem, Role, SubmissionKind, TestCase, User, Variant
 from app.security import create_token
+from tests.fakes import FakeSandbox
 
 
 @pytest.fixture
@@ -76,3 +78,56 @@ def as_teacher(client, sqlite_db, teacher):
     app.dependency_overrides[get_db] = lambda: sqlite_db
     client.cookies.set(SESSION_COOKIE, create_token(teacher.id))
     return client
+
+
+@pytest.fixture
+def students(sqlite_db):
+    """Four students, roll numbers 2323501 to 2323504."""
+    users = [
+        User(
+            name=f"Student {n}",
+            email=f"s{n}@college.edu",
+            roll_no=f"232350{n}",
+            role=Role.student,
+            password_hash="!",
+        )
+        for n in range(1, 5)
+    ]
+    sqlite_db.add_all(users)
+    sqlite_db.commit()
+    return users
+
+
+@pytest.fixture
+def pool_problem(sqlite_db, teacher):
+    """A + B with five variants (V0 to V4), each with one sample and two hidden tests, and
+    each solution already checked, so all five can go to students."""
+    variants = [
+        Variant(
+            number=number,
+            statement=f"V{number}: print the sum of two integers.",
+            solution="a, b = map(int, input().split())\nprint(a + b)\n",
+            solution_language="python",
+            tests=[
+                TestCase(
+                    position=0,
+                    input=f"{number} 1\n",
+                    expected_output=f"{number + 1}\n",
+                    sample=True,
+                ),
+                TestCase(position=1, input=f"{number} 20\n", expected_output=f"{number + 20}\n"),
+                TestCase(position=2, input=f"-{number} {number}\n", expected_output="0\n"),
+            ],
+        )
+        for number in range(5)
+    ]
+    problem = Problem(title="A + B", created_by=teacher.id, variants=variants)
+    sqlite_db.add(problem)
+    sqlite_db.flush()
+    for variant in variants:
+        check = submit(
+            sqlite_db, variant, teacher, SubmissionKind.solution_check, "python", variant.solution
+        )
+        sqlite_db.commit()
+        grade(sqlite_db, check.id, FakeSandbox())
+    return problem

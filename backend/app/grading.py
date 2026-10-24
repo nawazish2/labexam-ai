@@ -1,6 +1,7 @@
 """Grading: compile a submission once in the sandbox, run it on every test of its variant and
 store how it did on each. Marks are the share of hidden tests passed, out of 10; sample tests
-are run too, so students and teachers can see them, but never count.
+are run too, so students and teachers can see them, but never count. A student's practice run
+(SubmissionKind.sample_run) runs the sample tests only.
 
 Run `python -m app.grading` while the worker is running to check grading end to end.
 """
@@ -8,6 +9,8 @@ Run `python -m app.grading` while the worker is running to check grading end to 
 import sys
 import time
 import uuid
+from collections.abc import Iterable
+from typing import Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -77,7 +80,10 @@ def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
     db.commit()
 
     variant = submission.variant
-    tests = variant.tests
+    # A student's practice run only touches the sample tests, which they can see anyway; it
+    # counts those. Everything else runs every test and counts the hidden ones.
+    practice = submission.kind == SubmissionKind.sample_run
+    tests = [test for test in variant.tests if test.sample or not practice]
     try:
         batch = sandbox.run_tests(
             submission.language,
@@ -92,8 +98,7 @@ def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
         raise
 
     submission.results.clear()  # grading again replaces the old results
-    hidden = [test for test in tests if not test.sample]
-    submission.total = len(hidden)
+    submission.total = sum(test.sample == practice for test in tests)
     if batch.compile_error:
         compiler = batch.compile_error
         submission.status = SubmissionStatus.compile_error
@@ -114,12 +119,39 @@ def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
         submission.status = SubmissionStatus.graded
         submission.compile_output = None
         submission.passed = sum(
-            result.verdict == Verdict.passed and not result.test_case.sample
+            result.verdict == Verdict.passed and result.test_case.sample == practice
             for result in submission.results
         )
     submission.error = None
     submission.graded_at = utcnow()
     db.commit()
+
+
+def solution_checks(db: Session, variant_ids: Iterable[int]) -> dict[int, Submission]:
+    """The latest run of each variant's own solution against its tests, by variant id."""
+    checks = db.scalars(
+        select(Submission)
+        .where(
+            Submission.variant_id.in_(list(variant_ids)),
+            Submission.kind == SubmissionKind.solution_check,
+        )
+        .order_by(Submission.id.desc())
+    ).all()
+    latest: dict[int, Submission] = {}
+    for check in checks:
+        latest.setdefault(check.variant_id, check)
+    return latest
+
+
+def check_state(check: Submission) -> Literal["checking", "passed", "failed"]:
+    """A variant's solution must pass every test, samples included, before students get it."""
+    if check.status in (SubmissionStatus.queued, SubmissionStatus.grading):
+        return "checking"
+    if check.status == SubmissionStatus.graded and all(
+        result.verdict == Verdict.passed for result in check.results
+    ):
+        return "passed"
+    return "failed"
 
 
 def gave_up(db: Session, submission_id: int, error: str) -> None:
