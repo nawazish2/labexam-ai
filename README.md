@@ -28,7 +28,7 @@ B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya
 
 ## Run it on your laptop
 
-Everything runs in Docker, so the app behaves the same on the Mac and on Windows, and you don't need Python or Node installed to run it. The images are built for both Intel/AMD and Apple Silicon.
+Everything runs in Docker, so the app behaves the same on the Mac and on Windows, and you don't need Python or Bun installed to run it. The images are built for both Intel/AMD and Apple Silicon.
 
 ### One-time setup
 
@@ -67,18 +67,18 @@ Same commands on both laptops, from the repo folder:
 | To do this | Run |
 | --- | --- |
 | Backend lint and tests | `docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"` |
-| Frontend lint and build | `docker compose exec web sh -c "npm run lint && npm run build"` |
+| Frontend lint and build | `docker compose exec web sh -c "bun run lint && bun run build"` |
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
 | Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
-| Add an npm package | `docker compose exec web npm install <package>` |
+| Add a frontend package | `docker compose exec web bun add <package>` |
 | Start over with an empty database | `docker compose down -v` |
 
 API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
 
 ### Editor (VS Code or Cursor)
 
-Open the repo folder and accept the recommended extensions. The app runs in Docker, but the editor needs its own copy of the dependencies for autocomplete and type errors, so install them on your laptop once: `cd backend && uv sync` (needs [uv](https://docs.astral.sh/uv/getting-started/installation/)) and `cd frontend && npm install` (needs Node 22). The containers keep separate copies, so the two never clash.
+Open the repo folder and accept the recommended extensions. The app runs in Docker, but the editor needs its own copy of the dependencies for autocomplete and type errors, so install them on your laptop once: `cd backend && uv sync` (needs [uv](https://docs.astral.sh/uv/getting-started/installation/)) and `cd frontend && bun install` (needs [Bun](https://bun.sh)). The frontend uses Bun, not Node.js or npm. The containers keep separate copies, so the two never clash.
 
 ### If something goes wrong
 

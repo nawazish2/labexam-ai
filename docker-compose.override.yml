@@ -1,6 +1,6 @@
 # Development settings. `docker compose up` merges this file into docker-compose.yml, so the
 # whole app (database, sandbox, API and web app) runs in containers the same way on macOS and
-# Windows. Your edits in backend/ and frontend/ reload live; no Python or Node needed to run it.
+# Windows. Your edits in backend/ and frontend/ reload live; no Python or Bun needed to run it.
 # CI and the team trial use docker-compose.yml alone.
 services:
   api:
@@ -12,9 +12,9 @@ services:
       WATCHFILES_FORCE_POLLING: ${WATCH_POLLING:-false}
 
   web:
-    image: node:22-alpine
+    image: oven/bun:1.4.3-alpine
     working_dir: /app
-    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
+    command: sh -c "bun install --frozen-lockfile && bun run dev --host 0.0.0.0"
     environment:
       API_URL: http://api:8000
       WATCH_POLLING: ${WATCH_POLLING:-false}
