@@ -9,6 +9,7 @@ Run `uv run python -m app.sandbox` to check that C, C++, Java and Python program
 
 import re
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import httpx
@@ -143,6 +144,15 @@ class RunResult:
         return self.status == "Accepted"
 
 
+@dataclass(frozen=True)
+class Batch:
+    """A program run on several inputs. If it didn't compile, `compile_error` says why and
+    `runs` is empty; otherwise there is one run per input, in order."""
+
+    compile_error: RunResult | None
+    runs: list[RunResult]
+
+
 class SandboxError(Exception):
     """The sandbox itself failed or could not be reached; the student's code is not to blame."""
 
@@ -173,6 +183,27 @@ class SandboxClient:
         time_limit_ms: int = 2000,
         memory_limit_mb: int = 256,
     ) -> RunResult:
+        """Compile and run a program once. A compile error comes back as a "Compile Error"
+        result."""
+        batch = self.run_tests(
+            language,
+            source,
+            [stdin],
+            time_limit_ms=time_limit_ms,
+            memory_limit_mb=memory_limit_mb,
+        )
+        return batch.compile_error or batch.runs[0]
+
+    def run_tests(
+        self,
+        language: str,
+        source: str,
+        inputs: Sequence[str],
+        *,
+        time_limit_ms: int = 2000,
+        memory_limit_mb: int = 256,
+    ) -> Batch:
+        """Compile once, then run the program on each input in turn."""
         lang = _prepare(LANGUAGES[language], source, memory_limit_mb)
         copy_in: dict[str, dict[str, str]] = {lang.source_file: {"content": source}}
         cached: list[str] = []
@@ -188,21 +219,26 @@ class SandboxClient:
                     copy_out_cached=[lang.binary],
                 )
                 if compiled["status"] != "Accepted":
-                    return _result(compiled, status="Compile Error")
+                    return Batch(compile_error=_result(compiled, status="Compile Error"), runs=[])
                 file_id = compiled["fileIds"][lang.binary]
                 cached.append(file_id)
                 copy_in = {lang.binary: {"fileId": file_id}}
-            ran = self._exec(
-                lang.run_args,
-                stdin=stdin,
-                copy_in=copy_in,
-                time_limit_ms=round(time_limit_ms * lang.time_factor),
-                memory_limit_mb=memory_limit_mb + lang.extra_memory_mb,
-                process_limit=lang.process_limit,
-            )
-            if lang.out_of_memory and lang.out_of_memory in ran.get("files", {}).get("stderr", ""):
-                return _result(ran, status="Memory Limit Exceeded")
-            return _result(ran)
+            runs = []
+            for stdin in inputs:
+                ran = self._exec(
+                    lang.run_args,
+                    stdin=stdin,
+                    copy_in=copy_in,
+                    time_limit_ms=round(time_limit_ms * lang.time_factor),
+                    memory_limit_mb=memory_limit_mb + lang.extra_memory_mb,
+                    process_limit=lang.process_limit,
+                )
+                stderr = ran.get("files", {}).get("stderr", "")
+                if lang.out_of_memory and lang.out_of_memory in stderr:
+                    runs.append(_result(ran, status="Memory Limit Exceeded"))
+                else:
+                    runs.append(_result(ran))
+            return Batch(compile_error=None, runs=runs)
         finally:
             for file_id in cached:
                 self._http.delete(f"/file/{file_id}")

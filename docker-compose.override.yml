@@ -1,11 +1,21 @@
 # Development settings. `docker compose up` merges this file into docker-compose.yml, so the
-# whole app (database, sandbox, API and web app) runs in containers the same way on macOS and
+# whole app (database, sandbox, API, worker and web app) runs in containers the same way on macOS and
 # Windows. Your edits in backend/ and frontend/ reload live; no Python or Bun needed to run it.
 # CI and the team trial use docker-compose.yml alone.
 services:
   api:
     build:
       target: dev
+    volumes:
+      - ./backend:/app
+    environment:
+      WATCHFILES_FORCE_POLLING: ${WATCH_POLLING:-false}
+
+  worker:
+    build:
+      target: dev
+    # Restarts the worker when a Python file changes, like the API's --reload
+    command: ["watchfiles", "--filter", "python", "python -m app.worker", "app"]
     volumes:
       - ./backend:/app
     environment:

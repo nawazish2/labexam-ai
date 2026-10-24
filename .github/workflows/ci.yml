@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Start database, sandbox and API
+      - name: Start database, sandbox, API and worker
         run: docker compose -f docker-compose.yml up -d --build --wait
       - name: Health check
         run: |
@@ -50,6 +50,8 @@ jobs:
           grep -q '"status":"ok"' health.json
       - name: Run C, C++, Java and Python in the sandbox
         run: docker compose exec -T api python -m app.sandbox
+      - name: Grade A + B in every language through the worker
+        run: docker compose exec -T api python -m app.grading
       - name: Start the dev setup (live reload API and web app)
         run: docker compose up -d --build --wait
       - name: Web app forwards to the API
