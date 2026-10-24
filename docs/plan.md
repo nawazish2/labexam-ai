@@ -20,7 +20,7 @@ Finish these before writing any feature code. Nawazish owns steps 1 to 6; both o
 3. **Docker and the code sandbox:** install OrbStack on Nawazish's Mac and Docker Desktop with WSL2 on Sharanjit's Windows laptop (steps in the README). Build the go-judge sandbox image, then run a C++, a Java and a Python program through it and confirm the output comes back.
 4. **Postgres:** add a Postgres service to one root `docker-compose.yml` beside the sandbox, so `docker compose up` starts everything.
 5. **FastAPI skeleton:** a `/health` route, SQLAlchemy plus Alembic for migrations, and a `.env.example`. First tables: users (teacher, student), problems, variants, test cases, exams, submissions, viva sessions.
-6. **Frontend skeleton:** `npm create vite@latest` with the React + TypeScript template, then add Tailwind, shadcn/ui, React Router and TanStack Query. Build a login page, and empty teacher and student dashboards that call `/health`.
+6. **Frontend skeleton:** `bun create vite` with the React + TypeScript template, then add Tailwind, shadcn/ui, React Router and TanStack Query. Build a login page, and empty teacher and student dashboards that call `/health`.
 7. **Each laptop:** check RAM and GPU. Ollama with Qwen2.5-Coder 7B needs about 8 GB RAM; if no laptop can run it, use the 1.5B or 3B model for development and the strongest laptop for the demo. Detector training runs on free Kaggle or Colab GPUs.
 8. **Team habits:** one 20 minute call every Monday and Thursday, the [GitHub Issues tracker](https://github.com/nawazish2/labexam-ai/milestones), and a `docs/weekly-log.md` where each person adds three lines per week. The log feeds the report later.
 
