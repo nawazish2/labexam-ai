@@ -17,7 +17,7 @@ Finish these before writing any feature code. Nawazish owns steps 1 to 6; both o
 1. **Repo:** create one GitHub repo `labexam-ai` and add Sharanjit as a collaborator. Use a monorepo layout:
    - `backend/` (FastAPI), `frontend/` (Vite + React), `detector/` (training notebooks and model code), `sandbox/` (code sandbox image), `docs/` (report drafts, diagrams), `data/` (gitignored, with a README saying where data lives).
 2. **Branch rules:** `main` always runs. Each person works on a branch and merges by pull request that one teammate reviews.
-3. **Docker and the code sandbox:** install Docker Desktop (WSL2 on Windows). Build the go-judge sandbox image, then run a C, a C++ and a Python program through it and confirm the output comes back.
+3. **Docker and the code sandbox:** install OrbStack on Nawazish's Mac and Docker Desktop with WSL2 on Sharanjit's Windows laptop (steps in the README). Build the go-judge sandbox image, then run a C++, a Java and a Python program through it and confirm the output comes back.
 4. **Postgres:** add a Postgres service to one root `docker-compose.yml` beside the sandbox, so `docker compose up` starts everything.
 5. **FastAPI skeleton:** a `/health` route, SQLAlchemy plus Alembic for migrations, and a `.env.example`. First tables: users (teacher, student), problems, variants, test cases, exams, submissions, viva sessions.
 6. **Frontend skeleton:** `npm create vite@latest` with the React + TypeScript template, then add Tailwind, shadcn/ui, React Router and TanStack Query. Build a login page, and empty teacher and student dashboards that call `/health`.
@@ -119,10 +119,10 @@ If sprint 2 slips, cut down to this and still have a complete story. Decide on 5
 | LLM variants fail their own tests | The auto-check rejects them; keep the teacher's base problem plus hand-edited variants as backup |
 | Not enough AI-written samples | Generate more with several LLMs and prompt styles by 1 Nov; aim for at least 2,000 per class |
 | Too few laptops for the trial | Use several browsers or incognito windows per laptop; each one counts as a student session |
-| Sandbox trouble on Windows | go-judge works with Docker Desktop's cgroup v2; if it still fails, run the stack in WSL2 or on one Linux laptop that everyone calls over the network |
+| Setup differs between the Mac and Windows | Everything runs in Docker with the same `docker compose up` on both, the repo lives inside WSL2 on Windows, and CI checks the setup on every pull request. If Windows still fails, run the stack on the Mac and call it over the network |
 
 **Open questions for you:**
 
 - [ ] Does your college have a review before 15 Nov? If so, show the latest sprint checkpoint
-- [ ] Which languages students write in the lab (C, C++, Python, Java)? Start with one or two
+- [x] Lab languages: C++, Java and Python (C works too). The sandbox runs all four.
 - [ ] How many laptops can the team bring for the trial (2 or 3 besides the server is enough)?
