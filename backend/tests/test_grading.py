@@ -157,3 +157,15 @@ def test_a_submission_deleted_while_queued_is_skipped(sqlite_db, variant, teache
     grade(sqlite_db, submission.id, sandbox)
 
     assert sandbox.calls == []
+
+
+def test_a_practice_run_uses_the_sample_tests_only(sqlite_db, variant, teacher):
+    run = submit(sqlite_db, variant, teacher, SubmissionKind.sample_run, "python", SOURCE)
+    sqlite_db.commit()
+    sandbox = FakeSandbox()
+
+    grade(sqlite_db, run.id, sandbox)
+
+    assert sandbox.calls[0]["inputs"] == ["2 3\n"]
+    assert (run.passed, run.total) == (1, 1)
+    assert [result.test_case.sample for result in run.results] == [True]

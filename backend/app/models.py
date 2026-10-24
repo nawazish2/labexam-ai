@@ -1,10 +1,11 @@
-"""Database tables. The full list of 17 is in docs/architecture.md; each one is added with the
+"""Database tables. The full list of 16 is in docs/architecture.md; each one is added with the
 feature that needs it, through an Alembic migration."""
 
 import enum
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     Enum,
@@ -111,6 +112,7 @@ class SubmissionKind(enum.StrEnum):
     answer = "answer"  # a student's answer in an exam
     solution_check = "solution_check"  # a variant's own solution run against its tests
     teacher_run = "teacher_run"  # any code a teacher tries against a variant
+    sample_run = "sample_run"  # a student trying their code on the sample tests only
 
 
 class SubmissionStatus(enum.StrEnum):
@@ -220,3 +222,116 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Exam(Base):
+    """A timed lab exam on one problem. Each seated student gets the variant their seat picks
+    (see app/exams.py), so neighbours never share one."""
+
+    __tablename__ = "exams"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    # An exam keeps its problem: the problem can't be deleted while an exam uses it
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="RESTRICT"))
+    duration_minutes: Mapped[int] = mapped_column(Integer)
+    languages: Mapped[list[str]] = mapped_column(JSON)
+    # The lab's seat grid: rows are lettered from A at the front, seats numbered from 1
+    rows: Mapped[int] = mapped_column(Integer)
+    cols: Mapped[int] = mapped_column(Integer)
+    # Shifts which variant the first seat gets, chosen at random per exam
+    variant_offset: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when the teacher starts the exam; the server's clock is the only one that counts
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    problem: Mapped[Problem] = relationship()
+    sessions: Mapped[list["ExamSession"]] = relationship(
+        back_populates="exam",
+        cascade="all, delete-orphan",
+        order_by="[ExamSession.seat_row, ExamSession.seat_col]",
+    )
+
+
+class SessionState(enum.StrEnum):
+    not_started = "not_started"
+    coding = "coding"
+    submitted = "submitted"
+    viva = "viva"
+    scored = "scored"
+    finalised = "finalised"  # the teacher signed off the marks
+
+
+class ExamSession(Base):
+    """One student in one exam: their seat and variant, where they are in the exam, their
+    deadline, and the code they last saved. Kept in the database so a refresh, a crashed
+    laptop or a server restart picks up exactly where the student was."""
+
+    __tablename__ = "exam_sessions"
+    __table_args__ = (
+        UniqueConstraint("exam_id", "student_id"),
+        UniqueConstraint("exam_id", "seat_row", "seat_col"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    seat_row: Mapped[int] = mapped_column(Integer)
+    seat_col: Mapped[int] = mapped_column(Integer)
+    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id", ondelete="RESTRICT"))
+    state: Mapped[SessionState] = mapped_column(
+        Enum(SessionState, name="session_state"), default=SessionState.not_started
+    )
+    # The exam's end, plus any extra time the teacher gave this student
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Submitted by the server at the deadline rather than by the student
+    auto_submitted: Mapped[bool] = mapped_column(Boolean, default=False)
+    language: Mapped[str | None] = mapped_column(String(10))
+    code: Mapped[str | None] = mapped_column(Text)
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The graded answer; empty if the student submitted no code
+    submission_id: Mapped[int | None] = mapped_column(
+        ForeignKey("submissions.id", ondelete="SET NULL")
+    )
+
+    exam: Mapped[Exam] = relationship(back_populates="sessions")
+    student: Mapped[User] = relationship()
+    variant: Mapped[Variant] = relationship()
+    submission: Mapped[Submission | None] = relationship()
+
+
+class CodeSnapshot(Base):
+    """Each autosave that changed the code, so the teacher can see how an answer grew."""
+
+    __tablename__ = "code_snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
+    )
+    language: Mapped[str] = mapped_column(String(10))
+    code: Mapped[str] = mapped_column(Text)
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IntegrityEvent(Base):
+    """Something the exam page noticed, such as leaving the tab or pasting. Shown to the
+    teacher as a hint; it never changes marks."""
+
+    __tablename__ = "integrity_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30))
+    # How many characters were pasted, for paste events
+    chars: Mapped[int | None] = mapped_column(Integer)
+    detail: Mapped[str | None] = mapped_column(String(500))
+    # By the student's clock, which can be off; received_at is the server's
+    happened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

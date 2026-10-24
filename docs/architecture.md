@@ -113,13 +113,13 @@ Every part can fail without stopping the exam. Test each fallback once before th
 
 ## Data model
 
-Seventeen tables cover the whole system. Nawazish creates them with Alembic migrations in setup and adds columns as features land.
+Sixteen tables cover the whole system. Each is added by an Alembic migration with the feature that needs it.
 
 | Area | Tables | Holds |
 | --- | --- | --- |
 | People | users | Name, role (teacher or student), email, roll number (students sign in with it), password hash |
 | Questions | problems, variants, test\_cases | Base problem and solution, approved variants, sample and hidden tests |
-| Exams | exams, seat\_assignments, exam\_sessions | Exam time window, which variant each seat gets, each student's state and deadline |
+| Exams | exams, exam\_sessions | Exam length, languages, seat grid and start and end times; each student's seat, variant, state, deadline and latest code |
 | Coding | code\_snapshots, submissions, judge\_results, integrity\_events | Autosaves, final code, per-test results, tab switches, pastes, fullscreen exits |
 | Viva | viva\_questions, viva\_answers | Questions with expected answers, transcripts and scores |
 | Flags | detector\_scores, similarity\_pairs | AI probability per submission, JPlag pairs above threshold |
@@ -132,6 +132,8 @@ Build the simplest version that works, then improve only what the demo or result
 **Sandbox and grading.** Compile each submission once in the sandbox, then run it on every test of its variant. Output matches when it has the same words and numbers in the same order, so spaces and blank lines never cost marks. Marks are 10 times the share of hidden tests passed; sample tests are run and shown but never count. Time and memory limits are set per problem (Java gets twice the time and 64 MB more for the JVM). Grading runs in the worker, so submitting returns at once. When a teacher saves a problem, its own solution is graded against its tests, so a wrong expected output shows up before any student sees it.
 
 **Problem variants.** One prompt template: base problem and solution in, JSON out (statement, solution, 8 to 10 tests). Reject a variant if its solution fails any of its own tests in the sandbox, or if its lines of code or complexity (measured with the lizard tool) differ from the base by more than about 30%. The teacher approves the pool. Assign by seat grid so no two neighbours (left, right, front, back) share a variant.
+
+**Exam clock and seats.** Seats are labelled by row letter from the front and seat number (C4 is row C, seat 4). Seat (row, seat) gets variant number (3 × row + seat + offset) mod pool size, with a random offset per exam. The seat to the right is then one variant on, the seat behind three on, and the diagonals two and four on, so with five or more variants all eight neighbours differ (with exactly four, the row step becomes 2; two or three variants can only keep left, right, front and back apart). Starting the exam gives every student the same deadline on the server, which the teacher can extend for everyone or for one student. Autosaves are accepted until 15 seconds after the deadline, so the last one in flight still counts, and then the worker hands in each student's last saved code. Students see their question only once the exam starts, and only its sample tests; practice runs use the sample tests and never count.
 
 **Detector.** Fine-tune UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B to tell human-written from AI-written code, and keep the one that does best on unseen code. The full method is in [detector-training.md](detector-training.md).
 

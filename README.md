@@ -76,6 +76,7 @@ Same commands on both laptops, from the repo folder:
 | Frontend lint and build | `docker compose exec web sh -c "bun run lint && bun run build"` |
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
 | Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
+| Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline) | `docker compose exec api python -m app.exam_check` |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
