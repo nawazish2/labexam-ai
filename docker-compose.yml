@@ -1,8 +1,15 @@
-# The database, the code sandbox and the API. For day-to-day work, `docker compose up` also
+# The database, the code sandbox, the API and the background worker. For day-to-day work, `docker compose up` also
 # merges docker-compose.override.yml (live reload and the web app); see README.md.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the Wi-Fi until nginx is
 # added for the team trial.
 name: labexam
+
+# Shared by the API and the worker
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labexam}:${POSTGRES_PASSWORD:-labexam}@db:5432/${POSTGRES_DB:-labexam}
+  SANDBOX_URL: http://sandbox:5050
+  # Signs the login cookie; set it in .env before the team trial (see .env.example)
+  JWT_SECRET: ${JWT_SECRET:-}
 
 services:
   db:
@@ -32,11 +39,7 @@ services:
 
   api:
     build: ./backend
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labexam}:${POSTGRES_PASSWORD:-labexam}@db:5432/${POSTGRES_DB:-labexam}
-      SANDBOX_URL: http://sandbox:5050
-      # Signs the login cookie; set it in .env before the team trial (see .env.example)
-      JWT_SECRET: ${JWT_SECRET:-}
+    environment: *backend-env
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -48,6 +51,19 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 5s
       retries: 20
+
+  # Grades submissions from the jobs table, so the API answers at once. Run exactly one:
+  # at start-up it puts back the jobs the last one left half done.
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment: *backend-env
+    depends_on:
+      # The API creates the tables (alembic upgrade head) before it reports healthy
+      api:
+        condition: service_healthy
+      sandbox:
+        condition: service_started
 
 volumes:
   pgdata:
