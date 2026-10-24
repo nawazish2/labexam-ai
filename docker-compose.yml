@@ -35,6 +35,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labexam}:${POSTGRES_PASSWORD:-labexam}@db:5432/${POSTGRES_DB:-labexam}
       SANDBOX_URL: http://sandbox:5050
+      # Signs the login cookie; set it in .env before the team trial (see .env.example)
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
