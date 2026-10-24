@@ -15,7 +15,7 @@ The web part uses Vite + React instead of Next.js: the app sits behind a login, 
 | API types | openapi-typescript | Frontend types generated from FastAPI, so the two never drift |
 | Backend | FastAPI + SQLAlchemy + Alembic + PostgreSQL | API, database, migrations, WebSockets for the live timer |
 | Auth | JWT + argon2 password hashing | Teacher and student logins |
-| Slow jobs | FastAPI BackgroundTasks (Redis + RQ only if needed) | Variants, viva scoring, detector runs |
+| Slow jobs | A jobs table in PostgreSQL and one worker process | Grading, variants, viva scoring, detector runs |
 | Code runner | go-judge in Docker (G++, OpenJDK 21, Python 3, and GCC for C) | Hidden tests, variant checks and viva output checks. Chosen over Judge0, whose latest release needs cgroup v1 and fails on Docker Desktop and current Linux |
 | AI | Ollama (Qwen2.5-Coder), faster-whisper, AI-code detector (UniXcoder, ModernBERT or Qwen2.5-Coder-1.5B, whichever wins) | Variants and viva questions, transcription, detection |
 | Testing and CI | pytest, one Playwright end-to-end test, Ruff, oxlint, GitHub Actions | Checks on every pull request |
@@ -89,7 +89,7 @@ These ten rules are what make the system behave on demo day. Build them in from 
 3. **Autosave every 10 seconds.** Student code is saved to the server while they type. A crashed browser or laptop loses nothing; the student logs in again and continues.
 4. **Hidden tests never leave the server.** Students see only sample tests. The API never returns hidden inputs or expected outputs to a student account.
 5. **Nothing slow runs live during the exam if it can run earlier.** Variants are generated and approved days before. Ollama is warmed up before the exam starts. Viva questions are generated the moment a student submits, while hidden tests run.
-6. **Slow AI work runs as background jobs with a status.** Each job (viva questions, transcription, scoring, detection, copy check) has a row with pending, done or failed, and is retried once. The page shows "scoring..." instead of freezing.
+6. **Slow work runs as background jobs with a status.** Each job (grading, viva questions, transcription, scoring, detection, copy check) is a row in the jobs table: pending, running, done or failed. One worker process takes jobs with `SELECT ... FOR UPDATE SKIP LOCKED`, tries a sandbox failure up to three times, and at start-up puts back any job a restart cut short. The page shows "scoring..." instead of freezing.
 7. **Every AI part has a fallback, and no AI part can cut marks on its own.** See the table below. The detector, copy checker and integrity logs only raise flags for the teacher.
 8. **The teacher can override every score, and every change is logged.** An audit table records who changed what, from what, to what, and why.
 9. **The sandbox is locked down.** go-judge runs each program in its own container with no network, and with time, memory and process limits per problem. Students cannot reach the database or the AI models directly; only FastAPI can.
@@ -129,7 +129,7 @@ Seventeen tables cover the whole system. Nawazish creates them with Alembic migr
 
 Build the simplest version that works, then improve only what the demo or results need.
 
-**Sandbox and grading.** Compile each submission once in the sandbox, run the binary on every hidden test, and compare output after trimming whitespace. Marks are the share of tests passed. Set time and memory limits per problem. Run slow work with FastAPI's BackgroundTasks; add Redis + RQ only if jobs start timing out.
+**Sandbox and grading.** Compile each submission once in the sandbox, then run it on every test of its variant. Output matches when it has the same words and numbers in the same order, so spaces and blank lines never cost marks. Marks are 10 times the share of hidden tests passed; sample tests are run and shown but never count. Time and memory limits are set per problem (Java gets twice the time and 64 MB more for the JVM). Grading runs in the worker, so submitting returns at once. When a teacher saves a problem, its own solution is graded against its tests, so a wrong expected output shows up before any student sees it.
 
 **Problem variants.** One prompt template: base problem and solution in, JSON out (statement, solution, 8 to 10 tests). Reject a variant if its solution fails any of its own tests in the sandbox, or if its lines of code or complexity (measured with the lizard tool) differ from the base by more than about 30%. The teacher approves the pool. Assign by seat grid so no two neighbours (left, right, front, back) share a variant.
 
