@@ -35,7 +35,7 @@ Three one-week sprints after a short setup. Each sprint ends in something you ca
 - **Sprint 2, 2 to 8 Nov (variants, detector, viva):** each student gets a different question and does a voice viva on their code. Detector numbers in.
 - **Sprint 3, 9 to 15 Nov (trial and finish):** freeze on 10 Nov, team trial on 11 Nov, results by 12 Nov, report by 14 Nov, final review on 15 Nov.
 
-**How to track:** every task below is a GitHub issue in one of four [milestones](https://github.com/nawazish2/labexam-ai/milestones), and each milestone page shows a progress bar. Comment on your issue when you start it. Close it from the pull request that finishes it by writing `Closes #N` in the description; close non-code tasks by hand. In the Monday and Thursday calls, open the current milestone and read the open issues first. A task past its due date that is not done gets moved or cut that same day. You can also tell Claude what is done and it will close the issue.
+**How to track:** every task below is a GitHub issue in one of four [milestones](https://github.com/nawazish2/labexam-ai/milestones), and each milestone page shows a progress bar. The same issues sit on the [project board](https://github.com/users/nawazish2/projects/2): drag yours to In progress when you start it, and a merged pull request moves it to Done. Close it from the pull request that finishes it by writing `Closes #N` in the description; close non-code tasks by hand. In the Monday and Thursday calls, open the current milestone and read the open issues first. A task past its due date that is not done gets moved or cut that same day. You can also tell Claude what is done and it will close the issue.
 
 | Task | Owner | Due | Issue |
 | --- | --- | --- | --- |
