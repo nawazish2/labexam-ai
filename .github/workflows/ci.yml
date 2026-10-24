@@ -52,6 +52,8 @@ jobs:
         run: docker compose exec -T api python -m app.sandbox
       - name: Grade A + B in every language through the worker
         run: docker compose exec -T api python -m app.grading
+      - name: Run a whole exam through the API, worker and sandbox
+        run: docker compose exec -T api python -m app.exam_check
       - name: Start the dev setup (live reload API and web app)
         run: docker compose up -d --build --wait
       - name: Web app forwards to the API
