@@ -37,18 +37,28 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
-  # Builds and starts the real stack (database, sandbox, API), as on a laptop.
-  # GitHub's Ubuntu runners use cgroup v2, like Docker Desktop.
+  # Builds and starts the real stack, first as the team trial runs it (docker-compose.yml only),
+  # then the dev setup that `docker compose up` gives on a laptop. GitHub's Ubuntu runners use
+  # cgroup v2, like Docker Desktop and OrbStack.
   stack:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up -d --build --wait
+      - name: Start database, sandbox and API
+        run: docker compose -f docker-compose.yml up -d --build --wait
       - name: Health check
         run: |
           curl -fsS http://localhost:8000/api/health | tee health.json
           grep -q '"status":"ok"' health.json
-      - name: Run C, C++ and Python in the sandbox
+      - name: Run C, C++, Java and Python in the sandbox
         run: docker compose exec -T api python -m app.sandbox
+      - name: Start the dev setup (live reload API and web app)
+        run: docker compose up -d --build --wait
+      - name: Web app forwards to the API
+        run: curl -fsS --retry 40 --retry-delay 3 --retry-all-errors http://localhost:5173/api/health
+      - name: Checks run inside the dev containers
+        run: |
+          docker compose exec -T api sh -c "ruff check . && pytest -q"
+          docker compose exec -T web npm run lint
       - if: failure()
         run: docker compose logs

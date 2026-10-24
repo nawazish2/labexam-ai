@@ -1,0 +1,3 @@
+# Keep LF line endings on every laptop, Windows included. Files that run inside Linux
+# containers (scripts, Dockerfiles, configs) break with Windows CRLF endings.
+* text=auto eol=lf

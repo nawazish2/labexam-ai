@@ -27,47 +27,66 @@ B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya
 
 ## Run it on your laptop
 
-You need Git, Docker Desktop (on Windows, with the WSL2 backend), Node.js 22 or later, and [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python.
+Everything runs in Docker, so the app behaves the same on the Mac and on Windows, and you don't need Python or Node installed to run it. The images are built for both Intel/AMD and Apple Silicon.
+
+### One-time setup
+
+**Mac (OrbStack).** Install [OrbStack](https://orbstack.dev) (a lighter, faster replacement for Docker Desktop on macOS) and Git (`xcode-select --install`), then clone the repo anywhere.
+
+**Windows (Docker Desktop + WSL2).**
+
+1. In PowerShell as administrator, run `wsl --install`, restart, and create your Ubuntu user when it asks.
+2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/). In Settings, check that "Use the WSL 2 based engine" is on, and under Resources > WSL integration turn on Ubuntu.
+3. Open the **Ubuntu** app and clone the repo inside Linux, not on `C:\`. Docker reads files much faster there and live reload works:
+
+   ```bash
+   sudo apt update && sudo apt install -y git gh
+   gh auth login                          # sign in to GitHub in the browser
+   gh repo clone nawazish2/labexam-ai ~/labexam-ai
+   cd ~/labexam-ai && code .              # opens VS Code connected to Ubuntu
+   ```
+
+   Run every command below in the Ubuntu terminal (or VS Code's terminal), never in PowerShell.
+
+### Start it
 
 ```bash
-git clone https://github.com/nawazish2/labexam-ai.git
-cd labexam-ai
 cp .env.example .env
-
-# 1. Database, code sandbox and API (the first build takes a few minutes)
-docker compose up -d
-docker compose exec api python -m app.sandbox   # should print "ok" for c, cpp and python
-
-# 2. Web app, in a second terminal
-cd frontend
-npm install
-npm run dev
+docker compose up --build
 ```
 
-Open http://localhost:5173, choose **Teacher view**, and the System status card should show three green **Running** badges.
+The first build takes 5 to 10 minutes (it downloads the compilers and the JDK); after that it starts in seconds. Open http://localhost:5173, choose **Teacher view**, and the System status card should show three green **Running** badges.
 
-### Working on the backend
+Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api web`.
 
-To get auto-reload while you edit Python, stop the API container and run it directly:
+### Everyday commands
 
-```bash
-docker compose stop api
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run fastapi dev app/main.py
-```
+Same commands on both laptops, from the repo folder:
 
-API docs are at http://localhost:8000/docs. After changing `app/models.py`, create a migration with `uv run alembic revision --autogenerate -m "what changed"` and commit it.
+| To do this | Run |
+| --- | --- |
+| Backend lint and tests | `docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"` |
+| Frontend lint and build | `docker compose exec web sh -c "npm run lint && npm run build"` |
+| Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
+| Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
+| Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
+| Add an npm package | `docker compose exec web npm install <package>` |
+| Start over with an empty database | `docker compose down -v` |
 
-### Checks
+API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
 
-These run on every pull request in GitHub Actions, and you can run them yourself first:
+### Editor (VS Code or Cursor)
 
-```bash
-cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest
-cd frontend && npm run lint && npm run build
-```
+Open the repo folder and accept the recommended extensions. The app runs in Docker, but the editor needs its own copy of the dependencies for autocomplete and type errors, so install them on your laptop once: `cd backend && uv sync` (needs [uv](https://docs.astral.sh/uv/getting-started/installation/)) and `cd frontend && npm install` (needs Node 22). The containers keep separate copies, so the two never clash.
+
+### If something goes wrong
+
+| Problem | Fix |
+| --- | --- |
+| "port 5432 is already allocated" | Another Postgres is running on the laptop. Set `DB_PORT=5433` in `.env` (and the port in `DATABASE_URL`). |
+| Edits don't reload on Windows | The repo is on `C:\`. Move it inside Ubuntu as above, or set `WATCH_POLLING=true` in `.env`. |
+| The sandbox shows "Internal Error" or won't start | Docker Desktop must use the WSL 2 engine. Restart Docker and run `docker compose up -d sandbox` again. |
+| Anything else | `docker compose logs <service>` shows what failed; paste it into the chat with Claude. |
 
 ## How we work
 

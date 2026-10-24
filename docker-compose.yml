@@ -1,4 +1,5 @@
-# `docker compose up -d` starts the database, the code sandbox and the API on this laptop.
+# The database, the code sandbox and the API. For day-to-day work, `docker compose up` also
+# merges docker-compose.override.yml (live reload and the web app); see README.md.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the Wi-Fi until nginx is
 # added for the team trial.
 name: labexam
@@ -11,7 +12,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-labexam}
       POSTGRES_DB: ${POSTGRES_DB:-labexam}
     ports:
-      - "127.0.0.1:5432:5432"
+      # Set DB_PORT in .env if another Postgres on your laptop already uses 5432
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
