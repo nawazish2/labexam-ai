@@ -1,0 +1,264 @@
+"""Problems for the teacher: the original statement, its reference solution and its tests.
+Saving a problem queues its solution to run against its own tests, so a wrong expected output
+shows up before any student sees the problem."""
+
+from datetime import datetime
+from typing import Annotated, Literal, Self
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from sqlalchemy import exists, select
+from sqlalchemy.orm import Session
+
+from app.auth import Teacher
+from app.db import get_db
+from app.grading import submit
+from app.models import (
+    Problem,
+    Submission,
+    SubmissionKind,
+    SubmissionStatus,
+    TestCase,
+    Variant,
+    Verdict,
+    utcnow,
+)
+
+router = APIRouter(prefix="/problems", tags=["problems"])
+
+Db = Annotated[Session, Depends(get_db)]
+LanguageName = Literal["c", "cpp", "java", "python"]
+# Generous for lab problems, small enough that one problem can't fill the database
+MAX_TEXT = 100_000
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Statement = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)
+]
+
+
+class TestIn(BaseModel):
+    input: str = Field(max_length=MAX_TEXT)
+    expected_output: str = Field(max_length=MAX_TEXT)
+    sample: bool = False
+
+
+class ProblemIn(BaseModel):
+    title: Title
+    statement: Statement
+    solution: str = Field(min_length=1, max_length=MAX_TEXT)
+    solution_language: LanguageName
+    time_limit_ms: int = Field(2000, ge=100, le=10_000)
+    memory_limit_mb: int = Field(256, ge=16, le=1024)
+    tests: list[TestIn] = Field(min_length=1, max_length=50)
+
+    @model_validator(mode="after")
+    def needs_a_hidden_test(self) -> Self:
+        if all(test.sample for test in self.tests):
+            raise ValueError("Add at least one hidden test: only hidden tests give marks.")
+        return self
+
+
+class TestOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    input: str
+    expected_output: str
+    sample: bool
+
+
+class Check(BaseModel):
+    """Whether the variant's own solution passes all its tests."""
+
+    status: Literal["checking", "passed", "failed"]
+    submission_id: int
+
+
+class VariantOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    number: int
+    statement: str
+    solution: str
+    solution_language: str
+    tests: list[TestOut]
+    check: Check | None = None
+
+
+class ProblemOut(BaseModel):
+    id: int
+    title: str
+    time_limit_ms: int
+    memory_limit_mb: int
+    created_at: datetime
+    updated_at: datetime
+    variants: list[VariantOut]
+
+
+class ProblemSummary(BaseModel):
+    id: int
+    title: str
+    variants: int
+    check: Check | None
+    updated_at: datetime
+
+
+def latest_checks(db: Session, variant_ids: list[int]) -> dict[int, Check]:
+    checks = db.scalars(
+        select(Submission)
+        .where(
+            Submission.variant_id.in_(variant_ids),
+            Submission.kind == SubmissionKind.solution_check,
+        )
+        .order_by(Submission.id.desc())
+    ).all()
+    latest: dict[int, Check] = {}
+    for check in checks:
+        if check.variant_id in latest:
+            continue
+        if check.status in (SubmissionStatus.queued, SubmissionStatus.grading):
+            state = "checking"
+        elif check.status == SubmissionStatus.graded and all(
+            result.verdict == Verdict.passed for result in check.results
+        ):
+            state = "passed"
+        else:
+            state = "failed"
+        latest[check.variant_id] = Check(status=state, submission_id=check.id)
+    return latest
+
+
+def problem_out(db: Session, problem: Problem) -> ProblemOut:
+    checks = latest_checks(db, [variant.id for variant in problem.variants])
+    return ProblemOut(
+        id=problem.id,
+        title=problem.title,
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+        created_at=problem.created_at,
+        updated_at=problem.updated_at,
+        variants=[
+            VariantOut.model_validate(variant).model_copy(update={"check": checks.get(variant.id)})
+            for variant in problem.variants
+        ],
+    )
+
+
+def get_problem(db: Session, problem_id: int) -> Problem:
+    problem = db.get(Problem, problem_id)
+    if problem is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such problem.")
+    return problem
+
+
+def has_answers(db: Session, problem: Problem) -> bool:
+    return db.scalar(
+        select(
+            exists().where(
+                Submission.variant_id == Variant.id,
+                Variant.problem_id == problem.id,
+                Submission.kind == SubmissionKind.answer,
+            )
+        )
+    )
+
+
+def fill_original(variant: Variant, body: ProblemIn) -> None:
+    variant.statement = body.statement
+    variant.solution = body.solution
+    variant.solution_language = body.solution_language
+    variant.tests = [
+        TestCase(position=position, **test.model_dump()) for position, test in enumerate(body.tests)
+    ]
+
+
+@router.get("")
+def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
+    problems = db.scalars(
+        select(Problem).order_by(Problem.updated_at.desc(), Problem.id.desc())
+    ).all()
+    checks = latest_checks(db, [problem.original.id for problem in problems])
+    return [
+        ProblemSummary(
+            id=problem.id,
+            title=problem.title,
+            variants=len(problem.variants) - 1,
+            check=checks.get(problem.original.id),
+            updated_at=problem.updated_at,
+        )
+        for problem in problems
+    ]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_problem(body: ProblemIn, teacher: Teacher, db: Db) -> ProblemOut:
+    original = Variant(number=0)
+    fill_original(original, body)
+    problem = Problem(
+        title=body.title,
+        time_limit_ms=body.time_limit_ms,
+        memory_limit_mb=body.memory_limit_mb,
+        created_by=teacher.id,
+        variants=[original],
+    )
+    db.add(problem)
+    db.flush()
+    submit(
+        db,
+        original,
+        teacher,
+        SubmissionKind.solution_check,
+        original.solution_language,
+        original.solution,
+    )
+    db.commit()
+    return problem_out(db, problem)
+
+
+@router.get("/{problem_id}")
+def read_problem(problem_id: int, teacher: Teacher, db: Db) -> ProblemOut:
+    return problem_out(db, get_problem(db, problem_id))
+
+
+@router.put("/{problem_id}")
+def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -> ProblemOut:
+    """Replaces the title, limits and the original's statement, solution and tests, then checks
+    the solution again. Generated variants stay as they are."""
+    problem = get_problem(db, problem_id)
+    if has_answers(db, problem):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Students have answered this problem, so its tests can't change any more.",
+        )
+    problem.title = body.title
+    problem.updated_at = utcnow()  # also when only the tests changed
+    problem.time_limit_ms = body.time_limit_ms
+    problem.memory_limit_mb = body.memory_limit_mb
+    fill_original(problem.original, body)
+    db.flush()
+    original = problem.original
+    submit(
+        db,
+        original,
+        teacher,
+        SubmissionKind.solution_check,
+        original.solution_language,
+        original.solution,
+    )
+    db.commit()
+    db.refresh(problem)
+    return problem_out(db, problem)
+
+
+@router.delete("/{problem_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_problem(problem_id: int, teacher: Teacher, db: Db) -> Response:
+    problem = get_problem(db, problem_id)
+    if has_answers(db, problem):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Students have answered this problem, so it can't be deleted.",
+        )
+    db.delete(problem)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
