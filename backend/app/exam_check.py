@@ -1,0 +1,213 @@
+"""End-to-end check of a whole exam through the real API, the worker and the sandbox:
+
+    python -m app.exam_check
+
+A teacher sets up A + B, seats two students and starts the exam. The first student runs the
+sample test and hands in a right answer. The second only autosaves a wrong one before the
+teacher ends the exam, so the server must hand it in by itself. Both must come back graded.
+It takes about half a minute, mostly waiting out the grace after the deadline, and deletes
+everything it made at the end.
+"""
+
+import os
+import sys
+import time
+import uuid
+from collections.abc import Callable
+
+import httpx
+from sqlalchemy import delete, select
+
+from app.db import SessionLocal
+from app.exams import GRACE
+from app.models import Exam, Job, JobKind, Problem, Role, Submission, User, utcnow
+from app.security import hash_password
+from app.worker import SWEEP_SECONDS
+
+API_URL = os.environ.get("API_URL", "http://localhost:8000")
+RIGHT = "a, b = map(int, input().split())\nprint(a + b)\n"
+WRONG = "a, b = map(int, input().split())\nprint(a - b)\n"
+PROBLEM = {
+    "title": "A + B (exam check)",
+    "statement": "Read two integers and print their sum.",
+    "solution": RIGHT,
+    "solution_language": "python",
+    "tests": [
+        {"input": "2 3\n", "expected_output": "5\n", "sample": True},
+        {"input": "10 20\n", "expected_output": "30\n"},
+        {"input": "-4 4\n", "expected_output": "0\n"},
+    ],
+}
+
+
+class CheckFailed(Exception):
+    pass
+
+
+def ok(response: httpx.Response, expected: int = 200):
+    if response.status_code != expected:
+        request = response.request
+        raise CheckFailed(
+            f"{request.method} {request.url.path} gave {response.status_code}: {response.text}"
+        )
+    return response.json() if response.content else None
+
+
+def wait_for[T](what: str, check: Callable[[], T | None], timeout: float = 60) -> T:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if value := check():
+            return value
+        time.sleep(0.5)
+    raise CheckFailed(f"Timed out waiting for {what}. Is the worker running?")
+
+
+def sign_in(login: str, password: str) -> httpx.Client:
+    client = httpx.Client(base_url=API_URL, timeout=15)
+    ok(client.post("/api/auth/login", json={"login": login, "password": password}))
+    return client
+
+
+def step(text: str) -> None:
+    print(f"  ok: {text}")
+
+
+def graded(result: dict | None) -> dict | None:
+    return result if result and result["status"] not in ("queued", "grading", "checking") else None
+
+
+def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls: list[str]):
+    problem = ok(teacher.post("/api/problems", json=PROBLEM), 201)
+    problem_path = f"/api/problems/{problem['id']}"
+    check = wait_for(
+        "the problem's solution check",
+        lambda: graded(ok(teacher.get(problem_path))["variants"][0]["check"]),
+    )
+    if check["status"] != "passed":
+        raise CheckFailed(f"The problem's own solution failed its tests: {check}")
+    step("problem saved and its solution passed its own tests")
+
+    exam = ok(
+        teacher.post(
+            "/api/exams",
+            json={
+                "title": "Exam check",
+                "problem_id": problem["id"],
+                "duration_minutes": 30,
+                "languages": ["python", "cpp"],
+                "rows": 1,
+                "cols": 2,
+            },
+        ),
+        201,
+    )
+    exam_path = f"/api/exams/{exam['id']}"
+    plan = {"students": [{"roll_no": roll} for roll in rolls]}
+    seats = [
+        session["seat"] for session in ok(teacher.put(f"{exam_path}/seats", json=plan))["sessions"]
+    ]
+    ok(teacher.post(f"{exam_path}/start"))
+    step(f"exam started with students in seats {', '.join(seats)}")
+
+    path = f"/api/student/exams/{exam['id']}"
+    view = ok(first.get(path))
+    if not view["question"] or len(view["question"]["samples"]) != 1:
+        raise CheckFailed(f"The student should see the question with one sample test: {view}")
+    if "10 20" in first.get(path).text:
+        raise CheckFailed("A hidden test reached the student.")
+    for student in (first, second):
+        ok(student.post(f"{path}/start"))
+    ok(first.put(f"{path}/code", json={"language": "python", "code": RIGHT}))
+    events = {"events": [{"kind": "focus_lost", "at": utcnow().isoformat()}]}
+    ok(first.post(f"{path}/events", json=events), 204)
+    step("both students started; autosave and integrity events accepted")
+
+    practice = ok(first.post(f"{path}/runs", json={"language": "python", "code": RIGHT}), 202)
+    practice = wait_for(
+        "the practice run", lambda: graded(ok(first.get(f"{path}/runs/{practice['id']}")))
+    )
+    if (practice["passed"], practice["total"]) != (1, 1):
+        raise CheckFailed(f"The practice run should pass its one sample test: {practice}")
+    step("practice run passed the sample test")
+
+    ok(first.post(f"{path}/submit", json={"language": "python", "code": RIGHT}))
+    ok(second.put(f"{path}/code", json={"language": "python", "code": WRONG}))
+    ok(teacher.post(f"{exam_path}/end"))
+    wait = GRACE.total_seconds() + SWEEP_SECONDS
+    print(f"  .. exam ended; the server hands in the second answer within {wait:.0f} s")
+
+    # Watched from the teacher's side: the student's own page would hand it in on its next
+    # visit, and this checks that the worker does it with nobody asking
+    wait_for(
+        "the worker to hand in the second answer",
+        lambda: ok(teacher.get(exam_path))["sessions"][1]["auto_submitted"],
+        timeout=wait + 15,
+    )
+    second_view = wait_for(
+        "the second answer to be graded", lambda: graded(ok(second.get(path))["result"])
+    )
+    first_view = wait_for(
+        "the first answer to be graded", lambda: graded(ok(first.get(path))["result"])
+    )
+    if first_view != {"status": "graded", "passed": 2, "total": 2}:
+        raise CheckFailed(f"The right answer should pass both hidden tests: {first_view}")
+    if second_view != {"status": "graded", "passed": 0, "total": 2}:
+        raise CheckFailed(f"The wrong answer should pass no hidden test: {second_view}")
+    step("right answer 2/2 hidden tests; wrong answer handed in at the deadline, 0/2")
+
+    live = ok(teacher.get(exam_path))
+    if live["status"] != "ended" or live["sessions"][0]["focus_lost"] != 1:
+        raise CheckFailed(f"The teacher's view is off: {live}")
+    step("the teacher's view shows the exam ended, both answers and the hint")
+
+
+def main() -> int:
+    tag = uuid.uuid4().hex[:8]
+    password = uuid.uuid4().hex
+    with SessionLocal() as db:
+        teacher = User(
+            name="Exam check",
+            email=f"exam-check-{tag}@example.com",
+            role=Role.teacher,
+            password_hash=hash_password(password),
+        )
+        students = [
+            User(
+                name=f"Exam check {n}",
+                email=f"exam-check-{tag}-{n}@example.com",
+                roll_no=f"check-{tag}-{n}",
+                role=Role.student,
+                password_hash=hash_password(password),
+            )
+            for n in (1, 2)
+        ]
+        db.add_all([teacher, *students])
+        db.commit()
+        users = [teacher, *students]
+        try:
+            print(f"Checking an exam through {API_URL}")
+            run(
+                sign_in(teacher.email, password),
+                *(sign_in(student.roll_no, password) for student in students),
+                [student.roll_no for student in students],
+            )
+            print("Exam check passed.")
+            return 0
+        except (CheckFailed, httpx.HTTPError) as error:
+            print(f"FAILED: {error}")
+            return 1
+        finally:
+            ids = [user.id for user in users]
+            submissions = select(Submission.id).where(Submission.user_id.in_(ids))
+            db.execute(
+                delete(Job).where(Job.kind == JobKind.grade, Job.subject_id.in_(submissions))
+            )
+            db.execute(delete(Exam).where(Exam.created_by == teacher.id))
+            for problem in db.scalars(select(Problem).where(Problem.created_by == teacher.id)):
+                db.delete(problem)
+            db.execute(delete(User).where(User.id.in_(ids)))
+            db.commit()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
