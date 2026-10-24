@@ -16,9 +16,9 @@ The web part uses Vite + React instead of Next.js: the app sits behind a login, 
 | Backend | FastAPI + SQLAlchemy + Alembic + PostgreSQL | API, database, migrations, WebSockets for the live timer |
 | Auth | JWT + argon2 password hashing | Teacher and student logins |
 | Slow jobs | FastAPI BackgroundTasks (Redis + RQ only if needed) | Variants, viva scoring, detector runs |
-| Code runner | Judge0 in Docker | Hidden tests and viva output checks |
+| Code runner | go-judge in Docker (GCC, G++, Python) | Hidden tests, variant checks and viva output checks. Chosen over Judge0, whose latest release needs cgroup v1 and fails on Docker Desktop and current Linux |
 | AI | Ollama (Qwen2.5-Coder), faster-whisper, AI-code detector (UniXcoder, ModernBERT or Qwen2.5-Coder-1.5B, whichever wins) | Variants and viva questions, transcription, detection |
-| Testing and CI | pytest, one Playwright end-to-end test, Ruff, ESLint, GitHub Actions | Checks on every pull request |
+| Testing and CI | pytest, one Playwright end-to-end test, Ruff, oxlint, GitHub Actions | Checks on every pull request |
 | Deploy | Docker Compose + nginx | One command to start everything on one laptop, offline |
 
 ## Architecture
@@ -35,7 +35,7 @@ flowchart TB
         F["FastAPI backend<br/>login, exams, grading, results, WebSocket timer"]
         P[("PostgreSQL<br/>all data, states, jobs, audit log")]
         W["Background worker<br/>viva questions, Whisper, scoring, AI detector, JPlag"]
-        J["Judge0 sandbox<br/>no network, time and memory limits"]
+        J["Code sandbox (go-judge)<br/>no network, time and memory limits"]
         O["Ollama (Qwen2.5-Coder)<br/>variants, viva questions, answer scoring"]
     end
     T --> N
@@ -49,7 +49,7 @@ flowchart TB
     W -- prompts --> O
 ```
 
-PNG copies for the report are in [diagrams/](diagrams/). Students and teachers only reach nginx and FastAPI. The background worker runs every slow AI job, and Judge0 has no network, so student code cannot reach anything else.
+PNG copies for the report are in [diagrams/](diagrams/). Students and teachers only reach nginx and FastAPI. The background worker runs every slow AI job, and the sandbox gives each program no network, so student code cannot reach anything else.
 
 ## Exam flow
 
@@ -64,9 +64,9 @@ flowchart TB
     end
     subgraph During["During the exam"]
         direction LR
-        D1["Student codes<br/>own variant, saved every 10 s"] --> D2["Hidden tests<br/>Judge0 runs them, marks saved"]
+        D1["Student codes<br/>own variant, saved every 10 s"] --> D2["Hidden tests<br/>sandbox runs them, marks saved"]
         D2 --> D3["Viva questions<br/>3 on own code, +1 if detector score high"]
-        D3 --> D4["Answers scored<br/>output checked by Judge0, rest by LLM"]
+        D3 --> D4["Answers scored<br/>output checked by sandbox, rest by LLM"]
     end
     subgraph After["After the exam"]
         direction LR
@@ -92,7 +92,7 @@ These ten rules are what make the system behave on demo day. Build them in from 
 6. **Slow AI work runs as background jobs with a status.** Each job (viva questions, transcription, scoring, detection, copy check) has a row with pending, done or failed, and is retried once. The page shows "scoring..." instead of freezing.
 7. **Every AI part has a fallback, and no AI part can cut marks on its own.** See the table below. The detector, copy checker and integrity logs only raise flags for the teacher.
 8. **The teacher can override every score, and every change is logged.** An audit table records who changed what, from what, to what, and why.
-9. **The sandbox is locked down.** Judge0 runs with no network, and with time, memory and process limits per problem. Students cannot reach the database or the AI models directly; only FastAPI can.
+9. **The sandbox is locked down.** go-judge runs each program in its own container with no network, and with time, memory and process limits per problem. Students cannot reach the database or the AI models directly; only FastAPI can.
 10. **The demo resets with one command.** `docker compose up` starts everything offline on one laptop, and a seed script creates a demo teacher, students, problems and an approved variant pool.
 
 ## When something fails
@@ -103,8 +103,8 @@ Every part can fail without stopping the exam. Test each fallback once before th
 | --- | --- | --- |
 | Browser crash or laptop restart | Logs in again, code is still there | Autosave every 10 seconds, session state in Postgres |
 | Network drops for a student | "Reconnecting..." banner, typing continues | Code kept in the browser and synced when back; deadline still enforced by the server |
-| Judge0 busy | "Running tests..." for longer | Submissions queue and run in order; nothing is lost |
-| Ollama slow or down | Viva starts with standard questions | Teacher writes 3 fallback questions per problem; the predict-output question still works through Judge0 |
+| Sandbox busy | "Running tests..." for longer | Submissions queue and run in order; nothing is lost |
+| Ollama slow or down | Viva starts with standard questions | Teacher writes 3 fallback questions per problem; the predict-output question still works through the sandbox |
 | Microphone or Whisper fails | Answer box switches to typing | Typed answers are scored the same way |
 | LLM scoring fails or looks wrong | Score shows "needs teacher review" | Teacher scores from the transcript |
 | Detector fails | No hint shown | Nothing else changes, because the hint never affects marks |
@@ -129,13 +129,13 @@ Seventeen tables cover the whole system. Nawazish creates them with Alembic migr
 
 Build the simplest version that works, then improve only what the demo or results need.
 
-**Sandbox and grading.** Send one Judge0 batch per submission, one entry per hidden test, and compare output after trimming whitespace. Marks are the share of tests passed. Set time and memory limits per problem. Run slow work with FastAPI's BackgroundTasks; add Redis + RQ only if jobs start timing out.
+**Sandbox and grading.** Compile each submission once in the sandbox, run the binary on every hidden test, and compare output after trimming whitespace. Marks are the share of tests passed. Set time and memory limits per problem. Run slow work with FastAPI's BackgroundTasks; add Redis + RQ only if jobs start timing out.
 
-**Problem variants.** One prompt template: base problem and solution in, JSON out (statement, solution, 8 to 10 tests). Reject a variant if its solution fails any of its own tests in Judge0, or if its lines of code or complexity (measured with the lizard tool) differ from the base by more than about 30%. The teacher approves the pool. Assign by seat grid so no two neighbours (left, right, front, back) share a variant.
+**Problem variants.** One prompt template: base problem and solution in, JSON out (statement, solution, 8 to 10 tests). Reject a variant if its solution fails any of its own tests in the sandbox, or if its lines of code or complexity (measured with the lizard tool) differ from the base by more than about 30%. The teacher approves the pool. Assign by seat grid so no two neighbours (left, right, front, back) share a variant.
 
 **Detector.** Fine-tune UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B to tell human-written from AI-written code, and keep the one that does best on unseen code. The full method is in [detector-training.md](detector-training.md).
 
-**Viva.** Give the LLM the problem and the student's code and ask for three questions: explain a part, change something, and predict the output for a new input. Judge0 runs the student's code on that input, so the third question is scored exactly. Whisper transcribes the answers and the LLM scores the other two on a 0 to 2 rubric. A high detector score adds one extra question and never changes marks. The teacher sees the transcript and can override any score.
+**Viva.** Give the LLM the problem and the student's code and ask for three questions: explain a part, change something, and predict the output for a new input. The sandbox runs the student's code on that input, so the third question is scored exactly. Whisper transcribes the answers and the LLM scores the other two on a 0 to 2 rubric. A high detector score adds one extra question and never changes marks. The teacher sees the transcript and can override any score.
 
 **Copy checker.** Run JPlag (it supports C, C++, Java and Python) on all submissions of an exam and show pairs above a similarity threshold to the teacher. A custom checker is not needed by 15 Nov.
 
