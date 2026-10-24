@@ -1,6 +1,6 @@
 # sandbox/
 
-The code sandbox that runs every student program: [go-judge](https://github.com/criyle/go-judge) with GCC, G++ and Python 3 installed.
+The code sandbox that runs every student program: [go-judge](https://github.com/criyle/go-judge) with GCC, G++, OpenJDK 21 and Python 3 installed. The lab uses C++, Java and Python; C comes free with G++.
 
 Each program runs in its own locked-down container inside the sandbox:
 
@@ -17,11 +17,17 @@ docker compose up -d
 docker compose exec api python -m app.sandbox
 ```
 
-You should see `ok` for c, cpp and python. The backend talks to the sandbox through `backend/app/sandbox.py`.
+You should see `ok` for c, cpp, java and python. The backend talks to the sandbox through `backend/app/sandbox.py`.
 
 ## Adding a language
 
-Install the compiler in `Dockerfile`, then add an entry to `LANGUAGES` in `backend/app/sandbox.py`. For Java, install `openjdk-21-jdk-headless`.
+Install the compiler in `Dockerfile`, then add an entry to `LANGUAGES` in `backend/app/sandbox.py` and a hello program to `HELLO` so CI checks it.
+
+## Java notes
+
+- Students can name their class anything. The backend names the file after the public class and starts the class that has `main()`, and a `package` line works too.
+- The JVM gets 64 MB on top of the problem's memory limit (the heap itself is capped at the limit with `-Xmx`), twice the time limit, and more threads. Running out of heap is reported as "Memory Limit Exceeded".
+- `javac` writes one `.class` file per class, so the compile step packs them into `main.jar`.
 
 ## Safety
 

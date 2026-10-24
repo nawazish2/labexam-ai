@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from app.sandbox import SandboxClient, SandboxError
+from app.sandbox import SandboxClient, SandboxError, java_names
 
 
 def fake_go_judge(responses: list[dict], seen: list[dict], deleted: list[str]):
@@ -89,3 +89,68 @@ def test_internal_error_raises_sandbox_error():
 
     with pytest.raises(SandboxError, match="cgroup missing"):
         client.run("python", "print(1)")
+
+
+@pytest.mark.parametrize(
+    ("source", "file", "main"),
+    [
+        ("public class Main { public static void main(String[] a) {} }", "Main", "Main"),
+        # No public class: the class with main() names both the file and the program
+        (
+            "class Helper {}\nclass Factorial { public static void main(String[] a) {} }",
+            "Factorial",
+            "Factorial",
+        ),
+        # A public class without main(), and braces and keywords hidden in strings and comments
+        (
+            "public class Stack {}\n// class Fake {\nclass Main { static void main(String[] a) "
+            "{ String s = \"} class X {\"; char c = '{'; } }",
+            "Stack",
+            "Main",
+        ),
+        (
+            "package lab;\npublic final class Solution {\n  static class Node {}\n"
+            "  public static void main(String... a) {}\n}",
+            "Solution",
+            "lab.Solution",
+        ),
+        ("", "Main", "Main"),
+    ],
+)
+def test_java_names_follow_the_students_class(source, file, main):
+    assert java_names(source) == {"file": file, "main": main}
+
+
+def test_java_compiles_to_a_jar_and_gets_jvm_headroom():
+    seen, deleted = [], []
+    responses = [accepted(fileIds={"main.jar": "JAR1"}), accepted("3628800\n")]
+    client = SandboxClient("http://sandbox", transport=fake_go_judge(responses, seen, deleted))
+    source = "class Factorial { public static void main(String[] a) {} }"
+
+    result = client.run("java", source, time_limit_ms=1000, memory_limit_mb=128)
+
+    assert result.ok
+    compile_cmd, run_cmd = seen[0]["cmd"][0], seen[1]["cmd"][0]
+    assert list(compile_cmd["copyIn"]) == ["Factorial.java"]
+    assert "javac" in compile_cmd["args"][2] and "Factorial.java" in compile_cmd["args"][2]
+    assert compile_cmd["copyOutCached"] == ["main.jar"]
+    assert run_cmd["args"][0] == "/usr/bin/java" and run_cmd["args"][-1] == "Factorial"
+    assert "-Xmx128m" in run_cmd["args"]
+    assert run_cmd["memoryLimit"] == (128 + 64) * 1024 * 1024
+    assert run_cmd["cpuLimit"] == 2_000_000_000
+    assert deleted == ["JAR1"]
+
+
+def test_java_heap_exhaustion_is_a_memory_limit():
+    seen, deleted = [], []
+    oom = {
+        "status": "Nonzero Exit Status",
+        "exitStatus": 1,
+        "files": {"stdout": "", "stderr": "java.lang.OutOfMemoryError: Java heap space"},
+    }
+    responses = [accepted(fileIds={"main.jar": "JAR1"}), oom]
+    client = SandboxClient("http://sandbox", transport=fake_go_judge(responses, seen, deleted))
+
+    result = client.run("java", "public class Main {}")
+
+    assert result.status == "Memory Limit Exceeded"

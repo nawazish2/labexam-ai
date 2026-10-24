@@ -4,11 +4,12 @@ Student code never runs inside the backend. Every compile and run goes to the sa
 container, which gives each program its own namespace with no network, and enforces CPU time,
 wall time, memory and process limits.
 
-Run `uv run python -m app.sandbox` to check that C, C++ and Python programs come back.
+Run `uv run python -m app.sandbox` to check that C, C++, Java and Python programs come back.
 """
 
+import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 
@@ -20,7 +21,12 @@ OUTPUT_LIMIT = 64 * 1024
 COMPILE_TIME_LIMIT_MS = 10_000
 COMPILE_MEMORY_LIMIT_MB = 512
 PROCESS_LIMIT = 50
-ENV = ["PATH=/usr/bin:/bin"]
+ENV = ["PATH=/usr/bin:/bin", "LANG=C.UTF-8"]
+
+# Serial GC and the C1 compiler only: fewer threads and a faster start, which is what short
+# lab programs need. -XX:-UsePerfData stops the JVM writing to /tmp.
+JVM_FLAGS = ["-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData"]
+JAVAC_FLAGS = " ".join(f"-J{flag}" for flag in [*JVM_FLAGS, "-Xmx256m"])
 
 
 @dataclass(frozen=True)
@@ -29,6 +35,12 @@ class Language:
     run_args: list[str]
     compile_args: list[str] | None = None
     binary: str | None = None
+    # The JVM needs memory, threads and start-up time on top of what the student's code uses
+    extra_memory_mb: int = 0
+    time_factor: float = 1
+    process_limit: int = PROCESS_LIMIT
+    # Text in stderr that means the program ran out of memory inside its own runtime
+    out_of_memory: str | None = None
 
 
 LANGUAGES: dict[str, Language] = {
@@ -44,8 +56,74 @@ LANGUAGES: dict[str, Language] = {
         binary="main",
         run_args=["main"],
     ),
+    "java": Language(
+        # {file}, {main} and {memory} are filled in per submission, see java_names()
+        source_file="{file}.java",
+        # javac writes one .class file per class, so pack them into a jar to cache one file.
+        # jar's temp file must sit next to the jar: moving it across mounts is blocked.
+        compile_args=[
+            "/bin/sh",
+            "-c",
+            f"javac {JAVAC_FLAGS} -d classes {{file}}.java && "
+            f"jar {JAVAC_FLAGS} -J-Djava.io.tmpdir=. cf main.jar -C classes .",
+        ],
+        binary="main.jar",
+        run_args=[
+            "/usr/bin/java",
+            "-Xmx{memory}m",
+            "-Xss64m",
+            *JVM_FLAGS,
+            "-cp",
+            "main.jar",
+            "{main}",
+        ],
+        extra_memory_mb=64,
+        time_factor=2,
+        process_limit=64,
+        out_of_memory="java.lang.OutOfMemoryError: Java heap space",
+    ),
     "python": Language(source_file="main.py", run_args=["/usr/bin/python3", "main.py"]),
 }
+
+# Comments, strings and char literals, removed before looking for class names and braces
+_JAVA_NOISE = re.compile(
+    r'"""[\s\S]*?"""'
+    r'|"(?:\\.|[^"\\\n])*"'
+    r"|'(?:\\.|[^'\\\n])*'"
+    r"|//[^\n]*|/\*[\s\S]*?\*/"
+)
+_JAVA_TOKENS = re.compile(
+    r"[{}]|\b(?:class|interface|enum|record)\s+(\w+)|\bstatic\s+(?:final\s+)?void\s+main\s*\("
+)
+_JAVA_PUBLIC = re.compile(
+    r"\bpublic\s+(?:(?:final|abstract|sealed|non-sealed|strictfp)\s+)*"
+    r"(?:class|interface|enum|record)\s+(\w+)"
+)
+_JAVA_PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
+
+
+def java_names(source: str) -> dict[str, str]:
+    """Pick the file name and main class for a Java submission, so students can name their
+    class anything. The file is named after the public class (javac requires it), and the
+    program starts from the top-level class that declares main()."""
+    code = _JAVA_NOISE.sub(" ", source)
+    public = _JAVA_PUBLIC.search(code)
+    depth, top_level, main = 0, None, None
+    for token in _JAVA_TOKENS.finditer(code):
+        if token[0] == "{":
+            depth += 1
+        elif token[0] == "}":
+            depth -= 1
+        elif token[1]:
+            if depth == 0:
+                top_level = token[1]
+        elif top_level:
+            main = top_level
+            break
+    file = public[1] if public else main or "Main"
+    main = main or file
+    package = _JAVA_PACKAGE.search(code)
+    return {"file": file, "main": f"{package[1]}.{main}" if package else main}
 
 
 @dataclass(frozen=True)
@@ -95,7 +173,7 @@ class SandboxClient:
         time_limit_ms: int = 2000,
         memory_limit_mb: int = 256,
     ) -> RunResult:
-        lang = LANGUAGES[language]
+        lang = _prepare(LANGUAGES[language], source, memory_limit_mb)
         copy_in: dict[str, dict[str, str]] = {lang.source_file: {"content": source}}
         cached: list[str] = []
         try:
@@ -106,6 +184,7 @@ class SandboxClient:
                     copy_in=copy_in,
                     time_limit_ms=COMPILE_TIME_LIMIT_MS,
                     memory_limit_mb=COMPILE_MEMORY_LIMIT_MB,
+                    process_limit=lang.process_limit,
                     copy_out_cached=[lang.binary],
                 )
                 if compiled["status"] != "Accepted":
@@ -117,9 +196,12 @@ class SandboxClient:
                 lang.run_args,
                 stdin=stdin,
                 copy_in=copy_in,
-                time_limit_ms=time_limit_ms,
-                memory_limit_mb=memory_limit_mb,
+                time_limit_ms=round(time_limit_ms * lang.time_factor),
+                memory_limit_mb=memory_limit_mb + lang.extra_memory_mb,
+                process_limit=lang.process_limit,
             )
+            if lang.out_of_memory and lang.out_of_memory in ran.get("files", {}).get("stderr", ""):
+                return _result(ran, status="Memory Limit Exceeded")
             return _result(ran)
         finally:
             for file_id in cached:
@@ -133,6 +215,7 @@ class SandboxClient:
         copy_in: dict[str, dict[str, str]],
         time_limit_ms: int,
         memory_limit_mb: int,
+        process_limit: int,
         copy_out_cached: list[str] | None = None,
     ) -> dict:
         cmd = {
@@ -147,7 +230,7 @@ class SandboxClient:
             # Wall-clock limit catches programs that sleep or wait for input that never comes
             "clockLimit": 3 * time_limit_ms * MS,
             "memoryLimit": memory_limit_mb * MIB,
-            "procLimit": PROCESS_LIMIT,
+            "procLimit": process_limit,
             "copyIn": copy_in,
             "copyOut": ["stdout", "stderr"],
         }
@@ -162,6 +245,22 @@ class SandboxClient:
         if result["status"] in ("Internal Error", "File Error"):
             raise SandboxError(f"{result['status']}: {result.get('error', '')}")
         return result
+
+
+def _prepare(lang: Language, source: str, memory_limit_mb: int) -> Language:
+    if "{" not in lang.source_file:
+        return lang
+    values = {**java_names(source), "memory": memory_limit_mb}
+
+    def fill(args: list[str]) -> list[str]:
+        return [arg.format(**values) for arg in args]
+
+    return replace(
+        lang,
+        source_file=lang.source_file.format(**values),
+        compile_args=fill(lang.compile_args or []),
+        run_args=fill(lang.run_args),
+    )
 
 
 def _result(raw: dict, status: str | None = None) -> RunResult:
@@ -181,6 +280,10 @@ HELLO = {
     'printf("%d\\n", a + b); return 0; }\n',
     "cpp": "#include <iostream>\nint main() { int a, b; std::cin >> a >> b; "
     'std::cout << a + b << "\\n"; }\n',
+    "java": "import java.util.Scanner;\n\npublic class Main {\n"
+    "    public static void main(String[] args) {\n"
+    "        Scanner in = new Scanner(System.in);\n"
+    "        System.out.println(in.nextInt() + in.nextInt());\n    }\n}\n",
     "python": "a, b = map(int, input().split())\nprint(a + b)\n",
 }
 
