@@ -1,9 +1,4 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
 from app.api.health import get_sandbox
 from app.db import get_db
@@ -23,21 +18,6 @@ class FakeSandbox:
 class BrokenSession:
     def execute(self, *args, **kwargs):
         raise OperationalError("SELECT 1", {}, Exception("database unreachable"))
-
-
-@pytest.fixture
-def sqlite_db():
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
-    with Session(engine) as session:
-        yield session
-
-
-@pytest.fixture
-def client():
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def test_health_ok(client, sqlite_db):

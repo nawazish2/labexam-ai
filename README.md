@@ -56,7 +56,13 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The first build takes 5 to 10 minutes (it downloads the compilers and the JDK); after that it starts in seconds. Open http://localhost:5173, choose **Teacher view**, and the System status card should show three green **Running** badges.
+The first build takes 5 to 10 minutes (it downloads the compilers and the JDK); after that it starts in seconds. The first time, also create the demo accounts in a second terminal:
+
+```bash
+docker compose exec api python -m app.users demo
+```
+
+Open http://localhost:5173 and sign in as the demo teacher (`teacher@example.com`) or the demo student (`9990001`), both with the password `labexam-demo`. The System status card should show three green **Running** badges.
 
 Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api web`.
 
@@ -69,12 +75,16 @@ Same commands on both laptops, from the repo folder:
 | Backend lint and tests | `docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"` |
 | Frontend lint and build | `docker compose exec web sh -c "bun run lint && bun run build"` |
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
+| Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
+| Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
 | Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
 | Add a frontend package | `docker compose exec web bun add <package>` |
-| Start over with an empty database | `docker compose down -v` |
+| Start over with an empty database | `docker compose down -v`, then create the demo accounts again |
 
 API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
+
+Before the team trial, set `JWT_SECRET` in `.env` to the output of `openssl rand -hex 32` and remove the demo accounts (`python -m app.users remove teacher@example.com`, then `9990001`). Until then the API logs a warning that it is using the public development key.
 
 ### Editor (VS Code or Cursor)
 
