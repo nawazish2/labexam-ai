@@ -140,7 +140,7 @@ def test_seating_needs_a_checked_solution(as_teacher, sqlite_db, teacher, pool_p
     response = seat(as_teacher, exam, [{"roll_no": "2323501"}])
 
     assert response.status_code == 409
-    assert response.json()["detail"].startswith("No version of this problem has passed")
+    assert response.json()["detail"].startswith("No approved version of this problem has passed")
 
 
 def test_starting_gives_everyone_the_same_deadline(as_teacher, exam, students):

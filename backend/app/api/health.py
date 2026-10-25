@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.llm import LLMClient
 from app.sandbox import SandboxClient
 
 router = APIRouter(tags=["health"])
@@ -19,18 +20,27 @@ class Health(BaseModel):
     database: Check
     sandbox: Check
     sandbox_version: str | None = None
+    # Needed for variants and the viva, not to run an exam, so it doesn't make status degraded.
+    # no_model: Ollama runs but the model isn't pulled.
+    ollama: Literal["ok", "no_model", "down"]
+    ollama_model: str
 
 
 def get_sandbox() -> SandboxClient:
     return SandboxClient()
 
 
+def get_llm() -> LLMClient:
+    return LLMClient()
+
+
 @router.get("/health")
 def health(
     db: Annotated[Session, Depends(get_db)],
     sandbox: Annotated[SandboxClient, Depends(get_sandbox)],
+    llm: Annotated[LLMClient, Depends(get_llm)],
 ) -> Health:
-    """Whether the API can reach the database and the code sandbox."""
+    """Whether the API can reach the database, the code sandbox and Ollama."""
     try:
         db.execute(text("SELECT 1"))
         database: Check = "ok"
@@ -49,4 +59,6 @@ def health(
         database=database,
         sandbox=sandbox_check,
         sandbox_version=sandbox_version,
+        ollama=llm.status(),
+        ollama_model=llm.model,
     )
