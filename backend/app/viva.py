@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app import jobs
-from app.jobs import JobFailed
+from app.jobs import JobFailed, TryLater
 from app.llm import LLMClient
 from app.models import (
     ExamSession,
@@ -369,6 +369,8 @@ def score(db: Session, session_id: int, llm: LLMClient) -> None:
     session = db.get(ExamSession, session_id)
     if session is None or session.state != SessionState.viva:
         return
+    if any(question.transcript == "pending" for question in session.viva):
+        raise TryLater  # a spoken answer is still being written down
     # The ones that don't need the model first, so they are saved even if Ollama is down
     for question in sorted(session.viva, key=needs_model):
         if question.score is not None or question.needs_review:

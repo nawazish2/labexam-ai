@@ -40,6 +40,9 @@ jobs:
   # cgroup v2, like Docker Desktop and OrbStack.
   stack:
     runs-on: ubuntu-24.04
+    env:
+      # Whisper's smallest model keeps the download short; the laptops use "small"
+      WHISPER_MODEL: tiny
     steps:
       - uses: actions/checkout@v5
       - name: Start database, sandbox, API and worker
@@ -58,6 +61,13 @@ jobs:
         run: docker compose exec -T api python -m app.exam_check
       - name: Make variants through the API, worker and sandbox
         run: docker compose exec -T api python -m app.variant_check
+      - name: Transcribe a spoken answer with Whisper
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          espeak-ng -w answer.wav "I split the input line to read both numbers, then print the sum."
+          docker compose cp answer.wav api:/tmp/answer.wav
+          docker compose exec -T api python -m app.speech /tmp/answer.wav | tee speech.txt
+          grep -qiE "numbers|split|sum" speech.txt
       - name: Start the dev setup (live reload API and web app)
         run: docker compose up -d --build --wait
       - name: Web app forwards to the API

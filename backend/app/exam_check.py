@@ -5,16 +5,21 @@
 A teacher sets up A + B, seats two students and starts the exam. The first student runs the
 sample test and hands in a right answer. The second only autosaves a wrong one before the
 teacher ends the exam, so the server must hand it in by itself. Both must come back graded.
-Then the first student takes the viva on their code, which needs Ollama (CI uses
-tests/fake_ollama.py), and the second never does, so the teacher ends it; the teacher signs
-off both students' marks. It takes about a minute, mostly waiting out the grace after the
-deadline, and deletes everything it made at the end.
+Then the first student takes the viva on their code, speaking one answer (Whisper) and
+typing the rest; the questions come from Ollama (CI uses tests/fake_ollama.py) or, without
+it, from the fallbacks. The second student never takes theirs, so the teacher ends it. The
+teacher signs off both students' marks. It takes a minute or two, mostly waiting out the
+grace after the deadline, and deletes everything it made at the end.
 """
 
+import io
+import math
 import os
+import struct
 import sys
 import time
 import uuid
+import wave
 from collections.abc import Callable
 
 import httpx
@@ -166,6 +171,22 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
     take_viva(teacher, first, exam_path, path, live["sessions"])
 
 
+def tone() -> bytes:
+    """One second of a quiet 440 Hz tone as a WAV file."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(
+            b"".join(
+                struct.pack("<h", int(2000 * math.sin(2 * math.pi * 440 * n / 16000)))
+                for n in range(16000)
+            )
+        )
+    return buffer.getvalue()
+
+
 def take_viva(
     teacher: httpx.Client, student: httpx.Client, exam_path: str, path: str, sessions: list
 ) -> None:
@@ -176,6 +197,24 @@ def take_viva(
         ),
         timeout=VIVA_WAIT.total_seconds() + 30,
     )
+    # A spoken answer: one second of tone, so Whisper hears nothing and the student types
+    # instead; this checks the upload, the speech lane and the clean-up, not the hearing
+    spoken = questions[0]
+    ok(
+        student.post(
+            f"{path}/viva/{spoken['id']}/audio",
+            files={"audio": ("answer.wav", tone(), "audio/wav")},
+        ),
+        202,
+    )
+    heard = wait_for(
+        "the spoken answer to be transcribed",
+        lambda: (
+            (q := ok(student.get(f"{path}/viva"))["questions"][0])["transcript"] != "pending" and q
+        ),
+        timeout=300,  # the first time, the worker downloads the Whisper model
+    )
+    step(f"spoken answer uploaded; transcript {heard['transcript']}: {heard['answer']!r}")
     for question in questions:
         if question["kind"] == "predict":
             # The student's own A + B program prints the sum of the input
