@@ -20,7 +20,7 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import exams, grading, jobs, variants, viva
+from app import exams, grading, jobs, speech, variants, viva
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
 from app.models import JobKind
@@ -31,6 +31,8 @@ from app.sandbox import SandboxClient, SandboxError
 LANES = {
     "grading": ((JobKind.grade,), 3),
     "ai": ((JobKind.viva_questions, JobKind.score_viva, JobKind.generate_variant), 1),
+    # Whisper on the CPU, apart from the model so a spoken answer never waits behind it
+    "speech": ((JobKind.transcribe,), 1),
 }
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
@@ -52,7 +54,11 @@ def nothing_to_mark(db: Session, subject_id: int, error: str) -> None:
     """For jobs whose failure shows on the job itself (see the problem's generation view)."""
 
 
-def tasks(sandbox: SandboxClient, llm: LLMClient | None = None) -> dict[JobKind, Task]:
+def tasks(
+    sandbox: SandboxClient,
+    llm: LLMClient | None = None,
+    transcriber: speech.Transcriber | None = None,
+) -> dict[JobKind, Task]:
     llm = llm or LLMClient()
     return {
         JobKind.grade: Task(
@@ -74,6 +80,11 @@ def tasks(sandbox: SandboxClient, llm: LLMClient | None = None) -> dict[JobKind,
             partial(viva.score, llm=llm),
             viva.scoring_gave_up,
             "Something went wrong while scoring the viva.",
+        ),
+        JobKind.transcribe: Task(
+            partial(speech.transcribe, transcriber=transcriber or speech.Whisper()),
+            speech.gave_up,
+            "The recording couldn't be transcribed.",
         ),
     }
 
@@ -103,6 +114,9 @@ def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Tas
             else:
                 log.error("job %s (%s): %s; giving up", job.id, job.kind, reason)
                 task.gave_up(db, job.subject_id, reason)
+        except jobs.TryLater:
+            db.rollback()
+            jobs.postpone(db, job)
         except jobs.JobFailed as error:
             db.rollback()
             log.warning("job %s (%s) failed: %s", job.id, job.kind, error)
@@ -149,7 +163,7 @@ def main() -> None:
         recovered = jobs.recover(db)
     if recovered:
         log.info("put %d unfinished job(s) back in the queue", recovered)
-    handlers = tasks(SandboxClient(), LLMClient())
+    handlers = tasks(SandboxClient(), LLMClient(), speech.Whisper())
     stop = threading.Event()
     # As the container's main process, Python would otherwise ignore `docker compose stop`
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

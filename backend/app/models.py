@@ -210,6 +210,7 @@ class JobKind(enum.StrEnum):
     generate_variant = "generate_variant"  # subject: the problem
     viva_questions = "viva_questions"  # subject: the exam session
     score_viva = "score_viva"  # subject: the exam session
+    transcribe = "transcribe"  # subject: the viva question with a spoken answer
 
 
 class JobStatus(enum.StrEnum):
@@ -426,6 +427,11 @@ class VivaQuestion(Base):
     answer: Mapped[str | None] = mapped_column(Text)
     # "typed" or "voice"
     answer_mode: Mapped[str | None] = mapped_column(String(10))
+    # For spoken answers: "pending" while Whisper writes it down, then "done", or "failed" if
+    # nothing could be made out (the student then types it)
+    transcript: Mapped[str | None] = mapped_column(String(10))
+    # The recording, until it has been transcribed (see app/speech.py)
+    audio_file: Mapped[str | None] = mapped_column(String(100))
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     score: Mapped[float | None] = mapped_column(Float)
     scored_by: Mapped[ScoredBy | None] = mapped_column(Enum(ScoredBy, name="scored_by"))
