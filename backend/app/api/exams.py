@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import exams
+from app import exams, viva
 from app.api.problems import Db, LanguageName, Title, get_problem
 from app.auth import Teacher
 from app.models import (
@@ -37,6 +37,9 @@ class ExamIn(BaseModel):
     languages: list[LanguageName] = Field(min_length=1, max_length=4)
     rows: int = Field(6, ge=1, le=26)
     cols: int = Field(8, ge=1, le=20)
+    # What the hidden tests and the viva are worth; 0 for the viva means no viva
+    test_marks: int = Field(10, ge=1, le=100)
+    viva_marks: int = Field(10, ge=0, le=100)
 
     @field_validator("languages")
     @classmethod
@@ -68,6 +71,17 @@ class AnswerOut(BaseModel):
     marks: float | None
 
 
+class MarksOut(BaseModel):
+    """Marks so far; a part is empty until it can be worked out."""
+
+    tests: float | None
+    viva: float | None
+    total: float | None
+    out_of: int
+    # Set once the teacher signs off
+    final: float | None
+
+
 class SessionOut(BaseModel):
     id: int
     student_id: int
@@ -85,6 +99,9 @@ class SessionOut(BaseModel):
     submitted_at: datetime | None
     auto_submitted: bool
     answer: AnswerOut | None
+    marks: MarksOut
+    # Viva answers the model couldn't score, which the teacher must
+    needs_review: int
     # Hints for the teacher; they never change marks
     focus_lost: int
     pastes: int
@@ -99,6 +116,8 @@ class ExamOut(BaseModel):
     languages: list[str]
     rows: int
     cols: int
+    test_marks: int
+    viva_marks: int
     status: Literal["draft", "live", "ended"]
     created_at: datetime
     started_at: datetime | None
@@ -151,6 +170,17 @@ def hint_counts(db: Session, session_ids: list[int]) -> Counter[tuple[int, str]]
     return Counter({(session_id, kind): count for session_id, kind, count in rows})
 
 
+def marks_out(session: ExamSession) -> MarksOut:
+    marks = viva.marks(session)
+    return MarksOut(
+        tests=marks.tests,
+        viva=marks.viva,
+        total=marks.total,
+        out_of=marks.out_of,
+        final=session.final_marks,
+    )
+
+
 def session_fields(session: ExamSession, hints: Counter[tuple[int, str]]) -> dict:
     answer = session.submission
     return {
@@ -178,6 +208,8 @@ def session_fields(session: ExamSession, hints: Counter[tuple[int, str]]) -> dic
         )
         if answer
         else None,
+        "marks": marks_out(session),
+        "needs_review": sum(question.needs_review for question in session.viva),
         "focus_lost": hints[(session.id, "focus_lost")],
         "pastes": hints[(session.id, "paste")],
     }
@@ -195,6 +227,8 @@ def exam_out(db: Session, exam: Exam) -> ExamOut:
         languages=exam.languages,
         rows=exam.rows,
         cols=exam.cols,
+        test_marks=exam.test_marks,
+        viva_marks=exam.viva_marks,
         status=exams.status(exam, now),
         created_at=exam.created_at,
         started_at=exam.started_at,
