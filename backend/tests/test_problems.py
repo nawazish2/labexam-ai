@@ -180,3 +180,13 @@ def test_a_missing_problem_is_404(as_teacher, method):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "There is no such problem."}
+
+
+def test_the_teachers_own_viva_questions_are_kept(as_teacher):
+    fallbacks = [{"question": "Why int()?", "answer": "input() gives text."}]
+
+    problem = create(as_teacher, viva_fallbacks=fallbacks)
+    cleared = as_teacher.put(f"/api/problems/{problem['id']}", json=problem_body()).json()
+
+    assert problem["viva_fallbacks"] == fallbacks
+    assert cleared["viva_fallbacks"] == []

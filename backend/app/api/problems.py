@@ -42,6 +42,13 @@ class TestIn(BaseModel):
     sample: bool = False
 
 
+class FallbackIn(BaseModel):
+    """A viva question for when the model can't write one, and what a good answer covers."""
+
+    question: str = Field(min_length=1, max_length=1000)
+    answer: str = Field(min_length=1, max_length=2000)
+
+
 class ProblemIn(BaseModel):
     title: Title
     statement: Statement
@@ -50,6 +57,8 @@ class ProblemIn(BaseModel):
     time_limit_ms: int = Field(2000, ge=100, le=10_000)
     memory_limit_mb: int = Field(256, ge=16, le=1024)
     tests: list[TestIn] = Field(min_length=1, max_length=50)
+    # Without any, the viva falls back on general questions about the student's code
+    viva_fallbacks: list[FallbackIn] = Field([], max_length=5)
 
     @model_validator(mode="after")
     def needs_a_hidden_test(self) -> Self:
@@ -102,6 +111,7 @@ class ProblemOut(BaseModel):
     title: str
     time_limit_ms: int
     memory_limit_mb: int
+    viva_fallbacks: list[FallbackIn]
     created_at: datetime
     updated_at: datetime
     variants: list[VariantOut]
@@ -140,6 +150,7 @@ def problem_out(db: Session, problem: Problem) -> ProblemOut:
         title=problem.title,
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
+        viva_fallbacks=problem.viva_fallbacks,
         created_at=problem.created_at,
         updated_at=problem.updated_at,
         variants=[variant_out(variant, checks.get(variant.id)) for variant in problem.variants],
@@ -213,6 +224,7 @@ def create_problem(body: ProblemIn, teacher: Teacher, db: Db) -> ProblemOut:
         title=body.title,
         time_limit_ms=body.time_limit_ms,
         memory_limit_mb=body.memory_limit_mb,
+        viva_fallbacks=[item.model_dump() for item in body.viva_fallbacks],
         created_by=teacher.id,
         variants=[original],
     )
@@ -254,6 +266,7 @@ def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -
     problem.updated_at = utcnow()  # also when only the tests changed
     problem.time_limit_ms = body.time_limit_ms
     problem.memory_limit_mb = body.memory_limit_mb
+    problem.viva_fallbacks = [item.model_dump() for item in body.viva_fallbacks]
     fill_original(problem.original, body)
     db.flush()
     original = problem.original

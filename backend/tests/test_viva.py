@@ -1,0 +1,249 @@
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app import jobs, viva, worker
+from app.grading import grade
+from app.jobs import JobFailed
+from app.llm import LLMError
+from app.models import (
+    Exam,
+    Job,
+    JobKind,
+    ScoredBy,
+    SessionState,
+    VivaKind,
+    utcnow,
+)
+from app.sandbox import SandboxError
+from tests.fakes import FakeLLM, FakeSandbox, ran, viva_questions
+
+CODE = "a, b = map(int, input().split())\nprint(a + b)\n"
+
+
+def sessions_of(db, exam: dict) -> list:
+    db.expire_all()
+    return db.get(Exam, exam["id"]).sessions
+
+
+@pytest.fixture
+def session(sqlite_db, live, simran, students):
+    """The first student's session, their A + B answer handed in."""
+    path = f"/api/student/exams/{live['id']}"
+    simran.post(f"{path}/start")
+    simran.post(f"{path}/submit", json={"language": "python", "code": CODE})
+    [session] = [s for s in sessions_of(sqlite_db, live) if s.student_id == students[0].id]
+    return session
+
+
+def graded(db, session) -> None:
+    grade(db, session.submission_id, FakeSandbox())
+
+
+def with_questions(db, session, llm=None, sandbox=None) -> None:
+    viva.write_questions(db, session.id, sandbox or FakeSandbox(), llm or FakeLLM(viva_questions()))
+
+
+def test_handing_in_queues_the_questions(sqlite_db, session):
+    queued = sqlite_db.scalars(select(Job.kind).where(Job.subject_id == session.id)).all()
+
+    assert JobKind.viva_questions in queued
+    assert session.state == SessionState.submitted
+
+
+def test_the_models_questions_with_the_real_output(sqlite_db, session):
+    llm = FakeLLM(viva_questions())
+
+    with_questions(sqlite_db, session, llm)
+
+    assert session.state == SessionState.viva and session.viva_ready_at is not None
+    explain, modify, predict = session.viva
+    assert (explain.kind, modify.kind, predict.kind) == (
+        VivaKind.explain,
+        VivaKind.modify,
+        VivaKind.predict,
+    )
+    assert explain.expected.startswith("Both numbers come on one line")
+    assert (predict.input, predict.expected) == ("7 8\n", "15\n")
+    # The model sees the student's own code
+    assert CODE.strip() in llm.prompts[0]
+
+
+def test_a_predict_input_the_code_fails_on_becomes_a_sample_input(sqlite_db, session):
+    def crashes_on_7(stdin):
+        return ran(status="Nonzero Exit Status") if stdin.startswith("7") else ran("x\n")
+
+    with_questions(sqlite_db, session, sandbox=FakeSandbox(crashes_on_7))
+
+    predict = session.viva[2]
+    assert predict.question == viva.PREDICT_TEXT
+    assert predict.input == session.variant.tests[0].input
+    assert predict.expected == "x\n"
+
+
+def test_code_that_doesnt_run_gets_no_predict_question(sqlite_db, session):
+    session.variant.problem.viva_fallbacks = [{"question": "Why a loop?", "answer": "To read."}]
+
+    with_questions(sqlite_db, session, sandbox=FakeSandbox(compile_error=ran(stderr="oops")))
+
+    assert [q.kind for q in session.viva] == [VivaKind.explain, VivaKind.modify, VivaKind.fallback]
+    assert session.viva[2].question == "Why a loop?"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["nonsense", viva_questions(explain={"question": " "}), viva_questions(predict="7 8")],
+)
+def test_unusable_questions_fail_the_job(sqlite_db, session, answer):
+    with pytest.raises(JobFailed, match="viva questions couldn't be used"):
+        with_questions(sqlite_db, session, FakeLLM(answer))
+
+    assert session.viva == []
+
+
+def test_the_teachers_fallback_questions_and_a_predict_question(sqlite_db, session):
+    session.variant.problem.viva_fallbacks = [
+        {"question": "Why int()?", "answer": "Input is text."},
+        {"question": "What if b is negative?", "answer": "Still adds."},
+        {"question": "Unused third", "answer": "x"},
+    ]
+    sqlite_db.commit()
+
+    viva.questions_gave_up(sqlite_db, session.id, "Ollama is down", sandbox=FakeSandbox())
+
+    assert session.state == SessionState.viva
+    assert [q.question for q in session.viva] == [
+        "Why int()?",
+        "What if b is negative?",
+        viva.PREDICT_TEXT,
+    ]
+    assert session.viva[2].expected == f"{sum(map(int, session.viva[2].input.split()))}\n"
+
+
+def test_general_fallbacks_even_with_the_sandbox_down(sqlite_db, session):
+    viva.fall_back(sqlite_db, session.id, FakeSandbox(error=SandboxError("down")))
+
+    assert [q.question for q in session.viva] == [
+        item["question"] for item in viva.GENERAL_FALLBACKS
+    ]
+
+
+def test_late_model_questions_dont_replace_the_fallbacks(sqlite_db, session):
+    viva.fall_back(sqlite_db, session.id, FakeSandbox())
+    llm = FakeLLM(viva_questions())
+
+    with_questions(sqlite_db, session, llm)
+
+    assert llm.prompts == []
+    assert viva.fall_back(sqlite_db, session.id, FakeSandbox()) is False
+    assert {q.kind for q in session.viva} <= {VivaKind.fallback, VivaKind.predict}
+
+
+def answer_all(db, session, *answers) -> None:
+    for question, answer in zip(session.viva, answers, strict=True):
+        question.answer = answer
+    viva.finish(db, session, utcnow())
+    db.commit()
+
+
+def test_scoring_each_answer(sqlite_db, session):
+    graded(sqlite_db, session)
+    with_questions(sqlite_db, session)
+    answer_all(sqlite_db, session, "So I can read both numbers", "  ", "It prints 15.")
+    llm = FakeLLM({"score": 1, "reason": "Right idea, but vague."})
+
+    viva.score(sqlite_db, session.id, llm)
+
+    explain, modify, predict = session.viva
+    assert (explain.score, explain.scored_by, explain.reason) == (
+        1,
+        ScoredBy.model,
+        "Right idea, but vague.",
+    )
+    assert (modify.score, modify.scored_by) == (0, ScoredBy.none)
+    assert (predict.score, predict.scored_by) == (2, ScoredBy.sandbox)
+    assert len(llm.prompts) == 1  # only the answer that needed judging
+    assert "So I can read both numbers" in llm.prompts[0]
+    assert session.state == SessionState.scored
+    marks = viva.marks(session)
+    assert (marks.tests, marks.viva, marks.total, marks.out_of) == (10, 5, 15, 20)
+
+
+def test_a_score_the_model_gets_wrong_is_left_to_the_teacher(sqlite_db, session):
+    with_questions(sqlite_db, session)
+    answer_all(sqlite_db, session, "a", "b", "15")
+
+    viva.score(sqlite_db, session.id, FakeLLM({"score": 7, "reason": "?"}, {"score": 2}))
+
+    assert [q.needs_review for q in session.viva] == [True, True, False]
+    assert session.viva[0].score is None
+    assert session.state == SessionState.scored
+    assert viva.marks(session).viva is None
+
+
+def test_a_model_failure_keeps_the_scores_it_doesnt_need(sqlite_db, session):
+    with_questions(sqlite_db, session)
+    answer_all(sqlite_db, session, "", "b", "15")
+
+    with pytest.raises(LLMError):
+        viva.score(sqlite_db, session.id, FakeLLM(LLMError("down")))
+
+    assert [q.score for q in session.viva] == [0, None, 2]
+    assert session.state == SessionState.viva
+
+    viva.scoring_gave_up(sqlite_db, session.id, "The language model failed: down")
+
+    assert [q.needs_review for q in session.viva] == [False, True, False]
+    assert session.viva[1].reason == "Not scored: The language model failed: down"
+    assert session.state == SessionState.scored
+
+
+def test_giving_up_still_scores_what_needs_no_model(sqlite_db, session):
+    with_questions(sqlite_db, session)
+    answer_all(sqlite_db, session, "a", "b", "It prints 15")
+
+    viva.scoring_gave_up(sqlite_db, session.id, "Something went wrong while scoring the viva.")
+
+    assert [q.score for q in session.viva] == [None, None, 2]
+    assert [q.needs_review for q in session.viva] == [True, True, False]
+
+
+@pytest.mark.parametrize(
+    ("answer", "output", "right"),
+    [
+        ("15", "15\n", True),
+        ("It prints 15.", "15\n", True),
+        ("the output is 1 2 3", "1 2\n3\n", True),
+        ("150", "15\n", False),
+        ("It prints 5 and then 1", "15\n", False),
+        ("", "15\n", False),
+    ],
+)
+def test_predicted(answer, output, right):
+    assert viva.predicted(answer, output) is right
+
+
+def test_no_viva_when_it_is_worth_nothing(sqlite_db, live, simran, students):
+    exam = sessions_of(sqlite_db, live)[0].exam
+    exam.viva_marks = 0
+    sqlite_db.commit()
+    path = f"/api/student/exams/{live['id']}"
+    simran.post(f"{path}/start")
+
+    view = simran.post(f"{path}/submit", json={"language": "python", "code": CODE}).json()
+
+    assert view["state"] == "scored"
+    queued = sqlite_db.scalars(select(Job.kind)).all()
+    assert JobKind.viva_questions not in queued
+
+
+def test_students_waiting_for_questions_come_first(sqlite_db):
+    variant_job = jobs.enqueue(sqlite_db, JobKind.generate_variant, 1)
+    questions_job = jobs.enqueue(sqlite_db, JobKind.viva_questions, 1)
+    variant_job.run_after = questions_job.run_after = utcnow() - timedelta(seconds=1)
+    sqlite_db.commit()
+    kinds, _ = worker.LANES["ai"]
+
+    assert jobs.claim(sqlite_db, kinds) is questions_job
+    assert jobs.claim(sqlite_db, kinds) is variant_job

@@ -98,3 +98,19 @@ def variant_answer(**changes) -> dict:
         ),
         **changes,
     }
+
+
+def viva_questions(**changes) -> dict:
+    """What the model answers when asked for viva questions on an A + B program."""
+    return {
+        "explain": {
+            "question": "Why do you call split() on the input line?",
+            "answer": "Both numbers come on one line, so split() separates them before int().",
+        },
+        "modify": {
+            "question": "How would you change your code to add three numbers instead?",
+            "answer": "Unpack three values from the split line and add all three.",
+        },
+        "predict": {"question": "What does your program print for 7 8?", "input": "7 8"},
+        **changes,
+    }
