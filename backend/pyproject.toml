@@ -6,7 +6,10 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
+    # faster-whisper 1.2 reads audio with PyAV, whose 19.0 release removed an argument it uses
+    "av>=14,<19",
     "fastapi[standard]>=0.162.0",
+    "faster-whisper>=1.1",
     "httpx>=0.28.1",
     "lizard>=1.24.3",
     "psycopg[binary]>=3.3.6",

@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     # Ollama runs on the laptop itself rather than in Docker, so on a Mac it can use the GPU
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5-coder:7b"
+    # Spoken viva answers: faster-whisper's model, kept in HF_HOME after the first download.
+    # "small" understands Indian English well and runs on a laptop CPU in a few seconds.
+    whisper_model: str = "small"
+    whisper_language: str = "en"
+    # Where spoken answers wait to be transcribed; each is deleted once it has been
+    audio_dir: str = "audio"
     # Signs the login cookie. The default only suits development: set JWT_SECRET in .env to the
     # output of `openssl rand -hex 32` before the team trial, or anyone could forge a login.
     jwt_secret: str = DEV_JWT_SECRET

@@ -13,6 +13,11 @@ x-backend-env: &backend-env
   # Ollama runs on the laptop itself, outside Docker, so it can use the GPU (see README.md)
   OLLAMA_URL: http://host.docker.internal:11434
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+  # Spoken viva answers: recordings wait in /data/audio until transcribed, and the Whisper
+  # model is downloaded once into /data/models
+  AUDIO_DIR: /data/audio
+  HF_HOME: /data/models
+  WHISPER_MODEL: ${WHISPER_MODEL:-small}
 
 # Docker Desktop and OrbStack know host.docker.internal already; Linux needs this line
 x-host: &host
@@ -48,6 +53,8 @@ services:
     build: ./backend
     environment: *backend-env
     extra_hosts: *host
+    volumes:
+      - data:/data
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -67,6 +74,8 @@ services:
     command: ["python", "-m", "app.worker"]
     environment: *backend-env
     extra_hosts: *host
+    volumes:
+      - data:/data
     depends_on:
       # The API creates the tables (alembic upgrade head) before it reports healthy
       api:
@@ -76,3 +85,5 @@ services:
 
 volumes:
   pgdata:
+  # Shared by the API (which saves recordings) and the worker (which transcribes them)
+  data:
