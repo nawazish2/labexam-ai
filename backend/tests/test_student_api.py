@@ -1,13 +1,8 @@
 from datetime import timedelta
 
-import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.auth import SESSION_COOKIE
-from app.db import get_db
 from app.grading import grade
-from app.main import app
 from app.models import (
     ExamSession,
     IntegrityEvent,
@@ -19,51 +14,9 @@ from app.models import (
     User,
     utcnow,
 )
-from app.security import create_token
 from tests.fakes import FakeSandbox, ran
 
 CODE = "a, b = map(int, input().split())\nprint(a + b)\n"
-
-
-@pytest.fixture
-def draft(as_teacher, pool_problem, students) -> dict:
-    exam = as_teacher.post(
-        "/api/exams",
-        json={
-            "title": "DS Lab: Practical Exam 1",
-            "problem_id": pool_problem.id,
-            "duration_minutes": 90,
-            "languages": ["cpp", "python"],
-            "rows": 2,
-            "cols": 2,
-        },
-    ).json()
-    plan = {"students": [{"roll_no": student.roll_no} for student in students]}
-    assert as_teacher.put(f"/api/exams/{exam['id']}/seats", json=plan).status_code == 200
-    return exam
-
-
-@pytest.fixture
-def live(as_teacher, draft) -> dict:
-    assert as_teacher.post(f"/api/exams/{draft['id']}/start").status_code == 200
-    return draft
-
-
-@pytest.fixture
-def sign_in(sqlite_db):
-    app.dependency_overrides[get_db] = lambda: sqlite_db
-
-    def client_for(user) -> TestClient:
-        client = TestClient(app)
-        client.cookies.set(SESSION_COOKIE, create_token(user.id))
-        return client
-
-    return client_for
-
-
-@pytest.fixture
-def simran(sign_in, students) -> TestClient:
-    return sign_in(students[0])
 
 
 def session_of(db, student) -> ExamSession:
@@ -243,4 +196,4 @@ def test_handing_in_nothing(simran, sqlite_db, live):
 
     view = simran.post(f"{path}/submit", json={"language": "python", "code": " \n"}).json()
 
-    assert (view["state"], view["result"]) == ("submitted", None)
+    assert (view["state"], view["result"]) == ("scored", None)  # nothing to ask a viva on

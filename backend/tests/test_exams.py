@@ -10,6 +10,7 @@ from app.models import (
     Exam,
     ExamSession,
     Job,
+    JobKind,
     SessionState,
     SubmissionKind,
     Variant,
@@ -166,12 +167,14 @@ def test_the_deadline_hands_in_whoever_is_still_coding(sqlite_db, exam):
     assert (coding.state, coding.auto_submitted) == (SessionState.submitted, True)
     assert coding.submission.kind == SubmissionKind.answer
     assert coding.submission.source == "print(1)"
-    # Nothing typed: handed in as no answer
-    assert (empty.state, empty.submission) == (SessionState.submitted, None)
+    # Nothing typed: handed in as no answer, so there is no viva either
+    assert (empty.state, empty.submission) == (SessionState.scored, None)
     # Never started: left for the teacher to see as absent
     assert absent.state == SessionState.not_started
     assert done.auto_submitted is False
-    assert len(sqlite_db.scalars(select(Job)).all()) == len(graded_before) + 1
+    # Grading and viva questions for the one answer handed in
+    added = sqlite_db.scalars(select(Job.kind).where(Job.id > graded_before[-1].id)).all()
+    assert sorted(added) == [JobKind.grade, JobKind.viva_questions]
     assert exams.submit_overdue(sqlite_db, now) == 0
 
 

@@ -1,11 +1,12 @@
-"""A stand-in for Ollama, for the end-to-end variant check where no real model can run (CI):
+"""A stand-in for Ollama, for the end-to-end checks where no real model can run (CI):
 
     python3 tests/fake_ollama.py   # listens on port 11434, like Ollama
 
-It answers /api/chat from the prompt alone, so any number of runs give the same results: a
-first try with one wrong expected output, which the checks must reject, then a different good
-variant each time. Standard library only, so it runs on the CI machine without the backend's
-packages.
+It answers /api/chat from the request alone, so any number of runs give the same results.
+Asked for a variant, it first gives one with a wrong expected output, which the checks must
+reject, then a different good variant each time. Asked for viva questions, it asks about an
+A + B program; asked to score a viva answer, it gives 2. Standard library only, so it runs on
+the CI machine without the backend's packages.
 """
 
 import json
@@ -48,6 +49,19 @@ WRONG = json.loads(json.dumps(GOOD[0]))
 WRONG["tests"][3]["expected_output"] = "14\n"
 
 
+VIVA_QUESTIONS = {
+    "explain": {
+        "question": "Why do you call split() on the input?",
+        "answer": "Both numbers are on one line, so split() separates them.",
+    },
+    "modify": {
+        "question": "How would you change your code to add three numbers?",
+        "answer": "Read a third value from the split line and add it too.",
+    },
+    "predict": {"question": "What does your program print for 7 8?", "input": "7 8"},
+}
+
+
 def answer(prompt: str) -> dict:
     if "rejected because" not in prompt and "already exist" not in prompt:
         return WRONG
@@ -72,8 +86,14 @@ class Ollama(BaseHTTPRequestHandler):
         if body.get("model") != MODEL:
             self.send({"error": f"model '{body.get('model')}' not found"}, 404)
             return
-        variant = answer(body["messages"][-1]["content"])
-        self.send({"message": {"role": "assistant", "content": json.dumps(variant)}})
+        wanted = body["format"]["required"]
+        if wanted == ["explain", "modify", "predict"]:
+            reply = VIVA_QUESTIONS
+        elif wanted == ["score", "reason"]:
+            reply = {"score": 2, "reason": "Correct and specific to the code."}
+        else:
+            reply = answer(body["messages"][-1]["content"])
+        self.send({"message": {"role": "assistant", "content": json.dumps(reply)}})
 
     def log_message(self, format, *args) -> None:
         pass  # the health check asks every few seconds

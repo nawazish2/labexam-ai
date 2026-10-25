@@ -1,8 +1,8 @@
 """The background worker: runs slow jobs outside the API, a few at a time. Jobs run in lanes:
-three threads grade, and one thread does the work that needs the language model (variants
-today; viva questions, transcription and the AI-code detector later), because Ollama on a
-laptop answers one request at a time and a long generation must never hold up grading. It
-also hands in the code of students whose time is up (app.exams.submit_overdue).
+three threads grade, and one thread does the work that needs the language model (viva
+questions and scores first, then variants; transcription and the detector later), because
+Ollama on a laptop answers one request at a time and a long generation must never hold up
+grading. It also hands in the code of students whose time is up (app.exams.submit_overdue).
 
     python -m app.worker
 
@@ -20,16 +20,17 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import exams, grading, jobs, variants
+from app import exams, grading, jobs, variants, viva
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
 from app.models import JobKind
 from app.sandbox import SandboxClient, SandboxError
 
-# Job kinds each lane takes, and its number of threads
+# Job kinds each lane takes, most urgent first, and its number of threads. Students waiting
+# for viva questions come before anything a teacher queued days ahead.
 LANES = {
-    "grading": ({JobKind.grade}, 3),
-    "ai": ({JobKind.generate_variant}, 1),
+    "grading": ((JobKind.grade,), 3),
+    "ai": ((JobKind.viva_questions, JobKind.score_viva, JobKind.generate_variant), 1),
 }
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
@@ -52,6 +53,7 @@ def nothing_to_mark(db: Session, subject_id: int, error: str) -> None:
 
 
 def tasks(sandbox: SandboxClient, llm: LLMClient | None = None) -> dict[JobKind, Task]:
+    llm = llm or LLMClient()
     return {
         JobKind.grade: Task(
             partial(grading.grade, sandbox=sandbox),
@@ -59,21 +61,32 @@ def tasks(sandbox: SandboxClient, llm: LLMClient | None = None) -> dict[JobKind,
             "Something went wrong while grading.",
         ),
         JobKind.generate_variant: Task(
-            partial(variants.generate, sandbox=sandbox, llm=llm or LLMClient()),
+            partial(variants.generate, sandbox=sandbox, llm=llm),
             nothing_to_mark,
             "Something went wrong while making a variant.",
+        ),
+        JobKind.viva_questions: Task(
+            partial(viva.write_questions, sandbox=sandbox, llm=llm),
+            partial(viva.questions_gave_up, sandbox=sandbox),
+            "Something went wrong while writing the viva questions.",
+        ),
+        JobKind.score_viva: Task(
+            partial(viva.score, llm=llm),
+            viva.scoring_gave_up,
+            "Something went wrong while scoring the viva.",
         ),
     }
 
 
-def lane(handlers: dict[JobKind, Task], kinds: set[JobKind]) -> dict[JobKind, Task]:
-    return {kind: task for kind, task in handlers.items() if kind in kinds}
+def lane(handlers: dict[JobKind, Task], kinds: tuple[JobKind, ...]) -> dict[JobKind, Task]:
+    """The lane's tasks, in its order of priority."""
+    return {kind: handlers[kind] for kind in kinds}
 
 
 def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Task]) -> bool:
     """Runs the next due job, if any. Returns False when the queue is empty."""
     with session_factory() as db:
-        job = jobs.claim(db, handlers.keys())
+        job = jobs.claim(db, list(handlers))
         if job is None:
             return False
         task = handlers[job.kind]
