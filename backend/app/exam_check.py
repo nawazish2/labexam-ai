@@ -5,8 +5,10 @@
 A teacher sets up A + B, seats two students and starts the exam. The first student runs the
 sample test and hands in a right answer. The second only autosaves a wrong one before the
 teacher ends the exam, so the server must hand it in by itself. Both must come back graded.
-It takes about half a minute, mostly waiting out the grace after the deadline, and deletes
-everything it made at the end.
+Then the first student takes the viva on their code, which needs Ollama (CI uses
+tests/fake_ollama.py), and the second never does, so the teacher ends it; the teacher signs
+off both students' marks. It takes about a minute, mostly waiting out the grace after the
+deadline, and deletes everything it made at the end.
 """
 
 import os
@@ -20,8 +22,9 @@ from sqlalchemy import delete, select
 
 from app.db import SessionLocal
 from app.exams import GRACE
-from app.models import Exam, Job, JobKind, Problem, Role, Submission, User, utcnow
+from app.models import Exam, ExamSession, Job, JobKind, Problem, Role, Submission, User, utcnow
 from app.security import hash_password
+from app.viva import WAIT as VIVA_WAIT
 from app.worker import SWEEP_SECONDS
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
@@ -160,6 +163,66 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
         raise CheckFailed(f"The teacher's view is off: {live}")
     step("the teacher's view shows the exam ended, both answers and the hint")
 
+    take_viva(teacher, first, exam_path, path, live["sessions"])
+
+
+def take_viva(
+    teacher: httpx.Client, student: httpx.Client, exam_path: str, path: str, sessions: list
+) -> None:
+    questions = wait_for(
+        "the viva questions",
+        lambda: (
+            (view := ok(student.get(f"{path}/viva")))["state"] == "answering" and view["questions"]
+        ),
+        timeout=VIVA_WAIT.total_seconds() + 30,
+    )
+    for question in questions:
+        if question["kind"] == "predict":
+            # The student's own A + B program prints the sum of the input
+            answer = f"It prints {sum(map(int, question['input'].split()))}."
+        else:
+            answer = "I read both numbers from one line with split, then print their sum."
+        ok(student.put(f"{path}/viva/{question['id']}", json={"answer": answer}))
+    ok(student.post(f"{path}/viva/finish"))
+    kinds = ", ".join(question["kind"] for question in questions)
+    step(f"the first student answered the viva ({kinds}) and finished it")
+
+    first, second = (f"{exam_path}/sessions/{session['id']}" for session in sessions)
+    wait_for(
+        "the second student's viva questions",
+        lambda: ok(teacher.get(f"{second}/viva"))["state"] == "viva",
+        timeout=VIVA_WAIT.total_seconds() + 120,
+    )
+    ok(teacher.post(f"{second}/viva/end"))
+    review = wait_for(
+        "the viva to be scored",
+        lambda: (view := ok(teacher.get(f"{first}/viva")))["state"] == "scored" and view,
+        timeout=180,
+    )
+    for question in review["questions"]:
+        if question["needs_review"]:
+            ok(teacher.put(f"{first}/viva/{question['id']}", json={"score": 1, "reason": "Check"}))
+    predict = [q for q in review["questions"] if q["kind"] == "predict"]
+    if predict and (predict[0]["score"], predict[0]["scored_by"]) != (2, "sandbox"):
+        raise CheckFailed(f"The right prediction should get 2 from the sandbox: {predict[0]}")
+    signed = ok(teacher.post(f"{first}/finalise"))
+    marks = signed["marks"]
+    if marks["final"] is None or marks["final"] != marks["tests"] + marks["viva"]:
+        raise CheckFailed(f"The final marks should be tests plus viva: {marks}")
+    step(
+        f"scored and signed off: {marks['tests']} tests + {marks['viva']} viva of {marks['out_of']}"
+    )
+
+    wait_for(
+        "the ended viva to be scored",
+        lambda: ok(teacher.get(f"{second}/viva"))["state"] == "scored",
+        timeout=180,
+    )
+    other = ok(teacher.post(f"{second}/finalise"))["marks"]
+    if (other["tests"], other["viva"]) != (0, 0):
+        raise CheckFailed(f"No right answer and no viva answers should give 0 + 0: {other}")
+    step("the teacher ended the second student's viva; 0 + 0 signed off")
+
 
 def main() -> int:
     tag = uuid.uuid4().hex[:8]
@@ -201,6 +264,13 @@ def main() -> int:
             submissions = select(Submission.id).where(Submission.user_id.in_(ids))
             db.execute(
                 delete(Job).where(Job.kind == JobKind.grade, Job.subject_id.in_(submissions))
+            )
+            sessions = select(ExamSession.id).join(Exam).where(Exam.created_by == teacher.id)
+            db.execute(
+                delete(Job).where(
+                    Job.kind.in_([JobKind.viva_questions, JobKind.score_viva]),
+                    Job.subject_id.in_(sessions),
+                )
             )
             db.execute(delete(Exam).where(Exam.created_by == teacher.id))
             for problem in db.scalars(select(Problem).where(Problem.created_by == teacher.id)):

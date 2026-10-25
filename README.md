@@ -68,7 +68,7 @@ Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To r
 
 ### The language model
 
-Problem variants (and later the viva) use Qwen2.5-Coder through [Ollama](https://ollama.com/download), which runs on the laptop itself rather than in Docker so it can use the GPU. Everything else works without it. Install Ollama 0.5 or newer (the macOS or Windows app; it starts by itself), then fetch the model once, about 4.7 GB:
+Problem variants and the viva use Qwen2.5-Coder through [Ollama](https://ollama.com/download), which runs on the laptop itself rather than in Docker so it can use the GPU. Without it, exams still run and the viva falls back on the teacher's own questions. Install Ollama 0.5 or newer (the macOS or Windows app; it starts by itself), then fetch the model once, about 4.7 GB:
 
 ```bash
 ollama pull qwen2.5-coder:7b
@@ -86,7 +86,7 @@ Same commands on both laptops, from the repo folder:
 | Frontend lint and build | `docker compose exec web sh -c "bun run lint && bun run build"` |
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
 | Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
-| Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline) | `docker compose exec api python -m app.exam_check` |
+| Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline, viva, sign-off) | `docker compose exec api python -m app.exam_check` |
 | Check variant generation end to end (needs Ollama; a few minutes) | `docker compose exec api python -m app.variant_check` |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |

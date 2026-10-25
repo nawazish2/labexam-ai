@@ -1,0 +1,363 @@
+"""The viva. Students answer questions on their own code after handing it in; the teacher
+reads every answer, changes any score (each change goes to the audit log with a reason) and
+signs off the final marks. See app/viva.py for how questions are written and scored."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import viva
+from app.api.exams import MarksOut, get_exam, get_session, marks_out
+from app.api.health import get_sandbox
+from app.api.problems import Db
+from app.api.student import catch_up, my_session
+from app.auth import Student, Teacher
+from app.exams import as_utc
+from app.models import (
+    ExamSession,
+    ScoreChange,
+    ScoredBy,
+    SessionState,
+    User,
+    VivaKind,
+    VivaQuestion,
+    utcnow,
+)
+from app.sandbox import SandboxClient
+
+student_router = APIRouter(prefix="/student/exams/{exam_id}/viva", tags=["viva"])
+teacher_router = APIRouter(prefix="/exams/{exam_id}/sessions/{session_id}", tags=["viva"])
+
+Sandbox = Annotated[SandboxClient, Depends(get_sandbox)]
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
+
+
+class StudentQuestion(BaseModel):
+    id: int
+    kind: VivaKind
+    question: str
+    # The input to predict the output for, on predict questions
+    input: str | None
+    answer: str | None
+    answered_at: datetime | None
+
+
+class StudentViva(BaseModel):
+    """`waiting` while the questions are being written (at most viva.WAIT), then the
+    questions; `done` once answered, or when there is no viva."""
+
+    state: Literal["none", "waiting", "answering", "done"]
+    questions: list[StudentQuestion]
+    finished_at: datetime | None
+    # Shown only once the teacher signs off
+    final_marks: float | None
+    out_of: int
+
+
+class AnswerIn(BaseModel):
+    answer: str = Field(max_length=viva.MAX_ANSWER)
+
+
+class ReviewQuestion(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    kind: VivaKind
+    question: str
+    input: str | None
+    expected: str | None
+    answer: str | None
+    answer_mode: str | None
+    answered_at: datetime | None
+    score: float | None
+    scored_by: ScoredBy | None
+    reason: str | None
+    needs_review: bool
+
+
+class ChangeOut(BaseModel):
+    what: str
+    question_id: int | None
+    old: float | None
+    new: float | None
+    reason: str
+    changed_by: str | None
+    changed_at: datetime
+
+
+class Review(BaseModel):
+    session_id: int
+    state: SessionState
+    ready_at: datetime | None
+    finished_at: datetime | None
+    questions: list[ReviewQuestion]
+    marks: MarksOut
+    test_override: float | None
+    changes: list[ChangeOut]
+
+
+class ScoreIn(BaseModel):
+    score: Literal[0, 1, 2]
+    reason: Reason
+
+
+class TestsIn(BaseModel):
+    marks: float | None = Field(
+        description="Hidden-test marks out of the exam's test_marks; empty to use the sandbox's"
+    )
+    reason: Reason
+
+
+class SignOffIn(BaseModel):
+    reason: Reason = "Signed off"
+
+
+def student_view(session: ExamSession) -> StudentViva:
+    if session.state in (SessionState.not_started, SessionState.coding):
+        state = "none"
+    elif not viva.has_viva(session):
+        state = "done" if session.state != SessionState.submitted else "none"
+    elif session.state == SessionState.submitted:
+        state = "waiting"
+    elif session.state == SessionState.viva and session.viva_finished_at is None:
+        state = "answering"
+    else:
+        state = "done"
+    return StudentViva(
+        state=state,
+        questions=[
+            StudentQuestion(
+                id=question.id,
+                kind=question.kind,
+                question=question.question,
+                input=question.input,
+                answer=question.answer,
+                answered_at=question.answered_at,
+            )
+            for question in session.viva
+        ],
+        finished_at=session.viva_finished_at,
+        final_marks=session.final_marks if session.state == SessionState.finalised else None,
+        out_of=session.exam.test_marks + session.exam.viva_marks,
+    )
+
+
+def answering(session: ExamSession) -> None:
+    if session.state != SessionState.viva or session.viva_finished_at is not None:
+        started = session.state not in (
+            SessionState.not_started,
+            SessionState.coding,
+            SessionState.submitted,
+        )
+        message = "Your viva is over." if started else "Your viva hasn't started."
+        raise HTTPException(status.HTTP_409_CONFLICT, message)
+
+
+@student_router.get("")
+def read_my_viva(exam_id: int, student: Student, db: Db, sandbox: Sandbox) -> StudentViva:
+    """The viva page asks this every few seconds while it waits for the questions. If the
+    model is too slow, the student gets the fallback questions instead of waiting on."""
+    now = utcnow()
+    session = my_session(db, exam_id, student)
+    catch_up(db, session, now)
+    if (
+        session.state == SessionState.submitted
+        and viva.has_viva(session)
+        and not session.viva
+        and now - as_utc(session.submitted_at) > viva.WAIT
+    ):
+        viva.fall_back(db, session.id, sandbox)
+        db.refresh(session)
+    return student_view(session)
+
+
+@student_router.put("/{question_id}")
+def answer_question(
+    exam_id: int, question_id: int, body: AnswerIn, student: Student, db: Db
+) -> StudentViva:
+    """Saves a typed answer; it can be changed until the student finishes the viva."""
+    session = my_session(db, exam_id, student, lock=True)
+    answering(session)
+    question = next((q for q in session.viva if q.id == question_id), None)
+    if question is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such question.")
+    question.answer = body.answer
+    question.answer_mode = "typed"
+    question.answered_at = utcnow()
+    db.commit()
+    return student_view(session)
+
+
+@student_router.post("/finish")
+def finish_viva(exam_id: int, student: Student, db: Db) -> StudentViva:
+    """Ends the viva and sends the answers to be scored. There is no going back."""
+    session = my_session(db, exam_id, student, lock=True)
+    answering(session)
+    viva.finish(db, session, utcnow())
+    db.commit()
+    return student_view(session)
+
+
+def change(
+    db: Session,
+    session: ExamSession,
+    teacher: User,
+    what: str,
+    old: float | None,
+    new: float | None,
+    reason: str,
+    question: VivaQuestion | None = None,
+) -> None:
+    db.add(
+        ScoreChange(
+            session_id=session.id,
+            what=what,
+            question_id=question.id if question else None,
+            old=old,
+            new=new,
+            reason=reason,
+            changed_by=teacher.id,
+        )
+    )
+
+
+def review(db: Session, session: ExamSession) -> Review:
+    changes = db.execute(
+        select(ScoreChange, User.name)
+        .outerjoin(User, User.id == ScoreChange.changed_by)
+        .where(ScoreChange.session_id == session.id)
+        .order_by(ScoreChange.id)
+    ).all()
+    return Review(
+        session_id=session.id,
+        state=session.state,
+        ready_at=session.viva_ready_at,
+        finished_at=session.viva_finished_at,
+        questions=[ReviewQuestion.model_validate(question) for question in session.viva],
+        marks=marks_out(session),
+        test_override=session.test_override,
+        changes=[
+            ChangeOut(
+                what=item.what,
+                question_id=item.question_id,
+                old=item.old,
+                new=item.new,
+                reason=item.reason,
+                changed_by=name,
+                changed_at=item.changed_at,
+            )
+            for item, name in changes
+        ],
+    )
+
+
+def teachers_session(db: Session, exam_id: int, session_id: int) -> ExamSession:
+    return get_session(get_exam(db, exam_id), session_id)
+
+
+def not_signed_off(session: ExamSession) -> None:
+    if session.state == SessionState.finalised:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "These marks are signed off. Reopen them to change them."
+        )
+
+
+@teacher_router.get("/viva")
+def read_viva(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> Review:
+    """Every question with what a good answer covers, the answer, its score and why, the
+    marks, and every change made to them."""
+    return review(db, teachers_session(db, exam_id, session_id))
+
+
+@teacher_router.put("/viva/{question_id}")
+def score_answer(
+    exam_id: int, session_id: int, question_id: int, body: ScoreIn, teacher: Teacher, db: Db
+) -> Review:
+    session = teachers_session(db, exam_id, session_id)
+    not_signed_off(session)
+    question = next((q for q in session.viva if q.id == question_id), None)
+    if question is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such question.")
+    if session.state != SessionState.scored:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Wait until the viva is over and scored, or end it first."
+        )
+    change(db, session, teacher, "viva", question.score, body.score, body.reason, question)
+    question.score, question.scored_by, question.reason = body.score, ScoredBy.teacher, body.reason
+    question.needs_review = False
+    db.commit()
+    return review(db, session)
+
+
+@teacher_router.put("/tests")
+def set_test_marks(
+    exam_id: int, session_id: int, body: TestsIn, teacher: Teacher, db: Db
+) -> Review:
+    """Replaces the sandbox's hidden-test marks, for example after reading the code."""
+    session = teachers_session(db, exam_id, session_id)
+    not_signed_off(session)
+    if body.marks is not None and not 0 <= body.marks <= session.exam.test_marks:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Test marks go from 0 to {session.exam.test_marks}.",
+        )
+    old = viva.marks(session).tests
+    session.test_override = None if body.marks is None else round(body.marks, 2)
+    change(db, session, teacher, "tests", old, viva.marks(session).tests, body.reason)
+    db.commit()
+    return review(db, session)
+
+
+@teacher_router.post("/viva/end")
+def end_viva(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> Review:
+    """Ends a viva the student left unfinished; what they answered is scored."""
+    session = teachers_session(db, exam_id, session_id)
+    if session.state != SessionState.viva or session.viva_finished_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This student isn't in the viva.")
+    viva.finish(db, session, utcnow())
+    db.commit()
+    return review(db, session)
+
+
+@teacher_router.post("/finalise")
+def sign_off(
+    exam_id: int, session_id: int, teacher: Teacher, db: Db, body: SignOffIn | None = None
+) -> Review:
+    """Signs off the marks. Every viva answer must have a score and the tests must be graded."""
+    session = teachers_session(db, exam_id, session_id)
+    not_signed_off(session)
+    if session.state != SessionState.scored:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This student hasn't finished the exam and viva yet."
+        )
+    total = viva.marks(session).total
+    if total is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Some marks aren't ready: score every viva answer marked for review, and wait "
+            "for the hidden tests (or set the test marks yourself).",
+        )
+    session.final_marks = total
+    session.finalised_at = utcnow()
+    session.state = SessionState.finalised
+    change(db, session, teacher, "final", None, total, (body or SignOffIn()).reason)
+    db.commit()
+    return review(db, session)
+
+
+@teacher_router.post("/reopen")
+def reopen(exam_id: int, session_id: int, body: SignOffIn, teacher: Teacher, db: Db) -> Review:
+    """Takes back a sign-off so the marks can change; the reason is logged."""
+    session = teachers_session(db, exam_id, session_id)
+    if session.state != SessionState.finalised:
+        raise HTTPException(status.HTTP_409_CONFLICT, "These marks aren't signed off.")
+    change(db, session, teacher, "reopened", session.final_marks, None, body.reason)
+    session.final_marks = session.finalised_at = None
+    session.state = SessionState.scored
+    db.commit()
+    return review(db, session)

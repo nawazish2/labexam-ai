@@ -11,7 +11,7 @@ from app.models import Job, JobKind, JobStatus, SubmissionKind, SubmissionStatus
 from app.sandbox import SandboxError
 from tests.fakes import FakeLLM, FakeSandbox, variant_answer
 
-KINDS = set(JobKind)
+KINDS = list(JobKind)
 
 
 @pytest.fixture

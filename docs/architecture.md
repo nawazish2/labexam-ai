@@ -113,7 +113,7 @@ Every part can fail without stopping the exam. Test each fallback once before th
 
 ## Data model
 
-Seventeen tables cover the whole system. Each is added by an Alembic migration with the feature that needs it.
+Sixteen tables cover the whole system. Each is added by an Alembic migration with the feature that needs it.
 
 | Area | Tables | Holds |
 | --- | --- | --- |
@@ -121,9 +121,9 @@ Seventeen tables cover the whole system. Each is added by an Alembic migration w
 | Questions | problems, variants, test\_cases, variant\_attempts | Base problem and solution, variants and whether the teacher approved each, sample and hidden tests, every generated candidate and why it was kept or rejected |
 | Exams | exams, exam\_sessions | Exam length, languages, seat grid and start and end times; each student's seat, variant, state, deadline and latest code |
 | Coding | code\_snapshots, submissions, judge\_results, integrity\_events | Autosaves, final code, per-test results, tab switches, pastes, fullscreen exits |
-| Viva | viva\_questions, viva\_answers | Questions with expected answers, transcripts and scores |
+| Viva | viva\_questions | Each question on the student's own code, what a good answer covers (for predict questions, what the code really printed), the answer, its score and who gave it |
 | Flags | detector\_scores, similarity\_pairs | AI probability per submission, JPlag pairs above threshold |
-| Trust | jobs, score\_changes | Background job status, audit log of every teacher override |
+| Trust | jobs, score\_changes | Background job status, audit log of every teacher override and sign-off, with the reason |
 
 ## How each part works
 
@@ -137,7 +137,7 @@ Build the simplest version that works, then improve only what the demo or result
 
 **Detector.** Fine-tune UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B to tell human-written from AI-written code, and keep the one that does best on unseen code. The full method is in [detector-training.md](detector-training.md).
 
-**Viva.** Give the LLM the problem and the student's code and ask for three questions: explain a part, change something, and predict the output for a new input. The sandbox runs the student's code on that input, so the third question is scored exactly. Whisper transcribes the answers and the LLM scores the other two on a 0 to 2 rubric. A high detector score adds one extra question and never changes marks. The teacher sees the transcript and can override any score.
+**Viva.** When a student hands in code, the worker asks the LLM for three questions on that code: explain a part of it, say how they would change it, and predict what it prints for a new input. The sandbox runs the student's code on that input, so the predict answer is checked against the real output, not by the LLM. If the LLM fails, or the questions aren't ready within a minute, the student gets the teacher's fallback questions for the problem (or general ones) plus a predict question on a sample input, which still goes through the sandbox. Answers are typed or spoken (Whisper transcribes them) and the LLM scores the explain and modify answers on a 0 to 2 rubric; one it can't score is marked for the teacher. The teacher sees every answer with what a good one covers, can change any score or the test marks with a reason (each change goes to score\_changes), and signs off the final marks. Each exam sets what the tests and the viva are worth (10 and 10 by default); a student who hands in no code has no viva. A high detector score will add one extra question and never changes marks.
 
 **Copy checker.** Run JPlag (it supports C, C++, Java and Python) on all submissions of an exam and show pairs above a similarity threshold to the teacher. A custom checker is not needed by 15 Nov.
 

@@ -15,7 +15,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import grading
+from app import grading, viva
 from app.models import (
     CodeSnapshot,
     Exam,
@@ -162,6 +162,7 @@ def hand_in(db: Session, session: ExamSession, now: datetime, *, auto: bool = Fa
     session.state = SessionState.submitted
     session.submitted_at = now
     session.auto_submitted = auto
+    viva.after_hand_in(db, session)
 
 
 def submit_overdue(db: Session, now: datetime | None = None) -> int:

@@ -131,3 +131,44 @@ def pool_problem(sqlite_db, teacher):
         sqlite_db.commit()
         grade(sqlite_db, check.id, FakeSandbox())
     return problem
+
+
+@pytest.fixture
+def draft(as_teacher, pool_problem, students) -> dict:
+    exam = as_teacher.post(
+        "/api/exams",
+        json={
+            "title": "DS Lab: Practical Exam 1",
+            "problem_id": pool_problem.id,
+            "duration_minutes": 90,
+            "languages": ["cpp", "python"],
+            "rows": 2,
+            "cols": 2,
+        },
+    ).json()
+    plan = {"students": [{"roll_no": student.roll_no} for student in students]}
+    assert as_teacher.put(f"/api/exams/{exam['id']}/seats", json=plan).status_code == 200
+    return exam
+
+
+@pytest.fixture
+def live(as_teacher, draft) -> dict:
+    assert as_teacher.post(f"/api/exams/{draft['id']}/start").status_code == 200
+    return draft
+
+
+@pytest.fixture
+def sign_in(sqlite_db):
+    app.dependency_overrides[get_db] = lambda: sqlite_db
+
+    def client_for(user) -> TestClient:
+        client = TestClient(app)
+        client.cookies.set(SESSION_COOKIE, create_token(user.id))
+        return client
+
+    return client_for
+
+
+@pytest.fixture
+def simran(sign_in, students) -> TestClient:
+    return sign_in(students[0])

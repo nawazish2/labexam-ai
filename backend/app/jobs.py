@@ -2,10 +2,10 @@
 A job is claimed with SELECT ... FOR UPDATE SKIP LOCKED, so two worker threads never take the
 same job, and it stays in the table afterwards as a record of what ran."""
 
-from collections.abc import Collection
+from collections.abc import Sequence
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Job, JobKind, JobStatus, utcnow
@@ -27,12 +27,14 @@ def enqueue(db: Session, kind: JobKind, subject_id: int) -> Job:
     return job
 
 
-def claim(db: Session, kinds: Collection[JobKind]) -> Job | None:
-    """Takes the oldest due job of one of these kinds and marks it running, or returns None."""
+def claim(db: Session, kinds: Sequence[JobKind]) -> Job | None:
+    """Takes a due job of one of these kinds and marks it running, or returns None. Kinds
+    listed first go first; within a kind, the oldest job does."""
+    priority = case({kind: rank for rank, kind in enumerate(kinds)}, value=Job.kind)
     job = db.scalar(
         select(Job)
         .where(Job.status == JobStatus.pending, Job.run_after <= utcnow(), Job.kind.in_(kinds))
-        .order_by(Job.id)
+        .order_by(priority, Job.id)
         .limit(1)
         .with_for_update(skip_locked=True)
     )

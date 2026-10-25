@@ -1,4 +1,4 @@
-"""Database tables. The full list of 16 is in docs/architecture.md; each one is added with the
+"""Database tables. The full list is in docs/architecture.md; each one is added with the
 feature that needs it, through an Alembic migration."""
 
 import enum
@@ -61,6 +61,10 @@ class Problem(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    # The teacher's own viva questions, asked when the language model can't write them in time:
+    # a list of {"question": ..., "answer": ...}, the answer being what a good reply covers
+    viva_fallbacks: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
 
     variants: Mapped[list["Variant"]] = relationship(
         back_populates="problem", cascade="all, delete-orphan", order_by="Variant.number"
@@ -204,6 +208,8 @@ class JudgeResult(Base):
 class JobKind(enum.StrEnum):
     grade = "grade"
     generate_variant = "generate_variant"  # subject: the problem
+    viva_questions = "viva_questions"  # subject: the exam session
+    score_viva = "score_viva"  # subject: the exam session
 
 
 class JobStatus(enum.StrEnum):
@@ -257,6 +263,9 @@ class Exam(Base):
     # Set when the teacher starts the exam; the server's clock is the only one that counts
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the hidden tests and the viva are worth; a viva worth 0 marks means no viva
+    test_marks: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    viva_marks: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
 
     problem: Mapped[Problem] = relationship()
     sessions: Mapped[list["ExamSession"]] = relationship(
@@ -308,11 +317,22 @@ class ExamSession(Base):
     submission_id: Mapped[int | None] = mapped_column(
         ForeignKey("submissions.id", ondelete="SET NULL")
     )
+    # When the viva questions were ready, and when the student finished answering
+    viva_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    viva_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Hidden-test marks the teacher set instead of the sandbox's, out of the exam's test_marks
+    test_override: Mapped[float | None] = mapped_column(Float)
+    # Set when the teacher signs off
+    final_marks: Mapped[float | None] = mapped_column(Float)
+    finalised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     exam: Mapped[Exam] = relationship(back_populates="sessions")
     student: Mapped[User] = relationship()
     variant: Mapped[Variant] = relationship()
     submission: Mapped[Submission | None] = relationship()
+    viva: Mapped[list["VivaQuestion"]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="VivaQuestion.position"
+    )
 
 
 class CodeSnapshot(Base):
@@ -368,3 +388,71 @@ class VariantAttempt(Base):
     complexity: Mapped[int | None] = mapped_column(Integer)
     seconds: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class VivaKind(enum.StrEnum):
+    explain = "explain"  # explain a part of your code
+    modify = "modify"  # how would you change it to ...
+    predict = "predict"  # what does your code print for this input; checked by the sandbox
+    fallback = "fallback"  # the teacher's own question, when the model couldn't write any
+
+
+class ScoredBy(enum.StrEnum):
+    sandbox = "sandbox"
+    model = "model"
+    teacher = "teacher"
+    # Nothing to score: the student gave no answer
+    none = "none"
+
+
+class VivaQuestion(Base):
+    """One viva question on a student's own code, their answer and its score (0 to 2)."""
+
+    __tablename__ = "viva_questions"
+    __table_args__ = (UniqueConstraint("session_id", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[VivaKind] = mapped_column(Enum(VivaKind, name="viva_kind"))
+    question: Mapped[str] = mapped_column(Text)
+    # For predict questions, the input the student's code is run on
+    input: Mapped[str | None] = mapped_column(Text)
+    # What a good answer covers; for predict questions, what the student's code really printed.
+    # Never shown to the student.
+    expected: Mapped[str | None] = mapped_column(Text)
+    answer: Mapped[str | None] = mapped_column(Text)
+    # "typed" or "voice"
+    answer_mode: Mapped[str | None] = mapped_column(String(10))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score: Mapped[float | None] = mapped_column(Float)
+    scored_by: Mapped[ScoredBy | None] = mapped_column(Enum(ScoredBy, name="scored_by"))
+    # Why the model (or the teacher) gave that score
+    reason: Mapped[str | None] = mapped_column(Text)
+    # The model couldn't score it, so the teacher must
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    session: Mapped[ExamSession] = relationship(back_populates="viva")
+
+
+class ScoreChange(Base):
+    """The audit log: every mark a teacher changed or signed off, with who, when and why."""
+
+    __tablename__ = "score_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
+    )
+    # "viva" (one question's score), "tests", "final" or "reopened"
+    what: Mapped[str] = mapped_column(String(20))
+    question_id: Mapped[int | None] = mapped_column(
+        ForeignKey("viva_questions.id", ondelete="SET NULL")
+    )
+    old: Mapped[float | None] = mapped_column(Float)
+    new: Mapped[float | None] = mapped_column(Float)
+    reason: Mapped[str] = mapped_column(Text)
+    changed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
