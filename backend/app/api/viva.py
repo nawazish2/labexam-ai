@@ -5,12 +5,12 @@ signs off the final marks. See app/viva.py for how questions are written and sco
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import viva
+from app import jobs, speech, viva
 from app.api.exams import MarksOut, get_exam, get_session, marks_out
 from app.api.health import get_sandbox
 from app.api.problems import Db
@@ -19,6 +19,7 @@ from app.auth import Student, Teacher
 from app.exams import as_utc
 from app.models import (
     ExamSession,
+    JobKind,
     ScoreChange,
     ScoredBy,
     SessionState,
@@ -43,6 +44,9 @@ class StudentQuestion(BaseModel):
     # The input to predict the output for, on predict questions
     input: str | None
     answer: str | None
+    answer_mode: str | None
+    # Spoken answers: "pending" while being written down, "done", or "failed" (type it instead)
+    transcript: str | None
     answered_at: datetime | None
 
 
@@ -73,6 +77,7 @@ class ReviewQuestion(BaseModel):
     expected: str | None
     answer: str | None
     answer_mode: str | None
+    transcript: str | None
     answered_at: datetime | None
     score: float | None
     scored_by: ScoredBy | None
@@ -137,6 +142,8 @@ def student_view(session: ExamSession) -> StudentViva:
                 question=question.question,
                 input=question.input,
                 answer=question.answer,
+                answer_mode=question.answer_mode,
+                transcript=question.transcript,
                 answered_at=question.answered_at,
             )
             for question in session.viva
@@ -176,19 +183,55 @@ def read_my_viva(exam_id: int, student: Student, db: Db, sandbox: Sandbox) -> St
     return student_view(session)
 
 
+def my_question(session: ExamSession, question_id: int) -> VivaQuestion:
+    question = next((q for q in session.viva if q.id == question_id), None)
+    if question is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such question.")
+    return question
+
+
 @student_router.put("/{question_id}")
 def answer_question(
     exam_id: int, question_id: int, body: AnswerIn, student: Student, db: Db
 ) -> StudentViva:
-    """Saves a typed answer; it can be changed until the student finishes the viva."""
+    """Saves a typed answer, in place of any spoken one; it can be changed until the student
+    finishes the viva."""
     session = my_session(db, exam_id, student, lock=True)
     answering(session)
-    question = next((q for q in session.viva if q.id == question_id), None)
-    if question is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such question.")
+    question = my_question(session, question_id)
+    speech.forget(question)
     question.answer = body.answer
     question.answer_mode = "typed"
+    question.transcript = None
     question.answered_at = utcnow()
+    db.commit()
+    return student_view(session)
+
+
+@student_router.post("/{question_id}/audio", status_code=status.HTTP_202_ACCEPTED)
+async def record_answer(
+    exam_id: int, question_id: int, audio: UploadFile, student: Student, db: Db
+) -> StudentViva:
+    """A spoken answer. It is written down in the background (transcript "pending", then
+    "done"), and the recording deleted; recording again replaces it."""
+    content_type = (audio.content_type or "").split(";")[0].strip()
+    if content_type not in speech.FORMATS:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Record the answer as WebM, Ogg, MP4 or WAV."
+        )
+    data = await audio.read(speech.MAX_BYTES + 1)
+    if len(data) > speech.MAX_BYTES:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, "That recording is too long; keep it under a minute."
+        )
+    if not data:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The recording is empty.")
+    session = my_session(db, exam_id, student, lock=True)
+    answering(session)
+    question = my_question(session, question_id)
+    speech.keep(question, data, content_type)
+    question.answered_at = utcnow()
+    jobs.enqueue(db, JobKind.transcribe, question.id)
     db.commit()
     return student_view(session)
 
@@ -198,6 +241,11 @@ def finish_viva(exam_id: int, student: Student, db: Db) -> StudentViva:
     """Ends the viva and sends the answers to be scored. There is no going back."""
     session = my_session(db, exam_id, student, lock=True)
     answering(session)
+    if any(question.transcript == "pending" for question in session.viva):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Your spoken answer is still being written down. Finish in a few seconds.",
+        )
     viva.finish(db, session, utcnow())
     db.commit()
     return student_view(session)

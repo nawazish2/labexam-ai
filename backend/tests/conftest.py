@@ -4,14 +4,18 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app import models  # noqa: F401  (registers every table on Base.metadata)
+from app import (
+    models,  # noqa: F401  (registers every table on Base.metadata)
+    viva,
+)
+from app.api.health import get_sandbox
 from app.auth import SESSION_COOKIE
 from app.db import Base, get_db
 from app.grading import grade, submit
 from app.main import app
-from app.models import Problem, Role, SubmissionKind, TestCase, User, Variant
+from app.models import Exam, Problem, Role, SubmissionKind, TestCase, User, Variant
 from app.security import create_token
-from tests.fakes import FakeSandbox
+from tests.fakes import FakeLLM, FakeSandbox, viva_questions
 
 
 @pytest.fixture
@@ -172,3 +176,45 @@ def sign_in(sqlite_db):
 @pytest.fixture
 def simran(sign_in, students) -> TestClient:
     return sign_in(students[0])
+
+
+VIVA_CODE = "a, b = map(int, input().split())\nprint(a + b)\n"
+
+
+@pytest.fixture
+def exam_path(live) -> str:
+    return f"/api/student/exams/{live['id']}"
+
+
+@pytest.fixture
+def handed_in(sqlite_db, live, simran, exam_path, students):
+    """The first student has handed in A + B, graded with full marks. Returns the session."""
+    app.dependency_overrides[get_sandbox] = lambda: FakeSandbox()
+    simran.post(f"{exam_path}/start")
+    simran.post(f"{exam_path}/submit", json={"language": "python", "code": VIVA_CODE})
+    sqlite_db.expire_all()
+    [session] = [
+        s for s in sqlite_db.get(Exam, live["id"]).sessions if s.student_id == students[0].id
+    ]
+    grade(sqlite_db, session.submission_id, FakeSandbox())
+    return session
+
+
+@pytest.fixture
+def answering(sqlite_db, handed_in):
+    viva.write_questions(sqlite_db, handed_in.id, FakeSandbox(), FakeLLM(viva_questions()))
+    return handed_in
+
+
+@pytest.fixture
+def scored(sqlite_db, simran, exam_path, answering):
+    ids = [q.id for q in answering.viva]
+    for qid, text in zip(ids, ["To read both numbers", "Read a third value", "15"], strict=True):
+        simran.put(f"{exam_path}/viva/{qid}", json={"answer": text})
+    simran.post(f"{exam_path}/viva/finish")
+    viva.score(
+        sqlite_db,
+        answering.id,
+        FakeLLM({"score": 2, "reason": "Exact."}, {"score": 1, "reason": "Vague."}),
+    )
+    return answering

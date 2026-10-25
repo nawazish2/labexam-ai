@@ -76,6 +76,14 @@ ollama pull qwen2.5-coder:7b
 
 The containers reach it at `host.docker.internal:11434`, and `/api/health` shows whether it is up. To try it, run the variant check below: it prints the variants the model makes for A + B.
 
+Spoken viva answers are written down by Whisper inside the worker container, on the CPU, and each recording is deleted once transcribed. Fetch its model once (about 480 MB, kept in a Docker volume) so it isn't downloaded during an exam:
+
+```bash
+docker compose exec worker python -m app.speech download
+```
+
+`docker compose exec worker python -m app.speech <file>` transcribes any recording, to try it. If a recording can't be understood, the student types that answer instead.
+
 ### Everyday commands
 
 Same commands on both laptops, from the repo folder:

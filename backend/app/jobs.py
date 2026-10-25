@@ -15,6 +15,13 @@ class JobFailed(Exception):
     """A job that can't succeed, for a reason worth showing as it is (no traceback, no retry)."""
 
 
+class TryLater(Exception):
+    """A job that must wait for another one to finish first; it doesn't count as an attempt."""
+
+
+WAIT_DELAY = timedelta(seconds=3)
+
+
 MAX_ATTEMPTS = 3
 # Waits 10 s, then 20 s: long enough for the sandbox container to restart
 RETRY_DELAY = timedelta(seconds=10)
@@ -67,6 +74,13 @@ def fail(db: Session, job: Job, error: str, *, retry: bool) -> bool:
     job.finished_at = utcnow()
     db.commit()
     return False
+
+
+def postpone(db: Session, job: Job) -> None:
+    job.status = JobStatus.pending
+    job.attempts -= 1
+    job.run_after = utcnow() + WAIT_DELAY
+    db.commit()
 
 
 def recover(db: Session) -> int:
