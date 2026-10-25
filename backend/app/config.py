@@ -15,6 +15,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://labexam:labexam@localhost:5432/labexam"
     sandbox_url: str = "http://localhost:5050"
+    # Ollama runs on the laptop itself rather than in Docker, so on a Mac it can use the GPU
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen2.5-coder:7b"
     # Signs the login cookie. The default only suits development: set JWT_SECRET in .env to the
     # output of `openssl rand -hex 32` before the team trial, or anyone could forge a login.
     jwt_secret: str = DEV_JWT_SECRET

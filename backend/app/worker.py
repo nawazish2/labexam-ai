@@ -1,6 +1,8 @@
-"""The background worker: runs slow jobs outside the API, a few at a time. Today that is
-grading; viva questions, transcription and the AI-code detector will join it. It also hands in
-the code of students whose time is up (app.exams.submit_overdue).
+"""The background worker: runs slow jobs outside the API, a few at a time. Jobs run in lanes:
+three threads grade, and one thread does the work that needs the language model (variants
+today; viva questions, transcription and the AI-code detector later), because Ollama on a
+laptop answers one request at a time and a long generation must never hold up grading. It
+also hands in the code of students whose time is up (app.exams.submit_overdue).
 
     python -m app.worker
 
@@ -18,12 +20,17 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import exams, grading, jobs
+from app import exams, grading, jobs, variants
 from app.db import SessionLocal
+from app.llm import LLMClient, LLMError
 from app.models import JobKind
 from app.sandbox import SandboxClient, SandboxError
 
-THREADS = 4
+# Job kinds each lane takes, and its number of threads
+LANES = {
+    "grading": ({JobKind.grade}, 3),
+    "ai": ({JobKind.generate_variant}, 1),
+}
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
 SWEEP_SECONDS = 5
@@ -36,36 +43,63 @@ class Task:
     run: Callable[[Session, int], None]
     # Called once when the job has failed for good, to mark its subject as failed
     gave_up: Callable[[Session, int, str], None]
+    # Shown on the subject when a bug ends the job
+    bug: str
 
 
-def tasks(sandbox: SandboxClient) -> dict[JobKind, Task]:
-    return {JobKind.grade: Task(partial(grading.grade, sandbox=sandbox), grading.gave_up)}
+def nothing_to_mark(db: Session, subject_id: int, error: str) -> None:
+    """For jobs whose failure shows on the job itself (see the problem's generation view)."""
+
+
+def tasks(sandbox: SandboxClient, llm: LLMClient | None = None) -> dict[JobKind, Task]:
+    return {
+        JobKind.grade: Task(
+            partial(grading.grade, sandbox=sandbox),
+            grading.gave_up,
+            "Something went wrong while grading.",
+        ),
+        JobKind.generate_variant: Task(
+            partial(variants.generate, sandbox=sandbox, llm=llm or LLMClient()),
+            nothing_to_mark,
+            "Something went wrong while making a variant.",
+        ),
+    }
+
+
+def lane(handlers: dict[JobKind, Task], kinds: set[JobKind]) -> dict[JobKind, Task]:
+    return {kind: task for kind, task in handlers.items() if kind in kinds}
 
 
 def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Task]) -> bool:
     """Runs the next due job, if any. Returns False when the queue is empty."""
     with session_factory() as db:
-        job = jobs.claim(db)
+        job = jobs.claim(db, handlers.keys())
         if job is None:
             return False
         task = handlers[job.kind]
         started = time.monotonic()
         try:
             task.run(db, job.subject_id)
-        except SandboxError as error:
-            # The sandbox restarting or overloaded: worth another try in a few seconds
+        except (SandboxError, LLMError) as error:
+            # The sandbox or Ollama restarting or overloaded: worth another try in a few seconds
             db.rollback()
-            reason = f"The code sandbox failed: {error}"
+            service = "code sandbox" if isinstance(error, SandboxError) else "language model"
+            reason = f"The {service} failed: {error}"
             if jobs.fail(db, job, reason, retry=True):
                 log.warning("job %s (%s): %s; trying again soon", job.id, job.kind, reason)
             else:
                 log.error("job %s (%s): %s; giving up", job.id, job.kind, reason)
                 task.gave_up(db, job.subject_id, reason)
+        except jobs.JobFailed as error:
+            db.rollback()
+            log.warning("job %s (%s) failed: %s", job.id, job.kind, error)
+            jobs.fail(db, job, str(error), retry=False)
+            task.gave_up(db, job.subject_id, str(error))
         except Exception as error:
             db.rollback()
             log.exception("job %s (%s) failed", job.id, job.kind)
             jobs.fail(db, job, repr(error), retry=False)
-            task.gave_up(db, job.subject_id, "Something went wrong while grading.")
+            task.gave_up(db, job.subject_id, task.bug)
         else:
             jobs.finish(db, job)
             log.info("job %s (%s) done in %.1f s", job.id, job.kind, time.monotonic() - started)
@@ -102,19 +136,20 @@ def main() -> None:
         recovered = jobs.recover(db)
     if recovered:
         log.info("put %d unfinished job(s) back in the queue", recovered)
-    handlers = tasks(SandboxClient())
+    handlers = tasks(SandboxClient(), LLMClient())
     stop = threading.Event()
     # As the container's main process, Python would otherwise ignore `docker compose stop`
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     threads = [
-        threading.Thread(target=loop, args=(handlers, stop), name=f"worker-{n}")
-        for n in range(THREADS)
+        threading.Thread(target=loop, args=(lane(handlers, kinds), stop), name=f"{name}-{n}")
+        for name, (kinds, count) in LANES.items()
+        for n in range(count)
     ]
     threads.append(threading.Thread(target=sweep, args=(stop,), name="deadlines"))
     for thread in threads:
         thread.start()
-    log.info("worker started with %d threads", THREADS)
+    log.info("worker started: %s", ", ".join(f"{n} {name}" for name, (_, n) in LANES.items()))
     stop.wait()
     log.info("stopping after the jobs in progress")
     for thread in threads:

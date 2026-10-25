@@ -66,6 +66,16 @@ Open http://localhost:5173 and sign in as the demo teacher (`teacher@example.com
 
 Edits in `backend/` and `frontend/` reload by themselves. Stop with Ctrl+C. To run it in the background instead, use `docker compose up -d` and `docker compose logs -f api worker web`.
 
+### The language model
+
+Problem variants (and later the viva) use Qwen2.5-Coder through [Ollama](https://ollama.com/download), which runs on the laptop itself rather than in Docker so it can use the GPU. Everything else works without it. Install Ollama 0.5 or newer (the macOS or Windows app; it starts by itself), then fetch the model once, about 4.7 GB:
+
+```bash
+ollama pull qwen2.5-coder:7b
+```
+
+The containers reach it at `host.docker.internal:11434`, and `/api/health` shows whether it is up. To try it, run the variant check below: it prints the variants the model makes for A + B.
+
 ### Everyday commands
 
 Same commands on both laptops, from the repo folder:
@@ -77,6 +87,7 @@ Same commands on both laptops, from the repo folder:
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
 | Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
 | Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline) | `docker compose exec api python -m app.exam_check` |
+| Check variant generation end to end (needs Ollama; a few minutes) | `docker compose exec api python -m app.variant_check` |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |

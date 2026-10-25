@@ -1,8 +1,9 @@
 from sqlalchemy.exc import OperationalError
 
-from app.api.health import get_sandbox
+from app.api.health import get_llm, get_sandbox
 from app.db import get_db
 from app.main import app
+from tests.fakes import FakeLLM
 
 
 class FakeSandbox:
@@ -23,6 +24,7 @@ class BrokenSession:
 def test_health_ok(client, sqlite_db):
     app.dependency_overrides[get_db] = lambda: sqlite_db
     app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
 
     response = client.get("/api/health")
 
@@ -32,12 +34,15 @@ def test_health_ok(client, sqlite_db):
         "database": "ok",
         "sandbox": "ok",
         "sandbox_version": "v1.13.3",
+        "ollama": "ok",
+        "ollama_model": "fake-coder",
     }
 
 
 def test_health_reports_sandbox_down(client, sqlite_db):
     app.dependency_overrides[get_db] = lambda: sqlite_db
     app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=False)
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
 
     body = client.get("/api/health").json()
 
@@ -49,6 +54,7 @@ def test_health_reports_sandbox_down(client, sqlite_db):
 def test_health_reports_database_down(client):
     app.dependency_overrides[get_db] = lambda: BrokenSession()
     app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
 
     body = client.get("/api/health").json()
 

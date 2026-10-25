@@ -2,7 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import auth, exams, health, problems, student, submissions
+from app.api import auth, exams, health, problems, student, submissions, variants
 from app.config import DEV_JWT_SECRET, get_settings
 
 app = FastAPI(title="LabExam AI", version="0.1.0")
@@ -17,6 +17,7 @@ if get_settings().jwt_secret == DEV_JWT_SECRET:
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(problems.router, prefix="/api")
+app.include_router(variants.router, prefix="/api")
 app.include_router(submissions.router, prefix="/api")
 app.include_router(exams.router, prefix="/api")
 app.include_router(student.router, prefix="/api")
