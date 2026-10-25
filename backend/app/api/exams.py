@@ -234,8 +234,8 @@ def pool_for(db: Session, problem: Problem) -> list[Variant]:
     if not pool:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "No version of this problem has passed its solution check yet, so there is "
-            "nothing to give the students. Fix the problem's tests first.",
+            "No approved version of this problem has passed its solution check yet, so "
+            "there is nothing to give the students. Fix the problem's tests first.",
         )
     return pool
 
@@ -388,16 +388,22 @@ def start_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
     not_started(exam, "start it again")
     if not exam.sessions:
         raise HTTPException(status.HTTP_409_CONFLICT, "Seat the students first.")
-    # The problem's tests may have changed since the students were seated
-    passing = {variant.id for variant in exams.variant_pool(db, exam.problem)}
-    failing = sorted({s.variant.number for s in exam.sessions if s.variant_id not in passing})
-    if failing:
-        names = ", ".join(f"V{number}" for number in failing)
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"The solution of {names} no longer passes its own tests. Fix the problem, then "
-            "seat the students again.",
-        )
+    # The problem's tests or the teacher's approvals may have changed since the seating
+    pool = {variant.id for variant in exams.variant_pool(db, exam.problem)}
+    unusable = {s.variant for s in exam.sessions if s.variant_id not in pool}
+    for approved, problem in (
+        (False, "is no longer approved"),
+        (True, "no longer passes its own tests"),
+    ):
+        numbers = sorted(variant.number for variant in unusable if variant.approved == approved)
+        if numbers:
+            names = ", ".join(f"V{number}" for number in numbers)
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"The solution of {names} {problem}. Fix it, then seat the students again."
+                if approved
+                else f"{names} {problem}. Approve it again, or seat the students again.",
+            )
     exams.start(exam, utcnow())
     db.commit()
     return exam_out(db, exam)

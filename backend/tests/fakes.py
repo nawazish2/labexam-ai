@@ -44,3 +44,57 @@ class FakeSandbox:
         if self.compile_error:
             return Batch(compile_error=self.compile_error, runs=[])
         return Batch(compile_error=None, runs=[self.program(stdin) for stdin in inputs])
+
+
+class FakeLLM:
+    """Stands in for Ollama: hands out `answers` in order, raising any that are exceptions.
+    Every prompt is recorded."""
+
+    model = "fake-coder"
+
+    def __init__(self, *answers) -> None:
+        self.answers = list(answers)
+        self.prompts: list[str] = []
+
+    def chat_json(self, system, user, schema, *, temperature=0.7):
+        self.prompts.append(user)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def status(self) -> str:
+        return "ok"
+
+
+THREE = "a, b, c = map(int, input().split())\nprint(a + b + c)\n"
+
+
+def cases(numbers: list[tuple[int, ...]]) -> list[dict]:
+    return [
+        {"input": " ".join(map(str, row)), "expected_output": f"{sum(row)}\n"} for row in numbers
+    ]
+
+
+def variant_answer(**changes) -> dict:
+    """Sum of three numbers: fine as a variant of A + B, and FakeSandbox's program adds up any
+    numbers it gets, so the solution passes these tests."""
+    return {
+        "title": "Sum of three",
+        "statement": "Three integers x, y and z are given on one line, each between -1000 and "
+        "1000. Output their total.",
+        "solution": THREE,
+        "tests": cases(
+            [
+                (1, 2, 3),
+                (0, 0, 0),
+                (-1, -2, -3),
+                (5, 5, 5),
+                (9, -9, 1),
+                (100, 200, 300),
+                (7, 8, 9),
+                (-1000, 1000, 0),
+            ]
+        ),
+        **changes,
+    }
