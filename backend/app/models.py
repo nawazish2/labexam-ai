@@ -9,12 +9,14 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     String,
     Text,
     UniqueConstraint,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -71,7 +73,7 @@ class Problem(Base):
 
 class Variant(Base):
     """One version of a problem: a statement, a reference solution and its own tests.
-    Number 0 is the teacher's original; generated versions are numbered from 1 (V1, V2, ...)."""
+    Number 0 is the teacher's original; other versions are numbered from 1 (V1, V2, ...)."""
 
     __tablename__ = "variants"
     __table_args__ = (UniqueConstraint("problem_id", "number"),)
@@ -79,9 +81,14 @@ class Variant(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
     number: Mapped[int] = mapped_column(Integer)
+    # Generated variants get their own title; without one, students see the problem's
+    title: Mapped[str | None] = mapped_column(String(200))
     statement: Mapped[str] = mapped_column(Text)
     solution: Mapped[str] = mapped_column(Text)
     solution_language: Mapped[str] = mapped_column(String(10))
+    # Only approved variants go to students. A teacher's own are approved from the start;
+    # generated ones wait for the teacher to read them.
+    approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     problem: Mapped[Problem] = relationship(back_populates="variants")
@@ -131,7 +138,10 @@ class Submission(Base):
     variant_id: Mapped[int] = mapped_column(
         ForeignKey("variants.id", ondelete="CASCADE"), index=True
     )
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Empty for checks the system runs by itself, such as on a generated variant
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     kind: Mapped[SubmissionKind] = mapped_column(Enum(SubmissionKind, name="submission_kind"))
     language: Mapped[str] = mapped_column(String(10))
     source: Mapped[str] = mapped_column(Text)
@@ -193,6 +203,7 @@ class JudgeResult(Base):
 
 class JobKind(enum.StrEnum):
     grade = "grade"
+    generate_variant = "generate_variant"  # subject: the problem
 
 
 class JobStatus(enum.StrEnum):
@@ -335,3 +346,25 @@ class IntegrityEvent(Base):
     # By the student's clock, which can be off; received_at is the server's
     happened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class VariantAttempt(Base):
+    """One variant the LLM proposed and whether the checks kept it. The report's numbers on
+    how often generation works, and why it fails, come from here."""
+
+    __tablename__ = "variant_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problems.id", ondelete="CASCADE"), index=True
+    )
+    # The variant it became, if it was kept
+    variant_id: Mapped[int | None] = mapped_column(ForeignKey("variants.id", ondelete="SET NULL"))
+    accepted: Mapped[bool] = mapped_column(Boolean)
+    # Why it was thrown away
+    reason: Mapped[str | None] = mapped_column(Text)
+    # Size of its solution (lizard's token count and cyclomatic complexity), when it had one
+    tokens: Mapped[int | None] = mapped_column(Integer)
+    complexity: Mapped[int | None] = mapped_column(Integer)
+    seconds: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

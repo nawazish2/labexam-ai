@@ -167,7 +167,7 @@ def exam_view(session: ExamSession, now: datetime) -> StudentExamOut:
     question = None
     if exam.started_at is not None:
         question = QuestionOut(
-            title=variant.problem.title,
+            title=variant.title or variant.problem.title,
             statement=variant.statement,
             time_limit_ms=variant.problem.time_limit_ms,
             memory_limit_mb=variant.problem.memory_limit_mb,

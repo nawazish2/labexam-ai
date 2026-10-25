@@ -54,6 +54,10 @@ jobs:
         run: docker compose exec -T api python -m app.grading
       - name: Run a whole exam through the API, worker and sandbox
         run: docker compose exec -T api python -m app.exam_check
+      - name: Make variants through the API, worker and sandbox, with a stand-in for Ollama
+        run: |
+          python3 backend/tests/fake_ollama.py &
+          docker compose exec -T api python -m app.variant_check
       - name: Start the dev setup (live reload API and web app)
         run: docker compose up -d --build --wait
       - name: Web app forwards to the API

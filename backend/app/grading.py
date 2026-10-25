@@ -59,11 +59,21 @@ def verdict(run: RunResult, expected_output: str) -> Verdict:
 
 
 def submit(
-    db: Session, variant: Variant, user: User, kind: SubmissionKind, language: str, source: str
+    db: Session,
+    variant: Variant,
+    user: User | None,
+    kind: SubmissionKind,
+    language: str,
+    source: str,
 ) -> Submission:
-    """Saves a submission and queues it for grading when the caller commits."""
+    """Saves a submission and queues it for grading when the caller commits. `user` is None
+    for checks the system runs by itself."""
     submission = Submission(
-        variant=variant, user_id=user.id, kind=kind, language=language, source=source
+        variant=variant,
+        user_id=user.id if user else None,
+        kind=kind,
+        language=language,
+        source=source,
     )
     db.add(submission)
     db.flush()

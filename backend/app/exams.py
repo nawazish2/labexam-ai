@@ -78,12 +78,15 @@ def new_offset() -> int:
 
 
 def variant_pool(db: Session, problem: Problem) -> list[Variant]:
-    """The variants students can get: those whose solution passes all of their own tests."""
+    """The variants students can get: those the teacher approved whose solution passes all of
+    their own tests."""
     checks = grading.solution_checks(db, [variant.id for variant in problem.variants])
     return [
         variant
         for variant in problem.variants
-        if variant.id in checks and grading.check_state(checks[variant.id]) == "passed"
+        if variant.approved
+        and variant.id in checks
+        and grading.check_state(checks[variant.id]) == "passed"
     ]
 
 

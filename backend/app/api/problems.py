@@ -22,6 +22,7 @@ from app.models import (
     Variant,
     utcnow,
 )
+from app.variants import measure
 
 router = APIRouter(prefix="/problems", tags=["problems"])
 
@@ -73,16 +74,27 @@ class Check(BaseModel):
     submission_id: int
 
 
+class Size(BaseModel):
+    """How long and how branchy the solution is (see app/variants.py); variants of one problem
+    should be close to the original."""
+
+    tokens: int
+    complexity: int
+
+
 class VariantOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     number: int
+    title: str | None
     statement: str
     solution: str
     solution_language: str
+    approved: bool
     tests: list[TestOut]
     check: Check | None = None
+    size: Size | None = None
 
 
 class ProblemOut(BaseModel):
@@ -99,6 +111,10 @@ class ProblemSummary(BaseModel):
     id: int
     title: str
     variants: int
+    # Versions students can get: approved, with a passing solution check
+    pool: int
+    # Generated variants the teacher hasn't approved yet
+    waiting: int
     check: Check | None
     updated_at: datetime
 
@@ -110,6 +126,13 @@ def latest_checks(db: Session, variant_ids: list[int]) -> dict[int, Check]:
     }
 
 
+def variant_out(variant: Variant, check: Check | None) -> VariantOut:
+    size = measure(variant.solution_language, variant.solution)
+    return VariantOut.model_validate(variant).model_copy(
+        update={"check": check, "size": Size(tokens=size.tokens, complexity=size.complexity)}
+    )
+
+
 def problem_out(db: Session, problem: Problem) -> ProblemOut:
     checks = latest_checks(db, [variant.id for variant in problem.variants])
     return ProblemOut(
@@ -119,10 +142,7 @@ def problem_out(db: Session, problem: Problem) -> ProblemOut:
         memory_limit_mb=problem.memory_limit_mb,
         created_at=problem.created_at,
         updated_at=problem.updated_at,
-        variants=[
-            VariantOut.model_validate(variant).model_copy(update={"check": checks.get(variant.id)})
-            for variant in problem.variants
-        ],
+        variants=[variant_out(variant, checks.get(variant.id)) for variant in problem.variants],
     )
 
 
@@ -166,12 +186,18 @@ def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
     problems = db.scalars(
         select(Problem).order_by(Problem.updated_at.desc(), Problem.id.desc())
     ).all()
-    checks = latest_checks(db, [problem.original.id for problem in problems])
+    checks = latest_checks(db, [v.id for problem in problems for v in problem.variants])
+
+    def passes(variant: Variant) -> bool:
+        return variant.id in checks and checks[variant.id].status == "passed"
+
     return [
         ProblemSummary(
             id=problem.id,
             title=problem.title,
             variants=len(problem.variants) - 1,
+            pool=sum(variant.approved and passes(variant) for variant in problem.variants),
+            waiting=sum(not variant.approved for variant in problem.variants),
             check=checks.get(problem.original.id),
             updated_at=problem.updated_at,
         )

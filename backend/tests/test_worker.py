@@ -6,9 +6,12 @@ from sqlalchemy.orm import sessionmaker
 
 from app import jobs, worker
 from app.grading import submit
+from app.llm import LLMError
 from app.models import Job, JobKind, JobStatus, SubmissionKind, SubmissionStatus, utcnow
 from app.sandbox import SandboxError
-from tests.fakes import FakeSandbox
+from tests.fakes import FakeLLM, FakeSandbox, variant_answer
+
+KINDS = set(JobKind)
 
 
 @pytest.fixture
@@ -50,9 +53,9 @@ def test_jobs_run_oldest_first_and_not_before_they_are_due(sqlite_db):
     second = jobs.enqueue(sqlite_db, JobKind.grade, 3)
     sqlite_db.commit()
 
-    assert jobs.claim(sqlite_db) is first
-    assert jobs.claim(sqlite_db) is second
-    assert jobs.claim(sqlite_db) is None
+    assert jobs.claim(sqlite_db, KINDS) is first
+    assert jobs.claim(sqlite_db, KINDS) is second
+    assert jobs.claim(sqlite_db, KINDS) is None
     assert later.status == JobStatus.pending
 
 
@@ -101,7 +104,7 @@ def test_retries_wait_longer_each_time(sqlite_db):
     for _ in range(jobs.MAX_ATTEMPTS):
         job.run_after = utcnow()
         sqlite_db.commit()
-        jobs.claim(sqlite_db)
+        jobs.claim(sqlite_db, KINDS)
         before = utcnow()
         retried = jobs.fail(sqlite_db, job, "busy", retry=True)
         delays.append(round((job.run_after - before).total_seconds()) if retried else None)
@@ -114,8 +117,69 @@ def test_jobs_left_running_by_a_restart_go_back_in_the_queue(sqlite_db):
     for subject in (1, 2):
         jobs.enqueue(sqlite_db, JobKind.grade, subject)
     sqlite_db.commit()
-    jobs.claim(sqlite_db)
+    jobs.claim(sqlite_db, KINDS)
 
     assert jobs.recover(sqlite_db) == 1
     sqlite_db.expire_all()
     assert [job.status for job in sqlite_db.scalars(select(Job))] == [JobStatus.pending] * 2
+
+
+def test_each_lane_takes_only_its_own_jobs(sqlite_db):
+    variant_job = jobs.enqueue(sqlite_db, JobKind.generate_variant, 1)
+    grade_job = jobs.enqueue(sqlite_db, JobKind.grade, 1)
+    sqlite_db.commit()
+    grading_kinds, _ = worker.LANES["grading"]
+    ai_kinds, _ = worker.LANES["ai"]
+
+    assert jobs.claim(sqlite_db, grading_kinds) is grade_job
+    assert jobs.claim(sqlite_db, grading_kinds) is None
+    assert jobs.claim(sqlite_db, ai_kinds) is variant_job
+    # Every kind of job has a lane
+    assert set().union(*(kinds for kinds, _ in worker.LANES.values())) == set(JobKind)
+
+
+def generation_job(db, variant) -> Job:
+    job = jobs.enqueue(db, JobKind.generate_variant, variant.problem_id)
+    db.commit()
+    return job
+
+
+def test_the_ai_lane_makes_a_variant(sessions, sqlite_db, variant):
+    job = generation_job(sqlite_db, variant)
+    handlers = worker.lane(
+        worker.tasks(FakeSandbox(), FakeLLM(variant_answer())), {JobKind.generate_variant}
+    )
+
+    assert worker.run_next(sessions, handlers) is True
+
+    sqlite_db.expire_all()
+    assert sqlite_db.get(Job, job.id).status == JobStatus.done
+    assert [v.number for v in variant.problem.variants] == [0, 1]
+
+
+def test_a_model_failure_is_tried_again(sessions, sqlite_db, variant):
+    job = generation_job(sqlite_db, variant)
+    handlers = worker.tasks(FakeSandbox(), FakeLLM(LLMError("can't reach Ollama")))
+
+    worker.run_next(sessions, handlers)
+
+    sqlite_db.expire_all()
+    job = sqlite_db.get(Job, job.id)
+    assert (job.status, job.error) == (
+        JobStatus.pending,
+        "The language model failed: can't reach Ollama",
+    )
+
+
+def test_no_usable_variant_fails_the_job_with_the_reason(sessions, sqlite_db, variant):
+    job = generation_job(sqlite_db, variant)
+    handlers = worker.tasks(FakeSandbox(), FakeLLM(*["nonsense"] * 3))
+
+    worker.run_next(sessions, handlers)
+
+    sqlite_db.expire_all()
+    job = sqlite_db.get(Job, job.id)
+    assert (job.status, job.attempts) == (JobStatus.failed, 1)
+    assert job.error == (
+        "No usable variant after 3 tries. The last was rejected: the answer wasn't a JSON object."
+    )
