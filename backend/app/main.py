@@ -2,7 +2,18 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import auth, exams, health, problems, student, submissions, variants, viva
+from app.api import (
+    auth,
+    exams,
+    health,
+    live,
+    problems,
+    student,
+    students,
+    submissions,
+    variants,
+    viva,
+)
 from app.config import DEV_JWT_SECRET, get_settings
 
 app = FastAPI(title="LabExam AI", version="0.1.0")
@@ -20,6 +31,9 @@ app.include_router(problems.router, prefix="/api")
 app.include_router(variants.router, prefix="/api")
 app.include_router(submissions.router, prefix="/api")
 app.include_router(exams.router, prefix="/api")
+app.include_router(students.router, prefix="/api")
 app.include_router(student.router, prefix="/api")
 app.include_router(viva.student_router, prefix="/api")
 app.include_router(viva.teacher_router, prefix="/api")
+app.include_router(live.student_router, prefix="/api")
+app.include_router(live.teacher_router, prefix="/api")

@@ -96,8 +96,10 @@ Same commands on both laptops, from the repo folder:
 | Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
 | Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline, viva, sign-off) | `docker compose exec api python -m app.exam_check` |
 | Check variant generation end to end (needs Ollama; a few minutes) | `docker compose exec api python -m app.variant_check` |
+| Add students | From a CSV file with the teacher API, `POST /api/students/import` (try it at http://localhost:8000/docs) |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
+| Load test: 30 students hand in at once (results go to `docs/results/`) | `docker compose exec api python -m app.seed load`, then `LOADTEST_PASSWORD=<printed password> docker compose --profile loadtest run --rm loadtest`, then `docker compose exec api python -m app.seed remove` |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
 | Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
 | Add a frontend package | `docker compose exec web bun add <package>` |
