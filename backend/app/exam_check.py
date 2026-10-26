@@ -2,8 +2,9 @@
 
     python -m app.exam_check
 
-A teacher sets up A + B, seats two students and starts the exam. The first student runs the
-sample test and hands in a right answer. The second only autosaves a wrong one before the
+A teacher sets up A + B, seats two students and starts the exam. The first student's clock
+socket must show them starting without being asked. The first student runs the sample test
+and hands in a right answer. The second only autosaves a wrong one before the
 teacher ends the exam, so the server must hand it in by itself. Both must come back graded.
 Then the first student takes the viva on their code, speaking one answer (Whisper) and
 typing the rest; the questions come from Ollama (CI uses tests/fake_ollama.py) or, without
@@ -13,6 +14,7 @@ grace after the deadline, and deletes everything it made at the end.
 """
 
 import io
+import json
 import math
 import os
 import struct
@@ -24,6 +26,7 @@ from collections.abc import Callable
 
 import httpx
 from sqlalchemy import delete, select
+from websockets.sync.client import ClientConnection, connect
 
 from app.db import SessionLocal
 from app.exams import GRACE
@@ -76,6 +79,20 @@ def sign_in(login: str, password: str) -> httpx.Client:
     return client
 
 
+def clock(student: httpx.Client, path: str) -> ClientConnection:
+    """The exam page's live socket, signed in with the student's login cookie."""
+    url = API_URL.replace("http", "ws", 1) + path
+    cookie = "; ".join(f"{name}={value}" for name, value in student.cookies.items())
+    return connect(url, additional_headers={"Cookie": cookie}, open_timeout=10)
+
+
+def read_clock(socket: ClientConnection) -> dict:
+    message = json.loads(socket.recv(timeout=10))
+    if message["type"] != "clock":
+        raise CheckFailed(f"The clock socket sent {message}")
+    return message["data"]
+
+
 def step(text: str) -> None:
     print(f"  ok: {text}")
 
@@ -123,8 +140,14 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
         raise CheckFailed(f"The student should see the question with one sample test: {view}")
     if "10 20" in first.get(path).text:
         raise CheckFailed("A hidden test reached the student.")
-    for student in (first, second):
-        ok(student.post(f"{path}/start"))
+    with clock(first, f"{path}/live") as socket:
+        if read_clock(socket)["state"] != "not_started":
+            raise CheckFailed("The clock should show the student hasn't started yet.")
+        for student in (first, second):
+            ok(student.post(f"{path}/start"))
+        if read_clock(socket)["state"] != "coding":
+            raise CheckFailed("The clock didn't show the start.")
+    step("the exam page's clock socket showed the start without being asked")
     ok(first.put(f"{path}/code", json={"language": "python", "code": RIGHT}))
     events = {"events": [{"kind": "focus_lost", "at": utcnow().isoformat()}]}
     ok(first.post(f"{path}/events", json=events), 204)
