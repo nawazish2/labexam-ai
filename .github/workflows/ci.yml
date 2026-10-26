@@ -51,14 +51,20 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/api/health | tee health.json
           grep -q '"status":"ok"' health.json
+      - name: Serve the built web app and the API through nginx, as for the lab's Wi-Fi
+        run: |
+          docker compose -f docker-compose.yml --profile lan up -d --build --wait nginx
+          curl -fsS http://localhost/api/health | grep -q '"status":"ok"'
+          curl -fsS http://localhost/teacher | grep -q '<div id="root">'
       - name: Run C, C++, Java and Python in the sandbox
         run: docker compose exec -T api python -m app.sandbox
       - name: Grade A + B in every language through the worker
         run: docker compose exec -T api python -m app.grading
       - name: Start a stand-in for Ollama (no real model on CI)
         run: (python3 backend/tests/fake_ollama.py > fake_ollama.log 2>&1 &)
-      - name: Run a whole exam with the viva through the API, worker and sandbox
-        run: docker compose exec -T api python -m app.exam_check
+      # Through nginx, as the lab's laptops reach it: pages, uploads and the clock's WebSocket
+      - name: Run a whole exam with the viva through nginx, the API, worker and sandbox
+        run: docker compose exec -T -e API_URL=http://nginx api python -m app.exam_check
       - name: Make variants through the API, worker and sandbox
         run: docker compose exec -T api python -m app.variant_check
       - name: Transcribe a spoken answer with Whisper

@@ -37,6 +37,8 @@ LANES = {
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
 SWEEP_SECONDS = 5
+# Looks for stray recordings every this many sweeps (a minute)
+STRAY_ROUNDS = 12
 
 log = logging.getLogger("worker")
 
@@ -145,14 +147,20 @@ def loop(handlers: dict[JobKind, Task], stop: threading.Event) -> None:
 
 
 def sweep(stop: threading.Event) -> None:
+    rounds = 0
     while not stop.is_set():
         try:
             with SessionLocal() as db:
                 handed_in = exams.submit_overdue(db)
+                # Recordings are deleted once transcribed; this catches any left behind
+                strays = speech.clear_strays(db) if rounds % STRAY_ROUNDS == 0 else 0
             if handed_in:
                 log.info("handed in %d answer(s) at the deadline", handed_in)
+            if strays:
+                log.info("deleted %d recording(s) nobody was waiting on", strays)
         except Exception:
             log.exception("deadline sweep error")
+        rounds += 1
         stop.wait(SWEEP_SECONDS)
 
 
