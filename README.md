@@ -11,6 +11,7 @@ B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya
 - [Build plan](docs/plan.md): schedule, setup steps, who owns what, risks
 - [Architecture and design](docs/architecture.md): stack, diagrams, design rules, data model
 - [Detector training guide](docs/detector-training.md): datasets, pipeline, training, evaluation
+- [Team trial setup](docs/trial-setup.md): the server laptop, the lab's Wi-Fi, fallback drills
 - [Future scope](docs/future-scope.md): how other branches (ECE, EE, Mech, Civil, BCA) could use it
 - [Tracker](https://github.com/nawazish2/labexam-ai/milestones): one issue per task, grouped by sprint, also on the [project board](https://github.com/users/nawazish2/projects/2)
 - [Weekly log](docs/weekly-log.md): three lines each, every Sunday
@@ -107,7 +108,7 @@ Same commands on both laptops, from the repo folder:
 
 API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
 
-Before the team trial, set `JWT_SECRET` in `.env` to the output of `openssl rand -hex 32` and remove the demo accounts (`python -m app.users remove teacher@example.com`, then `9990001`). Until then the API logs a warning that it is using the public development key.
+Before the team trial, follow [docs/trial-setup.md](docs/trial-setup.md): a secret `JWT_SECRET`, no demo accounts, nginx for the lab's Wi-Fi, and a drill for each fallback. Until `JWT_SECRET` is set the API logs a warning that it is using the public development key.
 
 ### Editor (VS Code or Cursor)
 

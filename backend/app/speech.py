@@ -13,15 +13,19 @@ recording can't be understood, the page asks the student to type the answer inst
 import sys
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from threading import Lock
 from typing import Protocol
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import VivaQuestion
 
+# A recording nobody is waiting on is deleted after this long (see clear_strays)
+STRAY_AFTER = timedelta(minutes=10)
 # Upload limits: a one-minute answer in Opus is well under 1 MB
 MAX_BYTES = 5 * 1024 * 1024
 FORMATS = {
@@ -121,6 +125,23 @@ def gave_up(db: Session, question_id: int, error: str) -> None:
         question.transcript = "failed"
         forget(question)
         db.commit()
+
+
+def clear_strays(db: Session, older_than: timedelta = STRAY_AFTER) -> int:
+    """Deletes recordings no answer is waiting on: left behind if the server stopped between
+    saving a file and recording it, or after its question was deleted. The worker runs this
+    every minute; files younger than `older_than` may belong to an upload still being saved.
+    Returns how many it deleted."""
+    waiting = set(
+        db.scalars(select(VivaQuestion.audio_file).where(VivaQuestion.audio_file.is_not(None)))
+    )
+    cutoff = time.time() - older_than.total_seconds()
+    deleted = 0
+    for path in audio_dir().iterdir():
+        if path.is_file() and path.name not in waiting and path.stat().st_mtime < cutoff:
+            path.unlink(missing_ok=True)
+            deleted += 1
+    return deleted
 
 
 def main(args: list[str]) -> int:
