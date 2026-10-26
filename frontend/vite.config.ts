@@ -11,7 +11,8 @@ export default defineConfig({
   server: {
     // The FastAPI backend serves everything under /api; nginx does the same in production.
     // Inside Docker the API is at http://api:8000 (see docker-compose.override.yml).
-    proxy: { '/api': process.env.API_URL ?? 'http://localhost:8000' },
+    // ws: the exam clock and the live view come over WebSockets under /api too.
+    proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:8000', ws: true } },
     // File change events don't reach Docker from a Windows drive, so poll when asked to
     watch: { usePolling: process.env.WATCH_POLLING === 'true' },
   },
