@@ -83,6 +83,41 @@ services:
       sandbox:
         condition: service_started
 
+  # The load test (loadtest/locustfile.py). Only runs when asked for:
+  #   docker compose exec api python -m app.seed load
+  #   LOADTEST_PASSWORD=<printed password> docker compose --profile loadtest run --rm loadtest
+  loadtest:
+    image: locustio/locust:2.47.0
+    profiles: ["loadtest"]
+    # The image runs as its own user, who may not be allowed to write to docs/results
+    user: root
+    working_dir: /mnt
+    command:
+      - -f
+      - loadtest/locustfile.py
+      - --host
+      - http://api:8000
+      - --headless
+      - --users
+      - "${LOADTEST_USERS:-31}"
+      - --spawn-rate
+      - "${LOADTEST_USERS:-31}"
+      - --run-time
+      - 5m
+      - --csv
+      - docs/results/loadtest
+      - --html
+      - docs/results/loadtest.html
+    environment:
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-}
+      LOADTEST_TYPING_SECONDS: ${LOADTEST_TYPING_SECONDS:-60}
+    volumes:
+      - ./loadtest:/mnt/loadtest:ro
+      - ./docs/results:/mnt/docs/results
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
   # Shared by the API (which saves recordings) and the worker (which transcribes them)
