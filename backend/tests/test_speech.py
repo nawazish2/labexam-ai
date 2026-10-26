@@ -1,4 +1,5 @@
 import io
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -189,3 +190,20 @@ def test_whisper_can_read_what_browsers_record(tmp_path):
 
     # Whisper's own reader, at its 16 kHz
     assert len(decode_audio(str(path))) == 16000
+
+
+def test_stray_recordings_are_cleared_but_waiting_ones_kept(
+    sqlite_db, simran, exam_path, answering, audio_dir
+):
+    upload(simran, exam_path, answering.viva[0].id)
+    [waiting] = list(audio_dir.iterdir())
+    stray, fresh = audio_dir / "9-9-left.webm", audio_dir / "9-9-new.webm"
+    stray.write_bytes(b"old")
+    fresh.write_bytes(b"new")
+    old = waiting.stat().st_mtime - 3600
+    os.utime(stray, (old, old))
+    os.utime(waiting, (old, old))
+
+    assert speech.clear_strays(sqlite_db) == 1
+
+    assert sorted(audio_dir.iterdir()) == sorted([waiting, fresh])
