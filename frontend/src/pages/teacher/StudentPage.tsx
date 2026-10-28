@@ -612,7 +612,9 @@ function HintsCard({ seat, detail }: { seat: Seat; detail?: SessionDetail }) {
     [
       'Copy check',
       seat.copy_match === null
-        ? 'after the exam'
+        ? exam.status === 'ended' && seat.answer
+          ? 'not compared'
+          : 'after the exam'
         : seat.copy_match >= COPY_HINT
           ? `closest match ${percent(seat.copy_match)}`
           : 'no close match',
