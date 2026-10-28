@@ -1,5 +1,5 @@
 // The teacher's side of an exam: the API's shapes (app/api/exams.py, app/api/viva.py,
-// app/api/live.py, app/api/submissions.py) and the hooks the teacher pages use.
+// app/api/live.py, app/api/submissions.py, app/api/copy_check.py) and the hooks the teacher pages use.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -626,4 +626,64 @@ export function rowLetter(row: number) {
 /** `V07` */
 export function version(number: number) {
   return `V${String(number).padStart(2, '0')}`
+}
+
+/** One answer of a pair the copy check found alike */
+export interface CopySide {
+  session_id: number
+  name: string
+  roll_no: string | null
+  seat: string
+  variant_number: number
+  language: Language
+  code: string
+  marks: Marks
+}
+
+export interface CopyPair {
+  id: number
+  /** JPlag's average similarity, 0 to 1 */
+  similarity: number
+  max_similarity: number
+  first: CopySide
+  second: CopySide
+  /** Matching sections as 1-based inclusive line ranges: first start, first end, second start, second end */
+  matches: [number, number, number, number][]
+  same_variant: boolean
+  /** Seated next to each other, diagonals included */
+  neighbours: boolean
+}
+
+export interface CopyCheck {
+  /** `waiting` until the exam ends and everyone has handed in */
+  status: 'waiting' | 'pending' | 'running' | 'done' | 'failed'
+  answers: number
+  skipped: { session_id: number; name: string; seat: string; reason: string }[]
+  error: string | null
+  queued_at: string | null
+  finished_at: string | null
+  /** Pairs at or above 30 % alike, closest first */
+  pairs: CopyPair[]
+}
+
+const copyCheckKey = (examId: number) => ['teacher', 'exams', examId, 'copy-check']
+
+/** The exam's copy check, followed while it waits or runs (the worker starts it by itself). */
+export function useCopyCheck(examId: number) {
+  return useQuery({
+    queryKey: copyCheckKey(examId),
+    queryFn: () => apiGet<CopyCheck>(`/exams/${examId}/copy-check`),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === 'done' || status === 'failed' ? false : 3000
+    },
+  })
+}
+
+export function useRunCopyCheck(examId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiPost<CopyCheck>(`/exams/${examId}/copy-check`),
+    onSuccess: (check) => queryClient.setQueryData(copyCheckKey(examId), check),
+  })
 }

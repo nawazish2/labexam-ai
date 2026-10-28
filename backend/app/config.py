@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     whisper_language: str = "en"
     # Where spoken answers wait to be transcribed; each is deleted once it has been
     audio_dir: str = "audio"
+    # The copy checker, a Java program (see app/copycheck.py and backend/Dockerfile)
+    jplag_jar: str = "/opt/jplag/jplag.jar"
     # Signs the login cookie. The default only suits development: set JWT_SECRET in .env to the
     # output of `openssl rand -hex 32` before the team trial, or anyone could forge a login.
     jwt_secret: str = DEV_JWT_SECRET

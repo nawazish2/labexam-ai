@@ -61,6 +61,8 @@ jobs:
         run: docker compose exec -T api python -m app.sandbox
       - name: Grade A + B in every language through the worker
         run: docker compose exec -T api python -m app.grading
+      - name: Catch a renamed copy with JPlag
+        run: docker compose exec -T api python -m app.copycheck
       - name: Start a stand-in for Ollama (no real model on CI)
         run: (python3 backend/tests/fake_ollama.py > fake_ollama.log 2>&1 &)
       # Through nginx, as the lab's laptops reach it: pages, uploads and the clock's WebSocket
