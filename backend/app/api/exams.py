@@ -34,7 +34,7 @@ class ExamIn(BaseModel):
     title: Title
     problem_id: int
     duration_minutes: int = Field(ge=5, le=360)
-    languages: list[LanguageName] = Field(min_length=1, max_length=4)
+    languages: list[LanguageName] = Field(min_length=1, max_length=5)
     rows: int = Field(6, ge=1, le=26)
     cols: int = Field(8, ge=1, le=20)
     # What the hidden tests and the viva are worth; 0 for the viva means no viva
@@ -330,10 +330,24 @@ def list_exams(teacher: Teacher, db: Db) -> list[ExamSummary]:
     return [summary(exam) for exam in db.scalars(select(Exam).order_by(Exam.id.desc()))]
 
 
+def check_languages(problem: Problem, languages: list[str]) -> None:
+    """An SQL problem is answered in SQL alone, and SQL answers nothing else: its tests are
+    databases, not a program's input."""
+    if (problem.original.solution_language == "sql") != ("sql" in languages):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "An SQL problem is answered in SQL only, and SQL is only for SQL problems.",
+        )
+    if "sql" in languages and len(languages) > 1:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "An SQL exam can't offer other languages."
+        )
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_exam(body: ExamIn, teacher: Teacher, db: Db) -> ExamOut:
     """A draft exam. Seat the students next, then start it."""
-    get_problem(db, body.problem_id)
+    check_languages(get_problem(db, body.problem_id), body.languages)
     exam = Exam(**body.model_dump(), variant_offset=exams.new_offset(), created_by=teacher.id)
     db.add(exam)
     db.commit()
@@ -353,6 +367,7 @@ def update_exam(exam_id: int, body: ExamIn, teacher: Teacher, db: Db) -> ExamOut
     exam = get_exam(db, exam_id)
     not_started(exam, "change it")
     problem = get_problem(db, body.problem_id)
+    check_languages(problem, body.languages)
     check_grid(exam, body.rows, body.cols)
     pool = pool_for(db, problem) if exam.sessions and problem is not exam.problem else None
     for field, value in body.model_dump().items():
@@ -446,6 +461,7 @@ def start_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
     not_started(exam, "start it again")
     if not exam.sessions:
         raise HTTPException(status.HTTP_409_CONFLICT, "Seat the students first.")
+    check_languages(exam.problem, exam.languages)
     # The problem's tests or the teacher's approvals may have changed since the seating
     pool = {variant.id for variant in exams.variant_pool(db, exam.problem)}
     unusable = {s.variant for s in exam.sessions if s.variant_id not in pool}

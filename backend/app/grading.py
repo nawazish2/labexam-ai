@@ -173,9 +173,14 @@ def gave_up(db: Session, submission_id: int, error: str) -> None:
         db.commit()
 
 
-# The end-to-end check: A + B in every language, plus a wrong answer and a compile error
+# The end-to-end check: A + B in every language that reads numbers (SQL reads a database
+# instead; `python -m app.sandbox` checks it), plus a wrong answer and a compile error
 CHECKS = [
-    *((language, source, SubmissionStatus.graded, 2) for language, source in HELLO.items()),
+    *(
+        (language, source, SubmissionStatus.graded, 2)
+        for language, source in HELLO.items()
+        if language != "sql"
+    ),
     ("python", "a, b = map(int, input().split())\nprint(a - b)\n", SubmissionStatus.graded, 0),
     ("cpp", "int main() { return 0 }\n", SubmissionStatus.compile_error, 0),
 ]

@@ -192,7 +192,7 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
             </div>
           </Panel>
 
-          <TestsEditor tests={form.tests} onChange={(tests) => set({ tests })} verdicts={verdicts} />
+          <TestsEditor tests={form.tests} onChange={(tests) => set({ tests })} verdicts={verdicts} solution={form} />
 
           <Panel aria-label="Backup viva questions" className="flex flex-col gap-3.5 p-[22px]">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

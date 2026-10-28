@@ -139,6 +139,17 @@ def seated_in(db: Session, variant: Variant, *, started: bool = False) -> bool:
     return db.scalar(select(query))
 
 
+def same_kind(problem: Problem, body: VariantIn) -> None:
+    """Every version of an SQL problem is SQL, and no version of another problem is: an exam
+    offers SQL alone or no SQL, whichever version a student gets."""
+    if (body.solution_language == "sql") != (problem.original.solution_language == "sql"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "A version of an SQL problem is answered in SQL, "
+            "and a version of any other problem isn't.",
+        )
+
+
 def fill(variant: Variant, body: VariantIn) -> None:
     variant.title = body.title
     variant.statement = body.statement
@@ -204,7 +215,7 @@ def read_generation(problem_id: int, teacher: Teacher, db: Db) -> GenerationOut:
 @router.post("/variants", status_code=status.HTTP_201_CREATED)
 def create_variant(problem_id: int, body: VariantIn, teacher: Teacher, db: Db) -> ProblemOut:
     """A variant the teacher wrote, approved from the start."""
-    get_problem(db, problem_id)
+    same_kind(get_problem(db, problem_id), body)
     # Locked, so a variant being generated at the same time can't take the same number
     problem = db.get(Problem, problem_id, with_for_update=True, populate_existing=True)
     if len(problem.variants) - 1 >= MAX_VARIANTS:
@@ -226,6 +237,7 @@ def update_variant(
     """Replaces the variant and checks its solution again. Approval stays as it was."""
     problem = get_problem(db, problem_id)
     variant = get_variant(problem, variant_id)
+    same_kind(problem, body)
     answered = exists().where(
         Submission.variant_id == variant.id, Submission.kind == SubmissionKind.answer
     )

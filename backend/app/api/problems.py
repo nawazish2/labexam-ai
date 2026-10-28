@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
+from app.api.health import get_sandbox
 from app.auth import Teacher
 from app.db import get_db
 from app.grading import check_state, solution_checks, submit
@@ -22,12 +23,13 @@ from app.models import (
     Variant,
     utcnow,
 )
+from app.sandbox import SandboxClient, SandboxError
 from app.variants import measure
 
 router = APIRouter(prefix="/problems", tags=["problems"])
 
 Db = Annotated[Session, Depends(get_db)]
-LanguageName = Literal["c", "cpp", "java", "python"]
+LanguageName = Literal["c", "cpp", "java", "python", "sql"]
 # Generous for lab problems, small enough that one problem can't fill the database
 MAX_TEXT = 100_000
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -129,6 +131,8 @@ class ProblemSummary(BaseModel):
     # The original's hidden tests, and how many exams use the problem
     hidden_tests: int
     exams: int
+    # The original's solution language; an SQL problem makes an SQL-only exam
+    language: str
     updated_at: datetime
 
 
@@ -195,6 +199,57 @@ def fill_original(variant: Variant, body: ProblemIn) -> None:
     ]
 
 
+class OutputsIn(BaseModel):
+    solution: str = Field(min_length=1, max_length=MAX_TEXT)
+    solution_language: LanguageName
+    time_limit_ms: int = Field(2000, ge=100, le=10_000)
+    memory_limit_mb: int = Field(256, ge=16, le=1024)
+    inputs: list[Annotated[str, Field(max_length=MAX_TEXT)]] = Field(min_length=1, max_length=50)
+
+
+class OutputOut(BaseModel):
+    """What one run printed; `status` is the sandbox's, "Accepted" when it ran cleanly."""
+
+    status: str
+    output: str
+    stderr: str
+
+
+class OutputsOut(BaseModel):
+    compile_error: str | None
+    outputs: list[OutputOut]
+
+
+@router.post("/outputs")
+def solution_outputs(
+    body: OutputsIn, teacher: Teacher, sandbox: Annotated[SandboxClient, Depends(get_sandbox)]
+) -> OutputsOut:
+    """Runs a solution that isn't saved yet on each input and returns what it prints, so the
+    teacher can fill in expected outputs, above all for SQL, whose results are whole tables.
+    Saving still checks the solution against the outputs as they are then."""
+    try:
+        batch = sandbox.run_tests(
+            body.solution_language,
+            body.solution,
+            body.inputs,
+            time_limit_ms=body.time_limit_ms,
+            memory_limit_mb=body.memory_limit_mb,
+        )
+    except SandboxError as error:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "The code sandbox isn't answering. Try again."
+        ) from error
+    if batch.compile_error:
+        compiler = batch.compile_error
+        return OutputsOut(compile_error=compiler.stderr or compiler.stdout, outputs=[])
+    return OutputsOut(
+        compile_error=None,
+        outputs=[
+            OutputOut(status=run.status, output=run.stdout, stderr=run.stderr) for run in batch.runs
+        ],
+    )
+
+
 @router.get("")
 def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
     problems = db.scalars(
@@ -219,6 +274,7 @@ def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
             check=checks.get(problem.original.id),
             hidden_tests=sum(not test.sample for test in problem.original.tests),
             exams=exam_counts.get(problem.id, 0),
+            language=problem.original.solution_language,
             updated_at=problem.updated_at,
         )
         for problem in problems
@@ -270,6 +326,14 @@ def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "This problem is in an exam that has started, so it can't change any more.",
+        )
+    if (body.solution_language == "sql") != (problem.original.solution_language == "sql") and (
+        len(problem.variants) > 1 or in_exam(db, problem)
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Its versions or an exam rely on it being an SQL problem or not: "
+            "make a new problem instead.",
         )
     problem.title = body.title
     problem.updated_at = utcnow()  # also when only the tests changed
