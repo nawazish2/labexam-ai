@@ -169,3 +169,43 @@ def test_the_marks_split_is_set_per_exam(as_teacher, pool_problem):
 
 def test_students_cant_read_the_teachers_review(simran, live, answering):
     assert simran.get(f"{review_path(live, answering)}/viva").status_code == 403
+
+
+def test_the_student_sees_marks_and_feedback_only_once_signed_off(
+    as_teacher, simran, exam_path, live, scored
+):
+    assert simran.get(exam_path.removesuffix(f"/{live['id']}")).json()[0]["final_marks"] is None
+    early = simran.get(f"{exam_path}/marks")
+    assert (early.status_code, early.json()["detail"]) == (409, "Your marks aren't signed off yet.")
+
+    as_teacher.post(f"{review_path(live, scored)}/finalise", json={"reason": "Checked"})
+    response = simran.get(f"{exam_path}/marks")
+
+    body = response.json()
+    assert (body["total"], body["out_of"], body["signed_off_by"]) == (18.33, 20, "A. Sharma")
+    assert body["tests"] == {
+        "marks": 10,
+        "out_of": 10,
+        "passed": body["tests"]["total"],
+        "total": body["tests"]["total"],
+        "verdicts": ["passed"] * body["tests"]["total"],
+        "set_by_teacher": False,
+    }
+    assert body["viva"]["marks"] == 8.33
+    assert [(q["score"], q["feedback"]) for q in body["viva"]["questions"]] == [
+        (2, "Exact."),
+        (1, "Vague."),
+        (2, scored.viva[2].reason),
+    ]
+    # What a good answer covers, and the hidden tests themselves, never reach the student
+    assert "expected" not in body["viva"]["questions"][0]
+    assert "Both numbers come on one line" not in response.text
+    listed = simran.get(exam_path.removesuffix(f"/{live['id']}")).json()[0]
+    assert (listed["final_marks"], listed["out_of"]) == (18.33, 20)
+
+
+def test_marks_are_only_ever_your_own(sign_in, students, exam_path, scored):
+    other = sign_in(students[1])
+
+    # Another student in the same exam asks for marks and gets only their own, not ready yet
+    assert other.get(f"{exam_path}/marks").status_code == 409
