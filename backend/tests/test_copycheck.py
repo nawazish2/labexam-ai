@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import zipfile
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import copycheck, worker
 from app.config import get_settings
+from app.exams import as_utc
 from app.models import CopyCheck, CopyCheckStatus, Exam, Job, JobKind, JobStatus, SessionState
 from tests.fakes import FakeSandbox
 
@@ -40,7 +42,19 @@ def finished(as_teacher, sign_in, sqlite_db, live, students) -> Exam:
         hand_in(sign_in, live, student, language, code)
     assert as_teacher.post(f"/api/exams/{live['id']}/end").status_code == 200
     sqlite_db.expire_all()
-    return sqlite_db.get(Exam, live["id"])
+    exam = sqlite_db.get(Exam, live["id"])
+    past_the_grace(sqlite_db, exam)
+    return exam
+
+
+def past_the_grace(db, exam: Exam) -> None:
+    """Moves the exam's end, and every deadline, back past the grace after it."""
+    earlier = timedelta(minutes=1)
+    exam.ends_at = as_utc(exam.ends_at) - earlier
+    for session in exam.sessions:
+        if session.deadline is not None:
+            session.deadline = as_utc(session.deadline) - earlier
+    db.commit()
 
 
 def session_ids(exam: Exam) -> list[str]:
@@ -82,17 +96,21 @@ def test_a_finished_exam_is_checked_once(sqlite_db, finished):
     assert job.subject_id == check.id
 
 
-def test_an_exam_waits_for_students_still_coding_past_the_end(
+def test_an_exam_waits_out_the_grace_and_students_still_coding(
     as_teacher, sqlite_db, sign_in, live, students
 ):
     path = f"/api/student/exams/{live['id']}"
     sign_in(students[0]).post(f"{path}/start")
     as_teacher.post(f"/api/exams/{live['id']}/end")
-
-    # The worker hands in their last autosave a few seconds after the deadline
-    assert copycheck.queue_finished(sqlite_db) == 0
     sqlite_db.expire_all()
-    session = sqlite_db.get(Exam, live["id"]).sessions[0]
+    exam = sqlite_db.get(Exam, live["id"])
+
+    # Within the grace, students who never started may still start and hand in
+    assert copycheck.queue_finished(sqlite_db) == 0
+    past_the_grace(sqlite_db, exam)
+    # The worker hands in the coder's last autosave a few seconds after the grace
+    assert copycheck.queue_finished(sqlite_db) == 0
+    session = next(s for s in exam.sessions if s.student_id == students[0].id)
     session.state = SessionState.submitted
     sqlite_db.commit()
     assert copycheck.queue_finished(sqlite_db) == 1
