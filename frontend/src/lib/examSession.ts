@@ -90,37 +90,61 @@ export function useAutosave(
   const answer = useRef({ language: start.language, code: start.code })
   const base = useRef(savedAt)
   const dirty = useRef(start.unsaved)
-  const busy = useRef(false)
+  const pending = useRef<Promise<unknown> | null>(null)
   const [state, setState] = useState<SaveState>(() =>
     start.unsaved ? { kind: 'unsaved' } : { kind: 'saved', at: new Date() },
   )
 
-  const flush = useCallback(async () => {
-    if (!dirty.current || busy.current) return
-    busy.current = true
-    dirty.current = false
-    setState({ kind: 'saving' })
-    try {
+  const save = useCallback(
+    async <T extends { saved_at: string }>(
+      persist: (answer: { language: Language; code: string }) => Promise<T>,
+    ): Promise<T> => {
+      while (pending.current) {
+        await pending.current.catch(() => {})
+      }
       const sent = answer.current
-      const saved = await saveCode(examId, sent)
-      base.current = saved.saved_at
-      if (answer.current === sent) {
-        writeDraft(userId, examId, { ...sent, base: saved.saved_at, synced: true })
+      dirty.current = false
+      setState({ kind: 'saving' })
+      const request = persist(sent)
+      pending.current = request
+      try {
+        const saved = await request
+        base.current = saved.saved_at
+        const synced = answer.current === sent
+        dirty.current = !synced
+        writeDraft(userId, examId, {
+          ...answer.current,
+          base: saved.saved_at,
+          synced,
+        })
+        setState(synced ? { kind: 'saved', at: new Date() } : { kind: 'unsaved' })
+        return saved
+      } catch (error) {
+        dirty.current = true
+        if (error instanceof ApiError) {
+          if (error.status === 409) {
+            queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
+          }
+          setState({ kind: 'unsaved' })
+        } else {
+          setState((old) => (old.kind === 'offline' ? old : { kind: 'offline', since: new Date() }))
+        }
+        throw error
+      } finally {
+        pending.current = null
       }
-      setState(dirty.current ? { kind: 'unsaved' } : { kind: 'saved', at: new Date() })
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        // Time is up or it was handed in elsewhere: the exam page moves on
-        queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
-        return
-      }
-      // Can't reach the server: keep it for the next try, and in the browser meanwhile
-      dirty.current = true
-      setState((old) => (old.kind === 'offline' ? old : { kind: 'offline', since: new Date() }))
-    } finally {
-      busy.current = false
+    },
+    [examId, userId, queryClient],
+  )
+
+  const flush = useCallback(async () => {
+    if (!dirty.current || pending.current) return
+    try {
+      await save((sent) => saveCode(examId, sent))
+    } catch {
+      // Keep the dirty answer for the next autosave; save() updates the status.
     }
-  }, [examId, userId, queryClient])
+  }, [examId, save])
 
   const change = useCallback(
     (language: Language, code: string) => {
@@ -147,7 +171,7 @@ export function useAutosave(
     }
   }, [flush])
 
-  return { state, change, flush }
+  return { state, change, flush, save }
 }
 
 type EventKind =

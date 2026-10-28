@@ -179,6 +179,7 @@ function SeatCard({ seat }: { seat: string }) {
 
 function EarlierExam({ exam }: { exam: MyExam }) {
   const ready = exam.state === 'finalised' && exam.final_marks !== null
+  const unfinished = inProgress(exam)
   const content = (
     <>
       <div className="flex min-w-0 flex-col">
@@ -190,6 +191,10 @@ function EarlierExam({ exam }: { exam: MyExam }) {
       <span className="justify-self-start">
         {ready ? (
           <Pill tone="green">Marks ready</Pill>
+        ) : unfinished ? (
+          <Pill tone="blue">
+            {exam.state === 'not_started' ? 'Waiting to start' : exam.state === 'coding' ? 'In progress' : 'Viva pending'}
+          </Pill>
         ) : exam.state === 'not_started' ? (
           <Pill tone="grey">Missed</Pill>
         ) : (
@@ -205,15 +210,15 @@ function EarlierExam({ exam }: { exam: MyExam }) {
           <span className="text-sm font-normal text-tx3">– / {exam.out_of}</span>
         )}
       </span>
-      <span className="justify-self-end text-tx3">{ready && <ChevronRight className="size-4" />}</span>
+      <span className="justify-self-end text-tx3">{(ready || unfinished) && <ChevronRight className="size-4" />}</span>
     </>
   )
   const row =
     'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t border-g1 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_160px_140px_24px] sm:px-[22px]'
   return (
     <li>
-      {ready ? (
-        <Link to={`/student/exams/${exam.exam_id}/marks`} className={`${row} hover:bg-g2`}>
+      {ready || unfinished ? (
+        <Link to={`/student/exams/${exam.exam_id}${ready ? '/marks' : ''}`} className={`${row} hover:bg-g2`}>
           {content}
         </Link>
       ) : (
