@@ -30,6 +30,13 @@ export function StudentsPage() {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [logins, setLogins] = useState<NewLogin[] | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  // Passwords can't be looked up again, so new ones join those still on screen; a student's newer
+  // password replaces their older one
+  const addLogins = (fresh: NewLogin[]) =>
+    setLogins((shown) => [
+      ...(shown ?? []).filter((old) => !fresh.some((login) => login.roll_no === old.roll_no)),
+      ...fresh,
+    ])
   const actions = useStudentActions()
 
   const needle = search.trim().toLowerCase()
@@ -77,7 +84,7 @@ export function StudentsPage() {
           onCancel={() => setFile(null)}
           onDone={(added) => {
             setFile(null)
-            if (added.length) setLogins(added)
+            if (added.length) addLogins(added)
           }}
         />
       )}
@@ -160,7 +167,7 @@ export function StudentsPage() {
           onClose={() => setAdding(false)}
           onAdded={(added) => {
             setAdding(false)
-            setLogins(added)
+            addLogins(added)
           }}
         />
       )}
@@ -183,7 +190,7 @@ export function StudentsPage() {
           actions.resetPassword.mutate(resetting.id, {
             onSuccess: (login) => {
               setResetting(null)
-              setLogins([login])
+              addLogins([login])
             },
           })
         }
