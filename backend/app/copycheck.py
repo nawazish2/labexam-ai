@@ -128,6 +128,9 @@ def skipped_from_log(log: str, names: set[str]) -> dict[str, str]:
             skipped[name] = SKIP_REASONS["TOO_SMALL"]
         elif re.search(rf'(in \S*/{re.escape(name)}/|submission "{re.escape(name)}")', log):
             skipped[name] = SKIP_REASONS["CANNOT_PARSE"]
+    if "found 0 valid submissions" in log:
+        # None could be read, whether or not the log names them
+        skipped |= {name: SKIP_REASONS["CANNOT_PARSE"] for name in names if name not in skipped}
     return skipped
 
 

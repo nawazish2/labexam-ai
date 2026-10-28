@@ -264,6 +264,15 @@ def test_reading_which_answers_jplag_couldnt_use_from_its_log():
     }
 
 
+def test_answers_jplag_couldnt_read_at_all_are_all_listed():
+    log = "[ERROR] CLI - Not enough valid submissions! (found 0 valid submissions)\n"
+
+    assert copycheck.skipped_from_log(log, {"1", "2"}) == {
+        "1": "Couldn't be read as code",
+        "2": "Couldn't be read as code",
+    }
+
+
 def test_a_missing_jplag_is_a_clear_failure(monkeypatch, tmp_path):
     monkeypatch.setattr(get_settings(), "jplag_jar", str(tmp_path / "missing.jar"))
 
