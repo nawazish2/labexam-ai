@@ -40,8 +40,9 @@ Run each once during a practice exam with one student, then put the service back
 | Whisper | Answer by voice with the microphone muted | The answer box asks the student to type instead | |
 | The worker | `docker compose stop worker` during an exam, past a student's deadline | Answers wait as "grading" while it is down; nothing is lost | `docker compose start worker`: unfinished jobs are picked up, overdue students handed in |
 | The whole server | `docker compose restart` mid-exam | Every student is back where they were after a refresh | (restarts by itself) |
+| JPlag | `docker compose stop worker` before the exam ends | The Copy check tab says it runs when the exam is over; marks are unaffected | `docker compose start worker`: the check runs within seconds, or press Run again |
 
-The detector and JPlag drills come with those parts (#19, #24).
+The detector drill comes with the detector (#19).
 
 **Spoken viva answers need https.** Browsers only open the microphone on a secure page (https, or `localhost`). Over plain `http://192.168.1.23/` the viva page doesn't offer recording and students type their answers, which is a supported way to answer. To test spoken answers on a student laptop, serve the app over https, or in Chrome on that laptop open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add `http://192.168.1.23` and relaunch.
 

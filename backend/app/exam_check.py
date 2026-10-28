@@ -8,9 +8,10 @@ and hands in a right answer. The second only autosaves a wrong one before the
 teacher ends the exam, so the server must hand it in by itself. Both must come back graded.
 Then the first student takes the viva on their code, speaking one answer (Whisper) and
 typing the rest; the questions come from Ollama (CI uses tests/fake_ollama.py) or, without
-it, from the fallbacks. The second student never takes theirs, so the teacher ends it. The
-teacher signs off both students' marks. It takes a minute or two, mostly waiting out the
-grace after the deadline, and deletes everything it made at the end.
+it, from the fallbacks. The second student never takes theirs, so the teacher ends it. The two
+answers differ in one character, so the copy check (JPlag) that runs once the exam is over must
+pair them. The teacher signs off both students' marks. It takes a minute or two, mostly
+waiting out the grace after the deadline, and deletes everything it made at the end.
 """
 
 import io
@@ -30,7 +31,18 @@ from websockets.sync.client import ClientConnection, connect
 
 from app.db import SessionLocal
 from app.exams import GRACE
-from app.models import Exam, ExamSession, Job, JobKind, Problem, Role, Submission, User, utcnow
+from app.models import (
+    CopyCheck,
+    Exam,
+    ExamSession,
+    Job,
+    JobKind,
+    Problem,
+    Role,
+    Submission,
+    User,
+    utcnow,
+)
 from app.security import hash_password
 from app.viva import WAIT as VIVA_WAIT
 from app.worker import SWEEP_SECONDS
@@ -191,6 +203,17 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
         raise CheckFailed(f"The teacher's view is off: {live}")
     step("the teacher's view shows the exam ended, both answers and the hint")
 
+    # The two answers differ in one operator, so JPlag must pair them
+    def copy_check() -> dict | None:
+        view = ok(teacher.get(f"{exam_path}/copy-check"))
+        return view if view["status"] in ("done", "failed") else None
+
+    copies = wait_for("the copy check", copy_check, timeout=SWEEP_SECONDS + 90)
+    if copies["status"] != "done" or copies["answers"] != 2 or len(copies["pairs"]) != 1:
+        raise CheckFailed(f"The copy check should pair the two answers: {copies}")
+    similarity = copies["pairs"][0]["similarity"]
+    step(f"the copy check ran by itself and paired the two answers ({similarity:.0%} alike)")
+
     take_viva(teacher, first, exam_path, path, live["sessions"])
 
 
@@ -333,6 +356,10 @@ def main() -> int:
                     Job.kind.in_([JobKind.viva_questions, JobKind.score_viva]),
                     Job.subject_id.in_(sessions),
                 )
+            )
+            checks = select(CopyCheck.id).join(Exam).where(Exam.created_by == teacher.id)
+            db.execute(
+                delete(Job).where(Job.kind == JobKind.copy_check, Job.subject_id.in_(checks))
             )
             db.execute(delete(Exam).where(Exam.created_by == teacher.id))
             for problem in db.scalars(select(Problem).where(Problem.created_by == teacher.id)):
