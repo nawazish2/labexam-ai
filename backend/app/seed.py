@@ -23,6 +23,8 @@ from app.db import SessionLocal
 from app.models import (
     Exam,
     ExamSession,
+    Job,
+    JobKind,
     Problem,
     Role,
     SubmissionKind,
@@ -105,6 +107,8 @@ def check_solutions(db: Session, problem: Problem, sandbox: SandboxClient) -> No
         check = grading.submit(
             db, variant, None, SubmissionKind.solution_check, "python", variant.solution
         )
+        # Graded here, so the worker must not grade it too: two runs at once doubled its results
+        db.execute(delete(Job).where(Job.kind == JobKind.grade, Job.subject_id == check.id))
         db.commit()
         grading.grade(db, check.id, sandbox)
         if grading.check_state(check) != "passed":
