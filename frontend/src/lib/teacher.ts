@@ -1,0 +1,583 @@
+// The teacher's side of an exam: the API's shapes (app/api/exams.py, app/api/viva.py,
+// app/api/live.py, app/api/submissions.py) and the hooks the teacher pages use.
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+
+import type { Tone } from '@/components/Pill'
+import { apiDelete, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
+import { ME_KEY } from '@/lib/auth'
+import type { ExamStatus, Language, SessionState, SubmissionStatus, Verdict, VivaKind } from '@/lib/student'
+
+export interface Answer {
+  submission_id: number
+  status: SubmissionStatus
+  passed: number | null
+  total: number | null
+  marks: number | null
+}
+
+export interface Marks {
+  tests: number | null
+  viva: number | null
+  total: number | null
+  out_of: number
+  final: number | null
+}
+
+export interface Seat {
+  id: number
+  student_id: number
+  name: string
+  roll_no: string | null
+  seat: string
+  row: number
+  col: number
+  variant_id: number
+  variant_number: number
+  state: SessionState
+  deadline: string | null
+  started_at: string | null
+  saved_at: string | null
+  submitted_at: string | null
+  auto_submitted: boolean
+  answer: Answer | null
+  marks: Marks
+  needs_review: number
+  focus_lost: number
+  pastes: number
+}
+
+export interface Exam {
+  id: number
+  title: string
+  problem_id: number
+  problem_title: string
+  duration_minutes: number
+  languages: Language[]
+  rows: number
+  cols: number
+  test_marks: number
+  viva_marks: number
+  status: ExamStatus
+  created_at: string
+  started_at: string | null
+  ends_at: string | null
+  now: string
+  sessions: Seat[]
+}
+
+export interface ExamSummary {
+  id: number
+  title: string
+  problem_title: string
+  status: ExamStatus
+  students: number
+  duration_minutes: number
+  test_marks: number
+  viva_marks: number
+  created_at: string
+  started_at: string | null
+  ends_at: string | null
+  states: Partial<Record<SessionState, number>>
+  needs_review: number
+  variants: number
+  average: number | null
+}
+
+export interface ExamIn {
+  title: string
+  problem_id: number
+  duration_minutes: number
+  languages: Language[]
+  rows: number
+  cols: number
+  test_marks: number
+  viva_marks: number
+}
+
+export interface HintEvent {
+  kind: string
+  chars: number | null
+  detail: string | null
+  happened_at: string
+  received_at: string
+}
+
+export interface SessionDetail extends Seat {
+  language: Language | null
+  code: string | null
+  events: HintEvent[]
+  snapshots: { saved_at: string; language: string; length: number }[]
+}
+
+export interface ReviewQuestion {
+  id: number
+  position: number
+  kind: VivaKind
+  question: string
+  input: string | null
+  expected: string | null
+  answer: string | null
+  answer_mode: 'typed' | 'voice' | null
+  transcript: string | null
+  answered_at: string | null
+  score: number | null
+  scored_by: 'sandbox' | 'model' | 'teacher' | 'none' | null
+  reason: string | null
+  needs_review: boolean
+}
+
+export interface Review {
+  session_id: number
+  state: SessionState
+  ready_at: string | null
+  finished_at: string | null
+  questions: ReviewQuestion[]
+  marks: Marks
+  test_override: number | null
+  changes: {
+    what: string
+    question_id: number | null
+    old: number | null
+    new: number | null
+    reason: string
+    changed_by: string | null
+    changed_at: string
+  }[]
+}
+
+export interface Submission {
+  id: number
+  language: string
+  source: string
+  status: SubmissionStatus
+  passed: number | null
+  total: number | null
+  marks: number | null
+  compile_output: string | null
+  error: string | null
+  graded_at: string | null
+  results: {
+    test_case_id: number
+    position: number
+    sample: boolean
+    input: string
+    expected_output: string
+    verdict: Verdict
+    time_ms: number
+    memory_kb: number
+    output: string
+    stderr: string
+  }[]
+}
+
+export interface ProblemSummary {
+  id: number
+  title: string
+  variants: number
+  pool: number
+  waiting: number
+  updated_at: string
+}
+
+export interface StudentSummary {
+  id: number
+  name: string
+  roll_no: string
+  email: string
+  exams: number
+}
+
+/**
+ * Where an exam is: the server only knows draft, live and ended; an ended exam is still being
+ * marked until every student who sat it is signed off.
+ */
+export type Phase = 'draft' | 'live' | 'marking' | 'signed_off'
+
+const UNMARKED: SessionState[] = ['coding', 'submitted', 'viva', 'scored']
+
+export function phaseOf(status: ExamStatus, states: SessionState[]): Phase {
+  if (status !== 'ended') return status
+  return states.some((state) => UNMARKED.includes(state)) ? 'marking' : 'signed_off'
+}
+
+export function summaryPhase(exam: ExamSummary): Phase {
+  const states = (Object.keys(exam.states) as SessionState[]).filter((s) => exam.states[s])
+  return phaseOf(exam.status, states)
+}
+
+export function examPhase(exam: Exam): Phase {
+  return phaseOf(
+    exam.status,
+    exam.sessions.map((seat) => seat.state),
+  )
+}
+
+export const PHASE_NAMES: Record<Phase, string> = {
+  draft: 'Draft',
+  live: 'Live',
+  marking: 'Marking',
+  signed_off: 'Signed off',
+}
+
+/**
+ * What a seat shows the teacher. The states are the server's; "Needs you" is a flag on top
+ * (an answer the model couldn't score, or grading that failed on our side).
+ */
+export type SeatLook =
+  | 'not_started'
+  | 'coding'
+  | 'tests'
+  | 'viva'
+  | 'ready'
+  | 'needs_you'
+  | 'signed_off'
+
+export function seatLook(seat: Seat): SeatLook {
+  switch (seat.state) {
+    case 'not_started':
+      return 'not_started'
+    case 'coding':
+      return 'coding'
+    case 'submitted':
+      if (seat.answer?.status === 'failed') return 'needs_you'
+      return seat.answer && seat.answer.status !== 'queued' && seat.answer.status !== 'grading'
+        ? 'viva'
+        : 'tests'
+    case 'viva':
+      return 'viva'
+    case 'scored':
+      return seat.needs_review > 0 || seat.marks.total === null ? 'needs_you' : 'ready'
+    case 'finalised':
+      return 'signed_off'
+  }
+}
+
+export const LOOKS: Record<SeatLook, { name: string; tone: Tone }> = {
+  not_started: { name: 'Not started', tone: 'grey' },
+  coding: { name: 'Coding', tone: 'blue' },
+  tests: { name: 'Tests running', tone: 'amber' },
+  viva: { name: 'In viva', tone: 'teal' },
+  ready: { name: 'Ready to sign off', tone: 'ready' },
+  needs_you: { name: 'Needs you', tone: 'orange' },
+  signed_off: { name: 'Signed off', tone: 'green' },
+}
+
+/** Why a seat needs the teacher, in a few words. */
+export function needsWhat(seat: Seat): string {
+  if (seat.answer?.status === 'failed') return 'Grading failed'
+  if (seat.needs_review === 1) return '1 viva answer to score'
+  if (seat.needs_review > 1) return `${seat.needs_review} viva answers to score`
+  return 'Test marks to set'
+}
+
+export const examsKey = ['teacher', 'exams']
+export const examKey = (examId: number) => ['teacher', 'exams', examId]
+const reviewKey = (examId: number, sessionId: number) => ['teacher', 'exams', examId, 'review', sessionId]
+const sessionKey = (examId: number, sessionId: number) => ['teacher', 'exams', examId, 'session', sessionId]
+
+export function useExams() {
+  return useQuery({
+    queryKey: examsKey,
+    queryFn: () => apiGet<ExamSummary[]>('/exams'),
+    // The sidebar's live card counts down from this list
+    refetchInterval: 30_000,
+  })
+}
+
+export function useProblems() {
+  return useQuery({
+    queryKey: ['teacher', 'problems'],
+    queryFn: () => apiGet<ProblemSummary[]>('/problems'),
+  })
+}
+
+export function useStudents() {
+  return useQuery({
+    queryKey: ['teacher', 'students'],
+    queryFn: () => apiGet<StudentSummary[]>('/students'),
+  })
+}
+
+export function useExam(examId: number) {
+  return useQuery({
+    queryKey: examKey(examId),
+    queryFn: () => apiGet<Exam>(`/exams/${examId}`),
+  })
+}
+
+/** A change to the exam that answers with the whole exam, which replaces the cached one. */
+export function useExamAction<T = void>(examId: number, call: (body: T) => Promise<Exam>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: call,
+    onSuccess: (exam) => {
+      queryClient.setQueryData(examKey(examId), exam)
+      queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
+    },
+  })
+}
+
+export function useCreateExam() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ExamIn) => apiPost<Exam>('/exams', body),
+    onSuccess: (exam) => {
+      queryClient.setQueryData(examKey(exam.id), exam)
+      queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
+    },
+  })
+}
+
+export function useDeleteExam(examId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiDelete(`/exams/${examId}`),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: examKey(examId) })
+      queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
+    },
+  })
+}
+
+export const examActions = (examId: number) => ({
+  save: (body: ExamIn) => apiPut<Exam>(`/exams/${examId}`, body),
+  seat: (students: { roll_no: string; seat?: string | null }[]) =>
+    apiPut<Exam>(`/exams/${examId}/seats`, { students }),
+  start: () => apiPost<Exam>(`/exams/${examId}/start`),
+  end: () => apiPost<Exam>(`/exams/${examId}/end`),
+  extend: (minutes: number) => apiPost<Exam>(`/exams/${examId}/extend`, { minutes }),
+  extendOne: ({ sessionId, minutes }: { sessionId: number; minutes: number }) =>
+    apiPost<Exam>(`/exams/${examId}/sessions/${sessionId}/extend`, { minutes }),
+})
+
+export function useSessionDetail(examId: number, sessionId: number) {
+  return useQuery({
+    queryKey: sessionKey(examId, sessionId),
+    queryFn: () => apiGet<SessionDetail>(`/exams/${examId}/sessions/${sessionId}`),
+  })
+}
+
+export function useSubmission(submissionId: number | undefined) {
+  return useQuery({
+    queryKey: ['teacher', 'submissions', submissionId],
+    queryFn: () => apiGet<Submission>(`/submissions/${submissionId}`),
+    enabled: submissionId !== undefined,
+    // Still in the queue: ask again until it is graded
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === 'queued' || status === 'grading' ? 2000 : false
+    },
+  })
+}
+
+export function useReview(examId: number, sessionId: number, live: boolean) {
+  return useQuery({
+    queryKey: reviewKey(examId, sessionId),
+    queryFn: () => apiGet<Review>(`/exams/${examId}/sessions/${sessionId}/viva`),
+    // While the student is still answering, follow along
+    refetchInterval: live ? 4000 : false,
+  })
+}
+
+/** Scoring, test marks, ending a viva, sign-off and reopening; each answers with the review. */
+export function useReviewActions(examId: number, sessionId: number) {
+  const queryClient = useQueryClient()
+  const path = `/exams/${examId}/sessions/${sessionId}`
+  const onSuccess = (review: Review) => {
+    queryClient.setQueryData(reviewKey(examId, sessionId), review)
+    // The seat's state and marks changed too
+    queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
+    queryClient.invalidateQueries({ queryKey: sessionKey(examId, sessionId) })
+    queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
+  }
+  return {
+    score: useMutation({
+      mutationFn: ({ id, score, reason }: { id: number; score: number; reason: string }) =>
+        apiPut<Review>(`${path}/viva/${id}`, { score, reason }),
+      onSuccess,
+    }),
+    tests: useMutation({
+      mutationFn: (body: { marks: number | null; reason: string }) =>
+        apiPut<Review>(`${path}/tests`, body),
+      onSuccess,
+    }),
+    endViva: useMutation({ mutationFn: () => apiPost<Review>(`${path}/viva/end`), onSuccess }),
+    signOff: useMutation({
+      mutationFn: (reason?: string) =>
+        apiPost<Review>(`${path}/finalise`, reason ? { reason } : undefined),
+      onSuccess,
+    }),
+    reopen: useMutation({
+      mutationFn: (reason: string) => apiPost<Review>(`${path}/reopen`, { reason }),
+      onSuccess,
+    }),
+  }
+}
+
+/** Signs off every student who is ready, one after another; says how many went through. */
+export function useSignOffAll(examId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionIds: number[]) => {
+      let done = 0
+      for (const id of sessionIds) {
+        await apiPost<Review>(`/exams/${examId}/sessions/${id}/finalise`, { reason: 'Signed off' })
+        done += 1
+      }
+      return done
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: examKey(examId) })
+      queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
+    },
+  })
+}
+
+export interface Activity {
+  id: number
+  at: Date
+  seat: string
+  name: string
+  text: string
+  tone: Tone
+}
+
+/** What changed for one student between two looks at the exam, in words. */
+function happened(before: Seat, after: Seat): Omit<Activity, 'id' | 'at'> | null {
+  const who = { seat: after.seat, name: after.name }
+  if (before.state !== after.state) {
+    switch (after.state) {
+      case 'coding':
+        return { ...who, text: 'started coding', tone: 'blue' }
+      case 'submitted':
+        return {
+          ...who,
+          text: after.auto_submitted ? 'ran out of time; the last save was handed in' : 'handed in, hidden tests running',
+          tone: 'amber',
+        }
+      case 'viva':
+        return { ...who, text: 'started the viva', tone: 'teal' }
+      case 'scored':
+        return after.needs_review > 0
+          ? { ...who, text: 'finished the viva; an answer needs your score', tone: 'orange' }
+          : { ...who, text: 'finished the viva, ready to sign off', tone: 'dark' }
+      case 'finalised':
+        return { ...who, text: 'signed off', tone: 'green' }
+      default:
+        return null
+    }
+  }
+  const graded = after.answer?.status === 'graded' && before.answer?.status !== 'graded'
+  if (graded) {
+    return { ...who, text: `passed ${after.answer!.passed} of ${after.answer!.total} hidden tests`, tone: 'green' }
+  }
+  if (after.pastes > before.pastes) return { ...who, text: 'pasted text (a hint, not a mark)', tone: 'grey' }
+  if (after.focus_lost > before.focus_lost) return { ...who, text: 'left the exam window (a hint)', tone: 'grey' }
+  return null
+}
+
+/**
+ * The exam over the teacher's WebSocket: every change on any seat arrives within a couple of
+ * seconds and replaces the cached exam. Also keeps the server's clock offset and a feed of
+ * what happened since the page opened. Reconnects by itself.
+ */
+export function useLiveExam(examId: number) {
+  const queryClient = useQueryClient()
+  const [connected, setConnected] = useState(true)
+  const [activity, setActivity] = useState<Activity[]>([])
+  const offset = useRef(0)
+  const last = useRef<Map<number, Seat> | null>(null)
+  const counter = useRef(0)
+
+  useEffect(() => {
+    let socket: WebSocket | null = null
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let delay = 1000
+    let stopped = false
+
+    function connect() {
+      const current = new WebSocket(socketUrl(`/exams/${examId}/live`))
+      socket = current
+      current.onopen = () => {
+        setConnected(true)
+        delay = 1000
+      }
+      current.onmessage = (event) => {
+        const message = JSON.parse(event.data as string) as { type: string; data: Exam }
+        if (message.type !== 'exam') return
+        const exam = message.data
+        offset.current = new Date(exam.now).getTime() - Date.now()
+        queryClient.setQueryData(examKey(examId), exam)
+        const seats = new Map(exam.sessions.map((seat) => [seat.id, seat]))
+        const before = last.current
+        if (before) {
+          const fresh: Activity[] = []
+          for (const seat of exam.sessions) {
+            const old = before.get(seat.id)
+            const change = old && happened(old, seat)
+            if (change) fresh.push({ ...change, id: ++counter.current, at: new Date() })
+          }
+          if (fresh.length) setActivity((old) => [...fresh.reverse(), ...old].slice(0, 50))
+        }
+        last.current = seats
+      }
+      current.onclose = (event) => {
+        if (stopped || socket !== current) return
+        if (event.code === 4401) {
+          queryClient.setQueryData(ME_KEY, null)
+          return
+        }
+        setConnected(false)
+        if (event.code === 4403 || event.code === 4404) return
+        retry = setTimeout(connect, delay)
+        delay = Math.min(delay * 2, 10_000)
+      }
+    }
+
+    const offline = () => setConnected(false)
+    const online = () => {
+      if (socket?.readyState === WebSocket.OPEN) {
+        setConnected(true)
+        return
+      }
+      clearTimeout(retry)
+      delay = 1000
+      const old = socket
+      connect()
+      old?.close()
+    }
+    window.addEventListener('offline', offline)
+    window.addEventListener('online', online)
+    connect()
+    return () => {
+      stopped = true
+      clearTimeout(retry)
+      window.removeEventListener('offline', offline)
+      window.removeEventListener('online', online)
+      socket?.close()
+    }
+  }, [examId, queryClient])
+
+  return { connected, offset, activity }
+}
+
+/** Seats in reading order: row by row, left to right. */
+export function bySeat(a: Seat, b: Seat) {
+  return a.row - b.row || a.col - b.col
+}
+
+/** The column after which the lab's aisle runs: the middle, rounded up. */
+export function aisleAfter(cols: number) {
+  return cols >= 4 ? Math.ceil(cols / 2) : cols
+}
+
+export function rowLetter(row: number) {
+  return String.fromCharCode(65 + row)
+}
+
+/** `V07` */
+export function version(number: number) {
+  return `V${String(number).padStart(2, '0')}`
+}

@@ -133,8 +133,20 @@ class ExamSummary(BaseModel):
     problem_title: str
     status: Literal["draft", "live", "ended"]
     students: int
+    duration_minutes: int
+    test_marks: int
+    viva_marks: int
+    created_at: datetime
     started_at: datetime | None
     ends_at: datetime | None
+    # How many seats are in each state, so the list can tell marking from signed off
+    states: dict[SessionState, int]
+    # Students with viva answers the model couldn't score
+    needs_review: int
+    # Versions handed out across the seats
+    variants: int
+    # The class average of the signed-off marks
+    average: float | None
 
 
 class EventOut(BaseModel):
@@ -292,18 +304,30 @@ def grid_text(exam: Exam) -> str:
 @router.get("")
 def list_exams(teacher: Teacher, db: Db) -> list[ExamSummary]:
     now = utcnow()
-    return [
-        ExamSummary(
+
+    def summary(exam: Exam) -> ExamSummary:
+        final = [s.final_marks for s in exam.sessions if s.final_marks is not None]
+        return ExamSummary(
             id=exam.id,
             title=exam.title,
             problem_title=exam.problem.title,
             status=exams.status(exam, now),
             students=len(exam.sessions),
+            duration_minutes=exam.duration_minutes,
+            test_marks=exam.test_marks,
+            viva_marks=exam.viva_marks,
+            created_at=exam.created_at,
             started_at=exam.started_at,
             ends_at=exam.ends_at,
+            states=Counter(session.state for session in exam.sessions),
+            needs_review=sum(
+                any(question.needs_review for question in session.viva) for session in exam.sessions
+            ),
+            variants=len({session.variant_id for session in exam.sessions}),
+            average=round(sum(final) / len(final), 2) if final else None,
         )
-        for exam in db.scalars(select(Exam).order_by(Exam.id.desc()))
-    ]
+
+    return [summary(exam) for exam in db.scalars(select(Exam).order_by(Exam.id.desc()))]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
