@@ -6,6 +6,7 @@ are run too, so students and teachers can see them, but never count. A student's
 Run `python -m app.grading` while the worker is running to check grading end to end.
 """
 
+import math
 import sys
 import time
 import uuid
@@ -45,15 +46,52 @@ VERDICTS = {
 }
 
 
-def same_output(actual: str, expected: str) -> bool:
+# How a program's output is compared with the expected one, per problem
+Checker = Literal["exact", "close", "at_least"]
+
+
+def number(token: str) -> float | None:
+    try:
+        value = float(token)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def same_token(got: str, want: str, checker: Checker, tolerance: float) -> bool:
+    expected = number(want)
+    actual = number(got)
+    if expected is None or actual is None:
+        return got == want  # words are always compared exactly
+    # Room for float rounding only, so a tolerance of 0.01 takes 0.96 for 0.97: a few units
+    # in the last place of the numbers compared, never more than the values can show
+    slack = tolerance + 4 * math.ulp(max(abs(actual), abs(expected), tolerance))
+    if checker == "close":
+        return abs(actual - expected) <= slack
+    return actual >= expected - slack
+
+
+def same_output(
+    actual: str, expected: str, checker: Checker = "exact", tolerance: float = 0
+) -> bool:
     """The same words and numbers in the same order. Spaces, tabs, line breaks and blank lines
-    don't matter, so nobody loses marks over formatting."""
-    return actual.split() == expected.split()
+    don't matter, so nobody loses marks over formatting. With the "close" checker each number
+    may be off by the tolerance either way (an ML model's loss, say); with "at_least" it may be
+    any higher, or lower by the tolerance (a model's accuracy)."""
+    got, want = actual.split(), expected.split()
+    if checker == "exact":
+        return got == want
+    return len(got) == len(want) and all(
+        same_token(a, b, checker, tolerance) for a, b in zip(got, want, strict=True)
+    )
 
 
-def verdict(run: RunResult, expected_output: str) -> Verdict:
+def verdict(
+    run: RunResult, expected_output: str, checker: Checker = "exact", tolerance: float = 0
+) -> Verdict:
     if run.ok:
-        return Verdict.passed if same_output(run.stdout, expected_output) else Verdict.wrong_answer
+        passed = same_output(run.stdout, expected_output, checker, tolerance)
+        return Verdict.passed if passed else Verdict.wrong_answer
     # Anything else (a crash, a non-zero exit, a signal) is the program's own error
     return VERDICTS.get(run.status, Verdict.runtime_error)
 
@@ -94,13 +132,15 @@ def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
     # counts those. Everything else runs every test and counts the hidden ones.
     practice = submission.kind == SubmissionKind.sample_run
     tests = [test for test in variant.tests if test.sample or not practice]
+    problem = variant.problem
     try:
         batch = sandbox.run_tests(
             submission.language,
             submission.source,
             [test.input for test in tests],
-            time_limit_ms=variant.problem.time_limit_ms,
-            memory_limit_mb=variant.problem.memory_limit_mb,
+            time_limit_ms=problem.time_limit_ms,
+            memory_limit_mb=problem.memory_limit_mb,
+            files=problem.data,
         )
     except SandboxError:
         submission.status = SubmissionStatus.queued  # back in line until the worker tries again
@@ -119,7 +159,7 @@ def grade(db: Session, submission_id: int, sandbox: SandboxClient) -> None:
             submission.results.append(
                 JudgeResult(
                     test_case=test,
-                    verdict=verdict(run, test.expected_output),
+                    verdict=verdict(run, test.expected_output, problem.checker, problem.tolerance),
                     time_ms=run.time_ms,
                     memory_kb=run.memory_kb,
                     output=run.stdout[:OUTPUT_KEPT],

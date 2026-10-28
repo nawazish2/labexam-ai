@@ -57,7 +57,7 @@ jobs:
           docker compose -f docker-compose.yml --profile lan up -d --build --wait nginx
           curl -fsS http://localhost/api/health | grep -q '"status":"ok"'
           curl -fsS http://localhost/teacher | grep -q '<div id="root">'
-      - name: Run C, C++, Java and Python in the sandbox
+      - name: Run C, C++, Java, Python, SQL and the ML libraries in the sandbox
         run: docker compose exec -T api python -m app.sandbox
       - name: Grade A + B in every language through the worker
         run: docker compose exec -T api python -m app.grading

@@ -5,7 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api'
-import type { Language } from '@/lib/student'
+import type { Checker, DataFile, Language } from '@/lib/student'
 import { type Check, type ProblemSummary, problemsKey } from '@/lib/teacher'
 
 /** Versions an exam wants, so neighbouring seats differ */
@@ -56,9 +56,18 @@ export interface Problem {
   time_limit_ms: number
   memory_limit_mb: number
   viva_fallbacks: Fallback[]
+  checker: Checker
+  tolerance: number
+  files: DataFile[]
   created_at: string
   updated_at: string
   variants: Variant[]
+}
+
+/** A data file to save: without content it is the saved file of that name */
+export interface FileIn {
+  name: string
+  content?: string
 }
 
 export interface ProblemIn {
@@ -70,7 +79,40 @@ export interface ProblemIn {
   memory_limit_mb: number
   tests: TestIn[]
   viva_fallbacks: Fallback[]
+  checker: Checker
+  tolerance: number
+  files: FileIn[]
 }
+
+/** The data file limits app/api/problems.py enforces */
+export const MAX_FILES = 5
+export const MAX_FILE = 2_000_000
+export const MAX_FILES_TOTAL = 4_000_000
+const PREVIEW_LINES = 6
+
+/** A file in the problem form: saved (no content) or just picked (with content) */
+export type FormFile = DataFile & { content?: string }
+
+/** What the server would show for a file that isn't saved yet */
+export function pickedFile(name: string, content: string): FormFile {
+  const lines = content.split(/\r?\n/)
+  if (lines.at(-1) === '') lines.pop()
+  const preview = lines
+    .slice(0, PREVIEW_LINES)
+    .map((line) => line.slice(0, 200))
+    .join('\n')
+  return { name, size: new TextEncoder().encode(content).length, lines: lines.length, preview, content }
+}
+
+/** A name the server takes: letters, digits, dots, dashes and underscores */
+export function fileName(name: string): string {
+  const cleaned = name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '').slice(0, 100)
+  return cleaned || 'data.csv'
+}
+
+/** Only name and content go to the server */
+export const filesIn = (files: FormFile[]): FileIn[] =>
+  files.map(({ name, content }) => (content === undefined ? { name } : { name, content }))
 
 export type VariantIn = Pick<ProblemIn, 'statement' | 'solution' | 'solution_language' | 'tests'> & {
   title: string | null
@@ -141,7 +183,11 @@ export interface Outputs {
   outputs: { status: string; output: string; stderr: string }[]
 }
 
-export type SolutionRun = Pick<ProblemIn, 'solution' | 'solution_language' | 'time_limit_ms' | 'memory_limit_mb'>
+export type SolutionRun = Pick<ProblemIn, 'solution' | 'solution_language' | 'time_limit_ms' | 'memory_limit_mb'> & {
+  /** The data files as they are in the form; those without content are this problem's saved ones */
+  problem_id?: number | null
+  files?: FileIn[]
+}
 
 /** Runs a solution that isn't saved yet on each test's input, to fill in the expected outputs. */
 export function useSolutionOutputs() {

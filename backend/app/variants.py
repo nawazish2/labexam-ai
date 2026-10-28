@@ -92,6 +92,37 @@ first {samples} are shown to students as examples; the rest stay hidden.
 Answer with JSON only."""
 
 
+DATA_SYSTEM = """You write variants of data and machine learning questions for college lab \
+exams. A variant is a new question on the same data files that tests the same idea (the same \
+kind of model, preprocessing or analysis) at the same difficulty as the original, so it is \
+fair to give it to the student in the next seat. It must ask for a different result, so a \
+neighbour's answer doesn't help: change what has to be computed or predicted, not only the \
+wording.
+
+Rules:
+- Use only the data files the original uses, by the same names; the students get the same \
+files. The statement describes the columns it needs the way the original does.
+- The program reads any parameters from standard input and prints only the answer: no prompts \
+or explanations.
+- The statement says exactly what to print and how to round it. Anything random gets a fixed \
+random_state, so the answer is the same on every run.
+- The reference solution is in {language}. It may use numpy, pandas and scikit-learn, as the \
+original does; nothing else beyond the standard library is installed.
+- Outputs are compared {compared}.
+- Write {tests} tests, each with a different input. Their expected outputs are worked out by \
+running your solution, so give your best estimate. The first {samples} are shown to students \
+as examples; the rest stay hidden.
+
+Answer with JSON only."""
+
+COMPARED = {
+    "exact": "exactly, word for word",
+    "close": "number by number, allowing a difference of {tolerance} either way",
+    "at_least": "number by number: a number passes if it is at least the expected one, "
+    "less {tolerance}",
+}
+
+
 SQL_SCHEMA = {
     "type": "object",
     "properties": {
@@ -231,6 +262,7 @@ def test_problem(
         [given for given, _ in candidate.tests],
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
     )
     if batch.compile_error:
         error = batch.compile_error.stderr or batch.compile_error.stdout
@@ -238,7 +270,7 @@ def test_problem(
     for number, ((given, expected), run) in enumerate(
         zip(candidate.tests, batch.runs, strict=True), start=1
     ):
-        result = grading.verdict(run, expected)
+        result = grading.verdict(run, expected, problem.checker, problem.tolerance)
         if result == Verdict.wrong_answer:
             return (
                 f"for test {number} (input {shorten(given)!r}) its solution printed "
@@ -261,6 +293,7 @@ def sql_tests(
         [test.input for test in original.tests],
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
     )
     for number, run in enumerate(batch.runs, start=1):
         if not run.ok:
@@ -275,6 +308,37 @@ def sql_tests(
     ):
         return [], "its query returns exactly what the original's does, so it is the same question"
     tests = [(test.input, output) for test, output in zip(original.tests, outputs, strict=True)]
+    return tests, None
+
+
+def data_tests(
+    candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
+) -> tuple[list[tuple[str, str]], str | None]:
+    """The candidate's test inputs with what its solution prints for each, or why the solution
+    is no good. With data files (an ML lab's dataset, say) nobody can work out the expected
+    outputs by hand, the model included, so they come from running the solution."""
+    batch = sandbox.run_tests(
+        language,
+        candidate.solution,
+        [given for given, _ in candidate.tests],
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
+    )
+    if batch.compile_error:
+        error = batch.compile_error.stderr or batch.compile_error.stdout
+        return [], f"its solution didn't compile: {shorten(error, 200)}"
+    for number, run in enumerate(batch.runs, start=1):
+        if not run.ok:
+            error = shorten(
+                run.stderr.strip().splitlines()[-1] if run.stderr.strip() else run.status, 200
+            )
+            return [], f"its solution failed on test {number}: {error}"
+        if not run.stdout.strip():
+            return [], f"its solution printed nothing on test {number}"
+    tests = [
+        (given, run.stdout) for (given, _), run in zip(candidate.tests, batch.runs, strict=True)
+    ]
     return tests, None
 
 
@@ -297,6 +361,15 @@ def prompt(problem: Problem, rejected_because: str | None) -> str:
         f"Input:\n{example.input}",
         f"Expected output:\n{example.expected_output}",
     ]
+    if problem.files:
+        lines += ["", "Data files the program reads from its own folder (every variant uses them):"]
+        for file in problem.files:
+            head = "\n".join(line[:200] for line in file.content.splitlines()[:5])
+            lines += [f"{file.name}, first lines:", head]
+        lines += [
+            "Each expected output is worked out by running your solution, so make sure it "
+            "runs on these files exactly as they are.",
+        ]
     others = [variant for variant in problem.variants if variant.number > 0]
     if others:
         lines += ["", "Variants that already exist; make yours different from every one:"]
@@ -325,6 +398,16 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
         # The same databases as the original, with its samples shown as samples
         samples = sum(test.sample for test in original.tests)
         system, schema = SQL_SYSTEM, SQL_SCHEMA
+    elif problem.files:
+        system, schema = (
+            DATA_SYSTEM.format(
+                language=LANGUAGE_NAMES[language],
+                compared=COMPARED[problem.checker].format(tolerance=problem.tolerance),
+                tests=f"{TESTS[0]} to {TESTS[0] + 2}",
+                samples=samples,
+            ),
+            SCHEMA,
+        )
     else:
         system, schema = (
             SYSTEM.format(
@@ -345,6 +428,9 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
             reason = copy_problem(candidate.statement, problem.variants) or size_problem(base, size)
             if reason is None and is_sql:
                 tests, reason = sql_tests(candidate, problem, sandbox)
+                candidate = replace(candidate, tests=tests)
+            elif reason is None and problem.files:
+                tests, reason = data_tests(candidate, language, problem, sandbox)
                 candidate = replace(candidate, tests=tests)
             elif reason is None:
                 reason = test_problem(candidate, language, problem, sandbox)
