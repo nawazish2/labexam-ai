@@ -1,4 +1,5 @@
 import '@fontsource-variable/inter'
+import '@fontsource-variable/jetbrains-mono'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,7 +10,8 @@ import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { ME_KEY } from '@/lib/auth'
 import { LoginPage } from '@/pages/LoginPage'
-import { StudentDashboard } from '@/pages/StudentDashboard'
+import { MyExamsPage } from '@/pages/student/MyExamsPage'
+import { YourMarksPage } from '@/pages/student/YourMarksPage'
 import { TeacherDashboard } from '@/pages/TeacherDashboard'
 
 const router = createBrowserRouter([
@@ -20,7 +22,16 @@ const router = createBrowserRouter([
   },
   {
     element: <RequireRole role="student" />,
-    children: [{ path: '/student', element: <StudentDashboard /> }],
+    children: [
+      { path: '/student', element: <MyExamsPage /> },
+      {
+        path: '/student/exams/:examId',
+        // The exam brings the code editor (over a MB), so it loads only when a student opens one
+        lazy: () =>
+          import('@/pages/student/ExamPage').then((module) => ({ Component: module.ExamPage })),
+      },
+      { path: '/student/exams/:examId/marks', element: <YourMarksPage /> },
+    ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ])
