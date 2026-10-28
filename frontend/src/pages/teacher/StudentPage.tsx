@@ -21,6 +21,7 @@ import {
   type Seat,
   seatLook,
   type SessionDetail,
+  useFollowSeat,
   useReview,
   useReviewActions,
   useSessionDetail,
@@ -59,6 +60,7 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
   const detail = useSessionDetail(exam.id, seat.id)
   const following = seat.state === 'viva' || seat.state === 'submitted'
   const review = useReview(exam.id, seat.id, following)
+  useFollowSeat(exam.id, seat)
   const hasViva = exam.viva_marks > 0
   const [tab, setTab] = useState<Tab>(hasViva && seat.state !== 'coding' ? 'viva' : 'code')
   const look = seatLook(seat)
