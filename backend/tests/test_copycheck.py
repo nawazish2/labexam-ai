@@ -368,3 +368,21 @@ def test_jplag_reads_every_lab_language(language, first, second):
     assert found.skipped == {}
     [(_, _, similarity, _, _)] = found.pairs
     assert similarity > 0.9
+
+
+def test_answers_the_check_didnt_compare_have_no_match(
+    as_teacher, sqlite_db, finished, monkeypatch
+):
+    third = next(s for s in finished.sessions if s.submission.source == OTHER)
+    fake = FakeJplag(skipped={str(third.id): copycheck.SKIP_REASONS["TOO_SMALL"]})
+    monkeypatch.setattr(copycheck, "jplag", fake)
+    copycheck.queue_finished(sqlite_db)
+    copycheck.run(sqlite_db, sqlite_db.scalar(select(CopyCheck.id)))
+
+    seats = as_teacher.get(f"/api/exams/{finished.id}").json()["sessions"]
+    matches = {seat["name"]: seat["copy_match"] for seat in seats}
+
+    # The pair, then one JPlag skipped, then the only C++ answer
+    assert matches["Student 1"] == matches["Student 2"] == 0.93
+    assert matches["Student 3"] is None
+    assert matches["Student 4"] is None

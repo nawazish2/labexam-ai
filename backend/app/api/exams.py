@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import exams, viva
+from app import copycheck, exams, viva
 from app.api.problems import Db, LanguageName, Title, get_problem
 from app.auth import Teacher
 from app.models import (
@@ -113,6 +113,7 @@ class SessionOut(BaseModel):
     ai_score: float | None
     ai_flagged: bool | None
     # The closest copy-check match, 0 when no pair reaches 30 %; empty until the check has run
+    # and for an answer it couldn't compare
     copy_match: float | None
 
 
@@ -211,7 +212,15 @@ def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
     )
     if check is None:
         return None
-    closest: dict[int, float] = {}
+    # Only answers JPlag actually compared get a number; one it skipped, or the only answer in
+    # its language, was never compared and stays empty rather than reading as "no match"
+    by_language = Counter(session.submission.language for session in copycheck.answered(exam))
+    skipped = {item["session_id"] for item in check.skipped}
+    closest: dict[int, float] = {
+        session.id: 0
+        for session in copycheck.answered(exam)
+        if by_language[session.submission.language] > 1 and session.id not in skipped
+    }
     pairs = db.execute(
         select(SimilarityPair.first_id, SimilarityPair.second_id, SimilarityPair.similarity).where(
             SimilarityPair.check_id == check.id
@@ -261,7 +270,7 @@ def session_fields(
         "pastes": hints[(session.id, "paste")],
         "ai_score": detection.score if detection else None,
         "ai_flagged": detection.flagged if detection else None,
-        "copy_match": None if closest is None else closest.get(session.id, 0),
+        "copy_match": None if closest is None else closest.get(session.id),
     }
 
 
