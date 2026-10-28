@@ -11,6 +11,7 @@ import { RunPanel } from '@/components/student/RunPanel'
 import { ExamHeader, Panel } from '@/components/student/StudentChrome'
 import { Button } from '@/components/ui/button'
 import { ApiError, apiGet, apiPost } from '@/lib/api'
+import { useUser } from '@/lib/auth'
 import {
   forgetDraft,
   type SaveState,
@@ -52,13 +53,14 @@ export function EditorPage({
   live: ReturnType<typeof useClock>
 }) {
   const examId = exam.exam_id
-  const [start] = useState(() => startingAnswer(exam, template))
+  const user = useUser()
+  const [start] = useState(() => startingAnswer(exam, user.id, template))
   const [language, setLanguage] = useState<Language>(start.language)
   const code = useRef(start.code)
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
 
-  const autosave = useAutosave(examId, start)
+  const autosave = useAutosave(examId, user.id, start, exam.saved_at)
   const hints = useHints(examId)
   const handIn = useHandIn(examId)
   const [confirming, setConfirming] = useState(false)
@@ -118,7 +120,7 @@ export function EditorPage({
   function submit() {
     handIn.mutate(
       { language, code: code.current },
-      { onSuccess: () => forgetDraft(examId) },
+      { onSuccess: () => forgetDraft(user.id, examId) },
     )
   }
 

@@ -17,54 +17,60 @@ export type SaveState =
   | { kind: 'unsaved' }
   | { kind: 'offline'; since: Date }
 
+// The browser's copy of the answer. It never compares this laptop's clock with the server's:
+// `base` is the server's saved_at the copy was typed on top of, and `synced` says whether the
+// server has it. Keyed by student too, since students may share a browser.
 interface Draft {
   language: Language
   code: string
-  at: number
+  base: string | null
+  synced: boolean
 }
 
-const draftKey = (examId: number) => `labexam:exam:${examId}:draft`
+const draftKey = (userId: number, examId: number) => `labexam:${userId}:exam:${examId}:draft`
 
-function readDraft(examId: number): Draft | null {
+function readDraft(userId: number, examId: number): Draft | null {
   try {
-    const raw = localStorage.getItem(draftKey(examId))
+    const raw = localStorage.getItem(draftKey(userId, examId))
     return raw ? (JSON.parse(raw) as Draft) : null
   } catch {
     return null
   }
 }
 
-function writeDraft(examId: number, draft: Draft) {
+function writeDraft(userId: number, examId: number, draft: Draft) {
   try {
-    localStorage.setItem(draftKey(examId), JSON.stringify(draft))
+    localStorage.setItem(draftKey(userId, examId), JSON.stringify(draft))
   } catch {
     // A full or blocked storage only loses the local copy; the server still has the autosave
   }
 }
 
-export function forgetDraft(examId: number) {
+export function forgetDraft(userId: number, examId: number) {
   try {
-    localStorage.removeItem(draftKey(examId))
+    localStorage.removeItem(draftKey(userId, examId))
   } catch {
     // Nothing to do
   }
 }
 
 /**
- * Where to pick up: the server's autosave, unless this browser holds newer typing that never
- * reached the server (the Wi-Fi dropped, then the page was refreshed).
+ * Where to pick up: the server's autosave, unless this browser holds typing that never reached
+ * the server (the Wi-Fi dropped, then the page was refreshed) and nothing newer was saved from
+ * another laptop since.
  */
 export function startingAnswer(
   exam: StudentExam,
+  userId: number,
   template: (language: Language) => string,
 ): { language: Language; code: string; unsaved: boolean } {
   const language = exam.language ?? exam.languages[0]
   const server = { language, code: exam.code ?? template(language) }
-  const draft = readDraft(exam.exam_id)
-  const savedAt = exam.saved_at ? new Date(exam.saved_at).getTime() : 0
+  const draft = readDraft(userId, exam.exam_id)
   if (
     draft &&
-    draft.at > savedAt &&
+    !draft.synced &&
+    draft.base === exam.saved_at &&
     exam.languages.includes(draft.language) &&
     (draft.code !== server.code || draft.language !== server.language)
   ) {
@@ -76,10 +82,13 @@ export function startingAnswer(
 /** Saves the answer every 10 seconds while it changes, and once more on `flush()`. */
 export function useAutosave(
   examId: number,
+  userId: number,
   start: { language: Language; code: string; unsaved: boolean },
+  savedAt: string | null,
 ) {
   const queryClient = useQueryClient()
   const answer = useRef({ language: start.language, code: start.code })
+  const base = useRef(savedAt)
   const dirty = useRef(start.unsaved)
   const busy = useRef(false)
   const [state, setState] = useState<SaveState>(() =>
@@ -92,7 +101,12 @@ export function useAutosave(
     dirty.current = false
     setState({ kind: 'saving' })
     try {
-      await saveCode(examId, answer.current)
+      const sent = answer.current
+      const saved = await saveCode(examId, sent)
+      base.current = saved.saved_at
+      if (answer.current === sent) {
+        writeDraft(userId, examId, { ...sent, base: saved.saved_at, synced: true })
+      }
       setState(dirty.current ? { kind: 'unsaved' } : { kind: 'saved', at: new Date() })
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -106,16 +120,16 @@ export function useAutosave(
     } finally {
       busy.current = false
     }
-  }, [examId, queryClient])
+  }, [examId, userId, queryClient])
 
   const change = useCallback(
     (language: Language, code: string) => {
       answer.current = { language, code }
       dirty.current = true
-      writeDraft(examId, { language, code, at: Date.now() })
+      writeDraft(userId, examId, { language, code, base: base.current, synced: false })
       setState((old) => (old.kind === 'offline' ? old : { kind: 'unsaved' }))
     },
-    [examId],
+    [examId, userId],
   )
 
   useEffect(() => {
