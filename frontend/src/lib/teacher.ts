@@ -172,12 +172,24 @@ export interface Submission {
   }[]
 }
 
+export interface Check {
+  status: 'checking' | 'passed' | 'failed'
+  submission_id: number
+}
+
 export interface ProblemSummary {
   id: number
   title: string
+  /** Generated and own versions, the original left out */
   variants: number
+  /** Versions students can get: approved, with a passing solution check */
   pool: number
+  /** Generated versions not approved yet */
   waiting: number
+  /** The original's solution against its own tests */
+  check: Check | null
+  hidden_tests: number
+  exams: number
   updated_at: string
 }
 
@@ -186,6 +198,8 @@ export interface StudentSummary {
   name: string
   roll_no: string
   email: string
+  created_at: string
+  /** Exams they have been seated in, started or not */
   exams: number
 }
 
@@ -286,16 +300,19 @@ export function useExams() {
   })
 }
 
+export const problemsKey = ['teacher', 'problems']
+export const studentsKey = ['teacher', 'students']
+
 export function useProblems() {
   return useQuery({
-    queryKey: ['teacher', 'problems'],
+    queryKey: problemsKey,
     queryFn: () => apiGet<ProblemSummary[]>('/problems'),
   })
 }
 
 export function useStudents() {
   return useQuery({
-    queryKey: ['teacher', 'students'],
+    queryKey: studentsKey,
     queryFn: () => apiGet<StudentSummary[]>('/students'),
   })
 }

@@ -256,6 +256,8 @@ def test_listing_exams(as_teacher, exam, students, sqlite_db):
 def test_a_problem_in_an_exam_is_locked(as_teacher, exam, students, pool_problem):
     problem_path = f"/api/problems/{pool_problem.id}"
     assert as_teacher.delete(problem_path).status_code == 409
+    [listed] = [p for p in as_teacher.get("/api/problems").json() if p["id"] == pool_problem.id]
+    assert listed["exams"] == 1
 
     seated(as_teacher, exam, students)
     as_teacher.post(f"/api/exams/{exam['id']}/start")

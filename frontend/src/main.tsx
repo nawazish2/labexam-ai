@@ -16,16 +16,8 @@ import { YourMarksPage } from '@/pages/student/YourMarksPage'
 type TeacherPages = typeof import('@/pages/teacher')
 
 /** A teacher page, from the teacher chunk */
-function teacher(name: Exclude<keyof TeacherPages, 'ComingPage'>) {
+function teacher(name: keyof TeacherPages) {
   return () => import('@/pages/teacher').then((pages) => ({ Component: pages[name] }))
-}
-
-/** Problems and Students, until their pages land */
-function coming(title: string, text: string) {
-  return () =>
-    import('@/pages/teacher').then(({ ComingPage }) => ({
-      Component: () => <ComingPage title={title} text={text} />,
-    }))
 }
 
 const router = createBrowserRouter([
@@ -48,20 +40,11 @@ const router = createBrowserRouter([
           { path: 'copy', lazy: teacher('CopyCheckPage') },
         ],
       },
-      {
-        path: '/teacher/problems',
-        lazy: coming(
-          'Problems',
-          "Write a problem with your solution and tests, have the model make versions of it, check that each version's solution passes its tests, and approve the ones students may get.",
-        ),
-      },
-      {
-        path: '/teacher/students',
-        lazy: coming(
-          'Students',
-          "Import the class from a CSV file, fix a name or roll number, and reset a student's password.",
-        ),
-      },
+      { path: '/teacher/problems', lazy: teacher('ProblemsPage') },
+      { path: '/teacher/problems/new', lazy: teacher('NewProblemPage') },
+      { path: '/teacher/problems/:problemId', lazy: teacher('ProblemPage') },
+      { path: '/teacher/problems/:problemId/versions', lazy: teacher('VersionsPage') },
+      { path: '/teacher/students', lazy: teacher('StudentsPage') },
     ],
   },
   {
