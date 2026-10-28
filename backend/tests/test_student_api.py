@@ -80,7 +80,10 @@ def test_starting_then_autosaving(simran, sqlite_db, students, live):
     assert started["state"] == "coding"
     assert again.status_code == 200
     assert saved.status_code == 200
-    assert saved.json()["deadline"] == started["deadline"]
+    # Compared as times: SQLite hands datetimes back without their time zone (UTC)
+    assert as_utc(datetime.fromisoformat(saved.json()["deadline"])) == as_utc(
+        datetime.fromisoformat(started["deadline"])
+    )
     # After a refresh the page gets the code back
     view = simran.get(path).json()
     assert (view["language"], view["code"]) == ("python", CODE)

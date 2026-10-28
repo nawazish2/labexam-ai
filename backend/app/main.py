@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.api import (
     auth,
+    copy_check,
     exams,
     health,
     live,
@@ -31,6 +32,7 @@ app.include_router(problems.router, prefix="/api")
 app.include_router(variants.router, prefix="/api")
 app.include_router(submissions.router, prefix="/api")
 app.include_router(exams.router, prefix="/api")
+app.include_router(copy_check.router, prefix="/api")
 app.include_router(students.router, prefix="/api")
 app.include_router(student.router, prefix="/api")
 app.include_router(viva.student_router, prefix="/api")

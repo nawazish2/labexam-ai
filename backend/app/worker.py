@@ -1,8 +1,9 @@
 """The background worker: runs slow jobs outside the API, a few at a time. Jobs run in lanes:
 three threads grade, and one thread does the work that needs the language model (viva
-questions and scores first, then variants; transcription and the detector later), because
-Ollama on a laptop answers one request at a time and a long generation must never hold up
-grading. It also hands in the code of students whose time is up (app.exams.submit_overdue).
+questions and scores first, then variants), because Ollama on a laptop answers one request at a
+time and a long generation must never hold up grading. Transcription and the copy check have a
+thread each. It also hands in the code of students whose time is up (app.exams.submit_overdue),
+and queues the copy check of each exam once everyone has handed in (app.copycheck.queue_finished).
 
     python -m app.worker
 
@@ -20,7 +21,7 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import exams, grading, jobs, speech, variants, viva
+from app import copycheck, exams, grading, jobs, speech, variants, viva
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
 from app.models import JobKind
@@ -33,6 +34,8 @@ LANES = {
     "ai": ((JobKind.viva_questions, JobKind.score_viva, JobKind.generate_variant), 1),
     # Whisper on the CPU, apart from the model so a spoken answer never waits behind it
     "speech": ((JobKind.transcribe,), 1),
+    # JPlag, a Java program that wants a few hundred MB for a moment after each exam
+    "copy": ((JobKind.copy_check,), 1),
 }
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
@@ -87,6 +90,9 @@ def tasks(
             partial(speech.transcribe, transcriber=transcriber or speech.Whisper()),
             speech.gave_up,
             "The recording couldn't be transcribed.",
+        ),
+        JobKind.copy_check: Task(
+            copycheck.run, copycheck.gave_up, "Something went wrong while comparing the answers."
         ),
     }
 
@@ -155,10 +161,13 @@ def sweep(stop: threading.Event) -> None:
         try:
             with SessionLocal() as db:
                 handed_in = exams.submit_overdue(db)
+                checks = copycheck.queue_finished(db)
                 # Recordings are deleted once transcribed; this catches any left behind
                 strays = speech.clear_strays(db) if rounds % STRAY_ROUNDS == 0 else 0
             if handed_in:
                 log.info("handed in %d answer(s) at the deadline", handed_in)
+            if checks:
+                log.info("queued the copy check of %d finished exam(s)", checks)
             if strays:
                 log.info("deleted %d recording(s) nobody was waiting on", strays)
         except Exception:
