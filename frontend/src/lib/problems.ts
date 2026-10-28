@@ -1,0 +1,188 @@
+// Problems and their versions for the teacher (app/api/problems.py, app/api/variants.py): the
+// original with its solution and tests, the versions the model writes from it, and approving the
+// ones students may get.
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api'
+import type { Language } from '@/lib/student'
+import { type Check, type ProblemSummary, problemsKey } from '@/lib/teacher'
+
+/** Versions an exam wants, so neighbouring seats differ */
+export const POOL_TARGET = 15
+
+/** The lab's languages, in the order the switch shows them */
+export const SOLUTION_LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c']
+
+/** What a new solution starts from in each language */
+export const STARTERS: Record<Language, string> = {
+  c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
+  cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n}\n',
+  java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        \n    }\n}\n',
+  python: 'import sys\n\n\ndef main():\n    data = sys.stdin.read().split()\n    \n\n\nmain()\n',
+}
+
+export interface TestIn {
+  input: string
+  expected_output: string
+  /** Shown to students; only hidden tests give marks */
+  sample: boolean
+}
+
+export interface Fallback {
+  question: string
+  answer: string
+}
+
+export interface Variant {
+  id: number
+  /** 0 is the teacher's original */
+  number: number
+  title: string | null
+  statement: string
+  solution: string
+  solution_language: Language
+  approved: boolean
+  tests: (TestIn & { id: number })[]
+  check: Check | null
+  /** How big the solution is, to compare a version with the original */
+  size: { tokens: number; complexity: number } | null
+}
+
+export interface Problem {
+  id: number
+  title: string
+  time_limit_ms: number
+  memory_limit_mb: number
+  viva_fallbacks: Fallback[]
+  created_at: string
+  updated_at: string
+  variants: Variant[]
+}
+
+export interface ProblemIn {
+  title: string
+  statement: string
+  solution: string
+  solution_language: Language
+  time_limit_ms: number
+  memory_limit_mb: number
+  tests: TestIn[]
+  viva_fallbacks: Fallback[]
+}
+
+export type VariantIn = Pick<ProblemIn, 'statement' | 'solution' | 'solution_language' | 'tests'> & {
+  title: string | null
+}
+
+export interface Generation {
+  queued: number
+  running: number
+  failed: { error: string | null; finished_at: string | null }[]
+  /** Recent candidates, newest first: kept as a version, or rejected and why */
+  attempts: {
+    accepted: boolean
+    variant_id: number | null
+    reason: string | null
+    tokens: number | null
+    complexity: number | null
+    seconds: number
+    created_at: string
+  }[]
+}
+
+export const problemKey = (problemId: number) => ['teacher', 'problem', problemId]
+const generationKey = (problemId: number) => ['teacher', 'problem', problemId, 'generation']
+
+/** A version students may get: approved, and its solution passes its own tests */
+export const inPool = (variant: Variant) => variant.approved && variant.check?.status === 'passed'
+
+/** Where a problem stands on the list: versions to approve, not usable yet, or fine */
+export type ProblemState = 'ready' | 'review' | 'not_ready'
+
+export function problemState(problem: ProblemSummary): ProblemState {
+  if (problem.check?.status !== 'passed') return 'not_ready'
+  return problem.waiting > 0 ? 'review' : 'ready'
+}
+
+export function useProblem(problemId: number | null) {
+  return useQuery({
+    queryKey: problemKey(problemId ?? 0),
+    queryFn: () => apiGet<Problem>(`/problems/${problemId}`),
+    enabled: problemId !== null,
+    // A solution check runs in the sandbox for a few seconds after every save
+    refetchInterval: (query) =>
+      query.state.data?.variants.some((variant) => variant.check?.status === 'checking') ? 1500 : false,
+  })
+}
+
+export function useGeneration(problemId: number) {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: generationKey(problemId),
+    queryFn: async () => {
+      const generation = await apiGet<Generation>(`/problems/${problemId}/generation`)
+      const before = queryClient.getQueryData<Generation>(generationKey(problemId))
+      // A new candidate came in: it may be a new version waiting for review
+      if (before && before.attempts[0]?.created_at !== generation.attempts[0]?.created_at) {
+        queryClient.invalidateQueries({ queryKey: problemKey(problemId), exact: true })
+        queryClient.invalidateQueries({ queryKey: problemsKey })
+      }
+      return generation
+    },
+    refetchInterval: (query) => (query.state.data && query.state.data.queued + query.state.data.running ? 3000 : false),
+  })
+}
+
+/** Saving and deleting problems, and everything done to their versions. */
+export function useProblemActions(problemId: number | null) {
+  const queryClient = useQueryClient()
+  const saved = (problem: Problem) => {
+    queryClient.setQueryData(problemKey(problem.id), problem)
+    queryClient.invalidateQueries({ queryKey: problemsKey })
+  }
+  const base = `/problems/${problemId}`
+  return {
+    create: useMutation({ mutationFn: (body: ProblemIn) => apiPost<Problem>('/problems', body), onSuccess: saved }),
+    update: useMutation({ mutationFn: (body: ProblemIn) => apiPut<Problem>(base, body), onSuccess: saved }),
+    remove: useMutation({
+      mutationFn: () => apiDelete(base),
+      onSuccess: () => {
+        queryClient.removeQueries({ queryKey: problemKey(problemId ?? 0) })
+        queryClient.invalidateQueries({ queryKey: problemsKey })
+      },
+    }),
+    generate: useMutation({
+      mutationFn: (count: number) => apiPost<Generation>(`${base}/variants/generate`, { count }),
+      onSuccess: (generation) => queryClient.setQueryData(generationKey(problemId ?? 0), generation),
+    }),
+    addVariant: useMutation({
+      mutationFn: (body: VariantIn) => apiPost<Problem>(`${base}/variants`, body),
+      onSuccess: saved,
+    }),
+    updateVariant: useMutation({
+      mutationFn: ({ id, ...body }: VariantIn & { id: number }) => apiPut<Problem>(`${base}/variants/${id}`, body),
+      onSuccess: saved,
+    }),
+    approve: useMutation({
+      mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
+        apiPatch<Problem>(`${base}/variants/${id}`, { approved }),
+      onSuccess: saved,
+    }),
+    removeVariant: useMutation({
+      mutationFn: (id: number) => apiDelete(`${base}/variants/${id}`),
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: problemKey(problemId ?? 0), exact: true })
+        queryClient.invalidateQueries({ queryKey: problemsKey })
+      },
+    }),
+  }
+}
+
+/** Solution length or branching of a version against the original's, as the design words it. */
+export function sizeChange(version: number, original: number): string {
+  if (!original) return '–'
+  const change = Math.round(((version - original) / original) * 100)
+  if (Math.abs(change) < 3) return 'Same'
+  return `${change > 0 ? '+' : '−'}${Math.abs(change)} %`
+}

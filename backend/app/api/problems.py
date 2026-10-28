@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import Teacher
@@ -126,6 +126,9 @@ class ProblemSummary(BaseModel):
     # Generated variants the teacher hasn't approved yet
     waiting: int
     check: Check | None
+    # The original's hidden tests, and how many exams use the problem
+    hidden_tests: int
+    exams: int
     updated_at: datetime
 
 
@@ -199,6 +202,10 @@ def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
     ).all()
     checks = latest_checks(db, [v.id for problem in problems for v in problem.variants])
 
+    exam_counts = dict(
+        db.execute(select(Exam.problem_id, func.count()).group_by(Exam.problem_id)).all()
+    )
+
     def passes(variant: Variant) -> bool:
         return variant.id in checks and checks[variant.id].status == "passed"
 
@@ -210,6 +217,8 @@ def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
             pool=sum(variant.approved and passes(variant) for variant in problem.variants),
             waiting=sum(not variant.approved for variant in problem.variants),
             check=checks.get(problem.original.id),
+            hidden_tests=sum(not test.sample for test in problem.original.tests),
+            exams=exam_counts.get(problem.id, 0),
             updated_at=problem.updated_at,
         )
         for problem in problems

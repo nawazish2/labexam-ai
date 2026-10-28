@@ -92,6 +92,7 @@ def test_listing_problems(as_teacher):
     assert problems[0]["id"] == second["id"]
     assert problems[0]["variants"] == 0
     assert problems[0]["check"]["status"] == "checking"
+    assert (problems[0]["hidden_tests"], problems[0]["exams"]) == (2, 0)
 
 
 @pytest.mark.parametrize(
