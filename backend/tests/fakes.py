@@ -59,9 +59,11 @@ class FakeLLM:
     def __init__(self, *answers) -> None:
         self.answers = list(answers)
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
     def chat_json(self, system, user, schema, *, temperature=0.7):
         self.prompts.append(user)
+        self.systems.append(system)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer

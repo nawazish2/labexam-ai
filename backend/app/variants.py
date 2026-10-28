@@ -92,6 +92,37 @@ first {samples} are shown to students as examples; the rest stay hidden.
 Answer with JSON only."""
 
 
+DATA_SYSTEM = """You write variants of data and machine learning questions for college lab \
+exams. A variant is a new question on the same data files that tests the same idea (the same \
+kind of model, preprocessing or analysis) at the same difficulty as the original, so it is \
+fair to give it to the student in the next seat. It must ask for a different result, so a \
+neighbour's answer doesn't help: change what has to be computed or predicted, not only the \
+wording.
+
+Rules:
+- Use only the data files the original uses, by the same names; the students get the same \
+files. The statement describes the columns it needs the way the original does.
+- The program reads any parameters from standard input and prints only the answer: no prompts \
+or explanations.
+- The statement says exactly what to print and how to round it. Anything random gets a fixed \
+random_state, so the answer is the same on every run.
+- The reference solution is in {language}. It may use numpy, pandas and scikit-learn, as the \
+original does; nothing else beyond the standard library is installed.
+- Outputs are compared {compared}.
+- Write {tests} tests, each with a different input. Their expected outputs are worked out by \
+running your solution, so give your best estimate. The first {samples} are shown to students \
+as examples; the rest stay hidden.
+
+Answer with JSON only."""
+
+COMPARED = {
+    "exact": "exactly, word for word",
+    "close": "number by number, allowing a difference of {tolerance} either way",
+    "at_least": "number by number: a number passes if it is at least the expected one, "
+    "less {tolerance}",
+}
+
+
 SQL_SCHEMA = {
     "type": "object",
     "properties": {
@@ -367,6 +398,16 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
         # The same databases as the original, with its samples shown as samples
         samples = sum(test.sample for test in original.tests)
         system, schema = SQL_SYSTEM, SQL_SCHEMA
+    elif problem.files:
+        system, schema = (
+            DATA_SYSTEM.format(
+                language=LANGUAGE_NAMES[language],
+                compared=COMPARED[problem.checker].format(tolerance=problem.tolerance),
+                tests=f"{TESTS[0]} to {TESTS[0] + 2}",
+                samples=samples,
+            ),
+            SCHEMA,
+        )
     else:
         system, schema = (
             SYSTEM.format(
