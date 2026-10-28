@@ -1,18 +1,20 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { Navigate, useLocation } from 'react-router'
 
+import { ArrowRight, Info } from 'lucide-react'
+
 import { Logo } from '@/components/Logo'
+import { Pill } from '@/components/Pill'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ApiError } from '@/lib/api'
+import { ApiError, type Role } from '@/lib/api'
 import { HOME, useMe, useSignIn } from '@/lib/auth'
+import { cn } from '@/lib/utils'
 
-const STEPS = [
-  ['A unique question', 'Neighbouring seats never get the same variant.'],
-  ['Hidden tests', 'C++, Java and Python run in a locked-down sandbox.'],
-  ['A viva on your own code', 'Three short questions, answered out loud or typed.'],
-]
+// The art beside the form: a seat plan where neighbours differ, a viva question, hidden tests
+const SEATS = ['10', '11', '12', '01', '02', '03', '01', '02', '03', '04', '05', '06', '04', '05', '06', '07', '08', '09']
+const WAVE = [30, 55, 80, 45, 95, 60, 35, 70, 100, 50, 75, 40, 85, 55, 30, 65, 90, 45, 25, 60, 35, 50]
 
 function problem(error: Error): string {
   if (error instanceof ApiError) {
@@ -27,6 +29,7 @@ export function LoginPage() {
   const me = useMe()
   const signIn = useSignIn()
   const location = useLocation()
+  const [role, setRole] = useState<Role>('student')
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const passwordInput = useRef<HTMLInputElement>(null)
@@ -55,56 +58,51 @@ export function LoginPage() {
 
   const error = signIn.error ? problem(signIn.error) : null
 
-  return (
-    <div className="grid min-h-svh bg-muted/40 lg:grid-cols-[11fr_10fr]">
-      <section className="hidden flex-col justify-between gap-12 bg-teal-950 px-[clamp(1.5rem,6vw,5.5rem)] py-14 text-teal-50 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <Logo onDark className="size-8" />
-          <span className="text-lg font-semibold tracking-tight">LabExam AI</span>
-        </div>
-        <div className="max-w-lg">
-          <h1 className="text-4xl leading-tight font-semibold tracking-tight xl:text-5xl">
-            Fair lab practical exams.
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-teal-100">
-            Every student gets their own question, the code is marked on hidden tests, and a short
-            viva checks that they understand what they wrote.
-          </p>
-          <ol className="mt-10 grid gap-5">
-            {STEPS.map(([title, detail], index) => (
-              <li key={title} className="flex items-start gap-3.5">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-900 text-sm font-semibold text-teal-200">
-                  {index + 1}
-                </span>
-                <span>
-                  <strong className="block font-semibold">{title}</strong>
-                  <span className="text-teal-200/80">{detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <p className="text-sm text-teal-200/80">
-          The teacher reviews and signs off every final mark.
-        </p>
-      </section>
+  const student = role === 'student'
 
-      <main className="flex items-center justify-center px-6 py-12">
-        <div className="grid w-full max-w-sm gap-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <Logo />
-            <span className="font-semibold tracking-tight">LabExam AI</span>
-          </div>
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-            <p className="mt-1.5 text-muted-foreground">
-              Students use the roll number and password from their teacher.
+  return (
+    <div className="grid min-h-svh bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="flex flex-col px-6 py-8 sm:px-12">
+        <div className="flex items-center gap-2.5">
+          <Logo />
+          <span className="text-base font-semibold tracking-tight">LabExam AI</span>
+        </div>
+        <main className="mx-auto my-auto flex w-full max-w-[380px] flex-col gap-[22px] py-12">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+            <p className="text-base text-tx2">
+              {student
+                ? 'Use the roll number and password your teacher gave you.'
+                : 'Use your college email and password.'}
             </p>
           </div>
+          <div role="tablist" aria-label="I am a" className="grid grid-cols-2 rounded-lg bg-g1 p-1">
+            {(['student', 'teacher'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={role === option}
+                onClick={() => {
+                  setRole(option)
+                  signIn.reset()
+                }}
+                className={
+                  role === option
+                    ? 'h-9 cursor-pointer rounded-md bg-white text-sm font-semibold shadow-[0_1px_3px_rgb(0_0_0/0.1),0_0_0_0.5px_rgb(0_0_0/0.05)]'
+                    : 'h-9 cursor-pointer rounded-md text-sm font-medium text-tx2'
+                }
+              >
+                {option === 'student' ? 'Student' : 'Teacher'}
+              </button>
+            ))}
+          </div>
 
-          <form onSubmit={handleSubmit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="login">Roll number or email</Label>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+            <div className="flex flex-col gap-[7px]">
+              <Label htmlFor="login" className="text-13 font-semibold">
+                {student ? 'Roll number' : 'Email'}
+              </Label>
               <Input
                 id="login"
                 name="username"
@@ -114,14 +112,16 @@ export function LoginPage() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                inputMode={student ? 'text' : 'email'}
                 autoFocus
                 required
                 aria-invalid={error ? true : undefined}
-                className="h-11 bg-background"
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
+            <div className="flex flex-col gap-[7px]">
+              <Label htmlFor="password" className="text-13 font-semibold">
+                Password
+              </Label>
               <Input
                 id="password"
                 name="password"
@@ -133,24 +133,105 @@ export function LoginPage() {
                 required
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'sign-in-error' : undefined}
-                className="h-11 bg-background"
               />
             </div>
             {error && (
-              <p id="sign-in-error" role="alert" className="text-sm text-destructive">
+              <p id="sign-in-error" role="alert" className="text-13 text-fail">
                 {error}
               </p>
             )}
-            <Button type="submit" className="h-11 w-full" disabled={signIn.isPending}>
+            <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
               {signIn.isPending ? 'Signing in…' : 'Sign in'}
+              {!signIn.isPending && <ArrowRight />}
             </Button>
           </form>
 
-          <p className="text-sm text-muted-foreground">
-            Forgot your password? Ask your teacher to reset it from the Students page.
-          </p>
+          <div className="flex items-start gap-2.5 rounded-lg bg-g1 px-3.5 py-3 text-13 text-tx2">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {student
+                ? 'Forgot your password? Your teacher can reset it in a few seconds.'
+                : 'Teacher accounts are made on the server. Ask whoever runs it to reset yours.'}
+            </span>
+          </div>
+        </main>
+        <p className="text-13 text-tx3">LabExam AI · runs on your college’s own server</p>
+      </div>
+
+      <div className="hidden p-4 lg:block" aria-hidden="true">
+        <div className="relative h-full min-h-[760px] overflow-hidden rounded-2xl bg-g1">
+          <div className="absolute inset-x-14 top-16 flex flex-col gap-3.5">
+            <span className="text-sm font-semibold text-tx3">For C++, Java and Python labs</span>
+            <h2 className="max-w-[520px] text-5xl font-semibold tracking-tight">
+              Every seat gets its own question.
+            </h2>
+            <p className="max-w-[470px] text-lg text-ink-2">
+              Then a short viva on your own code shows what you really understand. Hints never
+              cost you marks.
+            </p>
+          </div>
+          <Glass className="top-[360px] left-14 w-[360px]">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="cap">Lab 3 · seat plan</span>
+              <Pill tone="teal" className="h-[22px]">
+                8 / 8 differ
+              </Pill>
+            </div>
+            <div className="grid grid-cols-6 gap-1.5">
+              {SEATS.map((seat, i) => (
+                <i
+                  key={i}
+                  className={
+                    i === 15
+                      ? 'mono grid h-[30px] place-items-center rounded-md bg-ink text-cap font-semibold text-white not-italic'
+                      : 'mono grid h-[30px] place-items-center rounded-md bg-white text-cap font-semibold text-black/50 not-italic'
+                  }
+                >
+                  {seat}
+                </i>
+              ))}
+            </div>
+          </Glass>
+          <Glass className="top-[520px] right-14 w-[330px]">
+            <div className="flex items-center gap-2">
+              <span className="size-[7px] rounded-full bg-viva" />
+              <span className="cap text-[#2d5f6b]">Viva · question 2 of 3</span>
+            </div>
+            <p className="mt-2.5 text-base font-semibold tracking-snug">
+              “What would go wrong if you removed the sort on line 11?”
+            </p>
+            <div className="mt-3 flex h-[30px] items-center gap-[3px]">
+              {WAVE.map((height, i) => (
+                <i key={i} className="flex-1 rounded-[2px] bg-viva" style={{ height: `${height}%` }} />
+              ))}
+            </div>
+          </Glass>
+          <Glass className="bottom-16 left-[120px] w-[280px] px-[18px] py-3.5">
+            <div className="flex items-baseline justify-between">
+              <span className="cap">Hidden tests</span>
+              <span className="font-semibold">9 / 10</span>
+            </div>
+            <div className="mt-[9px] grid grid-cols-10 gap-[3px]">
+              {Array.from({ length: 10 }, (_, i) => (
+                <i key={i} className={i === 6 ? 'h-1.5 rounded-[2px] bg-line' : 'h-1.5 rounded-[2px] bg-pass'} />
+              ))}
+            </div>
+          </Glass>
         </div>
-      </main>
+      </div>
+    </div>
+  )
+}
+
+function Glass({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'absolute rounded-xl bg-white/78 px-5 py-[18px] shadow-[0_0_0_1px_rgb(255_255_255/0.6),0_24px_50px_-18px_rgb(15_23_42/0.35)] backdrop-blur-[18px]',
+        className,
+      )}
+    >
+      {children}
     </div>
   )
 }
