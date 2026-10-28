@@ -200,3 +200,27 @@ def test_the_compiled_program_is_deleted_even_if_a_run_fails():
         client.run_tests("c", "int main(){}", ["1\n", "2\n", "3\n"])
 
     assert deleted == ["BIN1"]
+
+
+@pytest.mark.parametrize("execution_fails", [False, True])
+def test_cache_cleanup_connection_error_does_not_replace_execution_result(execution_fails):
+    requests = 0
+
+    def handler(request):
+        nonlocal requests
+        if request.method == "DELETE":
+            raise httpx.ConnectError("cleanup failed", request=request)
+        requests += 1
+        if requests == 1:
+            return httpx.Response(200, json=[accepted(fileIds={"main": "BIN1"})])
+        if execution_fails:
+            raise httpx.ReadTimeout("execution timed out", request=request)
+        return httpx.Response(200, json=[accepted("5\n")])
+
+    client = SandboxClient("http://sandbox", transport=httpx.MockTransport(handler))
+    if execution_fails:
+        with pytest.raises(SandboxError, match="execution timed out"):
+            client.run("c", "int main(){}")
+    else:
+        result = client.run("c", "int main(){}")
+        assert result.ok and result.stdout == "5\n"

@@ -214,6 +214,13 @@ def test_giving_up_still_scores_what_needs_no_model(sqlite_db, session):
     [
         ("15", "15\n", True),
         ("It prints 15.", "15\n", True),
+        ("Hello!", "Hello!\n", True),
+        ("YES.", "YES.\n", True),
+        ("1, 2", "1, 2\n", True),
+        ("a:b:", "a:b:\n", True),
+        ("  Hello!\n  YES. ", "Hello! YES.\n", True),
+        ("Hello?", "Hello!\n", False),
+        ("1 2", "1, 2\n", False),
         ("the output is 1 2 3", "1 2\n3\n", True),
         ("150", "15\n", False),
         ("It prints 5 and then 1", "15\n", False),

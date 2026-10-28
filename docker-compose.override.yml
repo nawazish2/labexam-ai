@@ -8,6 +8,8 @@ services:
       target: dev
     volumes:
       - ./backend:/app
+      # Backend regression tests exercise the load-test polling code too.
+      - ./loadtest:/loadtest:ro
     environment:
       WATCHFILES_FORCE_POLLING: ${WATCH_POLLING:-false}
 

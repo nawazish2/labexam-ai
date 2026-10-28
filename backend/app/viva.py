@@ -313,6 +313,8 @@ def finish(db: Session, session: ExamSession, now: datetime) -> None:
 def predicted(answer: str, output: str) -> bool:
     """Whether the answer contains the real output, as words and numbers in order, so "it
     prints 15." matches 15."""
+    if answer.split() == output.split():
+        return True
     said = [word.strip(".,;:!?\"'") for word in answer.split()]
     expected = output.split()
     return any(

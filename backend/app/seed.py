@@ -14,7 +14,7 @@ what the last one made. Nothing it makes touches real accounts, problems or exam
 import argparse
 import sys
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import exams, grading
@@ -50,8 +50,11 @@ def roll_no(n: int) -> str:
 
 def remove(db: Session) -> int:
     """Removes the load test's exam, problem and accounts. Returns how many accounts went."""
-    db.execute(delete(Exam).where(Exam.title == EXAM_TITLE))
-    db.execute(delete(Problem).where(Problem.title == PROBLEM_TITLE))
+    teachers = select(User.id).where(User.email == TEACHER_EMAIL)
+    db.execute(delete(Exam).where(Exam.title == EXAM_TITLE, Exam.created_by.in_(teachers)))
+    db.execute(
+        delete(Problem).where(Problem.title == PROBLEM_TITLE, Problem.created_by.in_(teachers))
+    )
     removed = db.execute(
         delete(User).where((User.email == TEACHER_EMAIL) | User.email.like(f"%@{EMAIL_DOMAIN}"))
     ).rowcount
@@ -196,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"  LOADTEST_PASSWORD={password} uvx --from locust==2.47.0 locust "
             f"-f loadtest/locustfile.py --headless -u {args.students + 1} -r {args.students + 1}"
-            " --run-time 4m --csv docs/results/loadtest"
+            " --host http://localhost:8000 --run-time 4m --csv docs/results/loadtest"
         )
         print("Afterwards: docker compose exec api python -m app.seed remove")
     return 0

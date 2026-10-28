@@ -65,3 +65,26 @@ def test_grading_again_queues_a_new_job(as_teacher, sqlite_db, variant):
         select(Job).where(Job.subject_id == submission_id, Job.status == JobStatus.pending)
     ).all()
     assert len(pending) == 2  # the first one was graded by hand above, not by the worker
+
+
+def test_a_signed_off_answer_must_be_reopened_before_regrading(
+    as_teacher, simran, exam_path, live, scored
+):
+    session_path = f"/api/exams/{live['id']}/sessions/{scored.id}"
+    assert as_teacher.post(f"{session_path}/finalise").status_code == 200
+    marks = simran.get(f"{exam_path}/marks").json()
+    regrade_path = f"/api/submissions/{scored.submission_id}/regrade"
+
+    refused = as_teacher.post(regrade_path)
+
+    assert refused.status_code == 409
+    assert "Reopen" in refused.json()["detail"]
+    assert simran.get(f"{exam_path}/marks").json() == marks
+    assert as_teacher.get(f"/api/submissions/{scored.submission_id}").json()["status"] == "graded"
+    assert (
+        as_teacher.post(
+            f"{session_path}/reopen", json={"reason": "Check the grading again"}
+        ).status_code
+        == 200
+    )
+    assert as_teacher.post(regrade_path).status_code == 202
