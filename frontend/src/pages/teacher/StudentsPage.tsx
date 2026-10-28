@@ -168,7 +168,8 @@ export function StudentsPage() {
       <ConfirmDialog
         open={resetting !== null}
         onOpenChange={(open) => {
-          if (!open) {
+          // Not while the new password is on its way: it is shown only once
+          if (!open && !actions.resetPassword.isPending) {
             setResetting(null)
             actions.resetPassword.reset()
           }
@@ -205,7 +206,8 @@ function ImportCheck({
 }) {
   const check = useImportCheck(file.text)
   const save = useImport()
-  const result: ImportResult | undefined = check.data
+  // The final import checks the file again: a row can clash with a student added since the dry run
+  const result: ImportResult | undefined = save.data?.problems.length ? save.data : check.data
   const ready = result && result.problems.length === 0 && result.added.length > 0
 
   return (
@@ -222,12 +224,13 @@ function ImportCheck({
           <span className="truncate text-13 text-tx3">{file.name} · columns: name, roll no, email</span>
         </span>
         <span className="ml-auto flex gap-2">
-          <Button variant="light" onClick={onCancel}>
+          {/* Once Import is pressed the accounts are being made, and their passwords must not be lost */}
+          <Button variant="light" onClick={onCancel} disabled={save.isPending}>
             Cancel
           </Button>
           <Button
             disabled={!ready || save.isPending}
-            onClick={() => save.mutate({ csv: file.text, dry_run: false }, { onSuccess: (done) => onDone(done.added) })}
+            onClick={() => save.mutate({ csv: file.text, dry_run: false }, { onSuccess: (done) => done.problems.length === 0 && onDone(done.added) })}
           >
             {save.isPending && <Loader2 className="animate-spin" />}
             {result && result.problems.length === 0
@@ -399,7 +402,7 @@ function StudentForm({
       <div className="flex items-center gap-2.5">
         {children}
         <Dialog.Close asChild>
-          <Button variant="light" className="ml-auto">
+          <Button variant="light" className="ml-auto" disabled={pending}>
             Cancel
           </Button>
         </Dialog.Close>
@@ -412,9 +415,20 @@ function StudentForm({
   )
 }
 
-function FormDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function FormDialog({
+  title,
+  onClose,
+  busy = false,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  /** Saving: the dialog stays open, so the answer (a new password) isn't lost */
+  busy?: boolean
+  children: ReactNode
+}) {
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root open onOpenChange={(open) => !open && !busy && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px]" />
         <Dialog.Content
@@ -433,7 +447,7 @@ function AddStudent({ onClose, onAdded }: { onClose: () => void; onAdded: (added
   const add = useImport()
   const problems = add.data?.problems ?? []
   return (
-    <FormDialog title="Add one student" onClose={onClose}>
+    <FormDialog title="Add one student" onClose={onClose} busy={add.isPending}>
       <StudentForm
         initial={{ name: '', roll_no: '', email: '' }}
         pending={add.isPending}
@@ -465,7 +479,7 @@ function EditStudent({ student, onClose }: { student: StudentSummary; onClose: (
   const { update, remove } = useStudentActions()
   const [removing, setRemoving] = useState(false)
   return (
-    <FormDialog title={`Edit ${student.name}`} onClose={onClose}>
+    <FormDialog title={`Edit ${student.name}`} onClose={onClose} busy={update.isPending}>
       <StudentForm
         initial={{ name: student.name, roll_no: student.roll_no, email: student.email }}
         pending={update.isPending}
