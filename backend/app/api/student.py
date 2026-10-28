@@ -12,8 +12,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app import exams, grading, viva
-from app.api.problems import MAX_TEXT, Db, LanguageName
+from app.api.problems import MAX_TEXT, Db, FileOut, LanguageName, file_out
 from app.auth import Student
+from app.grading import Checker
 from app.models import (
     ExamSession,
     IntegrityEvent,
@@ -44,6 +45,11 @@ class QuestionOut(BaseModel):
     time_limit_ms: int
     memory_limit_mb: int
     samples: list[SampleOut]
+    # How outputs are compared, so the student knows how exact their numbers must be
+    checker: Checker
+    tolerance: float
+    # The data files next to their program, with the first lines of each
+    files: list[FileOut]
 
 
 class ResultOut(BaseModel):
@@ -235,6 +241,9 @@ def exam_view(session: ExamSession, now: datetime) -> StudentExamOut:
                 for test in variant.tests
                 if test.sample
             ],
+            checker=variant.problem.checker,
+            tolerance=variant.problem.tolerance,
+            files=[file_out(file.name, file.content) for file in variant.problem.files],
         )
     answer = session.submission
     return StudentExamOut(

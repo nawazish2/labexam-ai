@@ -29,7 +29,9 @@ class FakeSandbox:
         self.error = error
         self.calls: list[dict] = []
 
-    def run_tests(self, language, source, inputs, *, time_limit_ms, memory_limit_mb) -> Batch:
+    def run_tests(
+        self, language, source, inputs, *, time_limit_ms, memory_limit_mb, files=None
+    ) -> Batch:
         self.calls.append(
             {
                 "language": language,
@@ -37,6 +39,8 @@ class FakeSandbox:
                 "inputs": list(inputs),
                 "time_limit_ms": time_limit_ms,
                 "memory_limit_mb": memory_limit_mb,
+                # Recorded only for a problem with data files
+                **({"files": dict(files)} if files else {}),
             }
         )
         if self.error:

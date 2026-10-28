@@ -1,8 +1,8 @@
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, FileText } from 'lucide-react'
 import { useState } from 'react'
 
 import { Panel } from '@/components/student/StudentChrome'
-import type { Question, Run } from '@/lib/student'
+import { comparedBy, fileSize, type Question, type Run } from '@/lib/student'
 import { cn } from '@/lib/utils'
 
 /** The student's own question on the left of the editor, with the samples and a checklist. */
@@ -39,6 +39,36 @@ export function QuestionPanel({
           <Meta label="Memory" value={`${question.memory_limit_mb} MB`} />
         </div>
         <p className="text-sm leading-[23px] whitespace-pre-wrap text-ink-2">{question.statement}</p>
+        {question.files.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-13 font-semibold tracking-snug">
+              Data {question.files.length === 1 ? 'file' : 'files'} next to your program
+            </span>
+            {question.files.map((file) => (
+              <div key={file.name} className="overflow-hidden rounded-lg shadow-line">
+                <div className="flex items-center gap-2 bg-g2 py-1.5 pr-2 pl-3">
+                  <FileText className="size-3.5 shrink-0 text-tx3" />
+                  <span className="mono truncate text-xs font-semibold">{file.name}</span>
+                  <span className="ml-auto text-cap whitespace-nowrap text-tx3">
+                    {fileSize(file.size)} · {file.lines} {file.lines === 1 ? 'line' : 'lines'}
+                  </span>
+                </div>
+                <pre className="mono max-h-32 overflow-auto border-t border-line px-3 py-2 text-xs leading-[18px]">
+                  {file.preview || '(empty)'}
+                  {file.lines > 6 && <span className="text-tx3">{'\n'}…</span>}
+                </pre>
+              </div>
+            ))}
+            <p className="text-xs leading-5 text-tx3">
+              Open it by its name, such as <span className="mono">pd.read_csv(&quot;{question.files[0].name}&quot;)</span>.
+            </p>
+          </div>
+        )}
+        {question.checker !== 'exact' && (
+          <p className="rounded-lg bg-g1 px-3 py-2.5 text-13 leading-5 text-tx2">
+            {comparedBy(question.checker, question.tolerance)}
+          </p>
+        )}
         {samples > 0 && sql && (
           <div className="flex flex-col gap-3">
             {question.samples.map((sample, index) => (

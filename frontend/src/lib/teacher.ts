@@ -192,6 +192,7 @@ export interface ProblemSummary {
   exams: number
   /** The original's solution language; an SQL problem makes an SQL-only exam */
   language: Language
+  data_files: number
   updated_at: string
 }
 

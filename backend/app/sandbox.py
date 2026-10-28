@@ -4,12 +4,13 @@ Student code never runs inside the backend. Every compile and run goes to the sa
 container, which gives each program its own namespace with no network, and enforces CPU time,
 wall time, memory and process limits.
 
-Run `uv run python -m app.sandbox` to check that C, C++, Java and Python programs come back.
+Run `uv run python -m app.sandbox` to check that C, C++, Java, Python and SQL programs come
+back, and that the ML labs' numpy, pandas and scikit-learn load.
 """
 
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -24,7 +25,17 @@ OUTPUT_LIMIT = 64 * 1024
 COMPILE_TIME_LIMIT_MS = 10_000
 COMPILE_MEMORY_LIMIT_MB = 512
 PROCESS_LIMIT = 50
-ENV = ["PATH=/usr/bin:/bin", "LANG=C.UTF-8"]
+# One thread each for numpy's maths libraries: otherwise they start a thread per core, which
+# can pass the process limit on a big server and makes run times jumpy
+ENV = [
+    "PATH=/usr/bin:/bin",
+    "LANG=C.UTF-8",
+    "OPENBLAS_NUM_THREADS=1",
+    "OMP_NUM_THREADS=1",
+    "MKL_NUM_THREADS=1",
+    # scikit-learn runs in one process: the sandbox has no shared memory for joblib workers
+    "JOBLIB_MULTIPROCESSING=0",
+]
 
 # Serial GC and the C1 compiler only: fewer threads and a faster start, which is what short
 # lab programs need. -XX:-UsePerfData stops the JVM writing to /tmp.
@@ -212,13 +223,21 @@ class SandboxClient:
         *,
         time_limit_ms: int = 2000,
         memory_limit_mb: int = 256,
+        files: Mapping[str, str] | None = None,
     ) -> Batch:
-        """Compile once, then run the program on each input in turn."""
+        """Compile once, then run the program on each input in turn. `files` are the
+        problem's data files, by name, next to the program on every run."""
         lang = _prepare(LANGUAGES[language], source, memory_limit_mb)
         copy_in: dict[str, dict[str, str]] = {lang.source_file: {"content": source}}
         copy_in |= {name: {"content": content} for name, content in lang.support_files}
         cached: list[str] = []
         try:
+            # Sent to the sandbox once and reused by every run, not once per test
+            data: dict[str, dict[str, str]] = {}
+            for name, content in (files or {}).items():
+                data[name] = {"fileId": self._upload(name, content)}
+                cached.append(data[name]["fileId"])
+            copy_in |= data
             if lang.compile_args:
                 compiled = self._exec(
                     lang.compile_args,
@@ -233,7 +252,7 @@ class SandboxClient:
                     return Batch(compile_error=_result(compiled, status="Compile Error"), runs=[])
                 file_id = compiled["fileIds"][lang.binary]
                 cached.append(file_id)
-                copy_in = {lang.binary: {"fileId": file_id}}
+                copy_in = {lang.binary: {"fileId": file_id}, **data}
             runs = []
             for stdin in inputs:
                 ran = self._exec(
@@ -255,6 +274,14 @@ class SandboxClient:
                 # Cache cleanup must not discard a result or mask the execution error.
                 with suppress(httpx.HTTPError):
                     self._http.delete(f"/file/{file_id}")
+
+    def _upload(self, name: str, content: str) -> str:
+        try:
+            response = self._http.post("/file", files={"file": (name, content.encode())})
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise SandboxError(f"sandbox upload failed: {exc}") from exc
+        return response.json()
 
     def _exec(
         self,
@@ -336,6 +363,11 @@ HELLO = {
     "python": "a, b = map(int, input().split())\nprint(a + b)\n",
     "sql": "SELECT a + b FROM t;\n",
 }
+ML_CHECK = (
+    "import numpy, pandas, sklearn.linear_model\n"
+    "row = pandas.read_csv('data.csv').iloc[0]\n"
+    "print(int(numpy.sum(row)))\n"
+)
 # SQL reads no numbers: its input is the database, so it gets a table of its own
 HELLO_INPUT = {"sql": "CREATE TABLE t (a INT, b INT);\nINSERT INTO t VALUES (2, 3);\n"}
 
@@ -352,6 +384,21 @@ def main() -> int:
             f"{language:>6}: {'ok' if passed else 'FAILED'} "
             f"({result.status}, {result.time_ms} ms, {result.memory_kb} KB) {result.stderr.strip()}"
         )
+    # The ML labs' libraries, and a data file next to the program
+    result = client.run_tests(
+        "python",
+        ML_CHECK,
+        [""],
+        time_limit_ms=10_000,
+        memory_limit_mb=512,
+        files={"data.csv": "a,b\n2,3\n"},
+    ).runs[0]
+    passed = result.ok and result.stdout.strip() == "5"
+    failed |= not passed
+    print(
+        f"    ml: {'ok' if passed else 'FAILED'} "
+        f"({result.status}, {result.time_ms} ms, {result.memory_kb} KB) {result.stderr.strip()}"
+    )
     return 1 if failed else 0
 
 
