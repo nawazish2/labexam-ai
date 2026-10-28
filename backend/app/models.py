@@ -240,6 +240,7 @@ class JobKind(enum.StrEnum):
     viva_questions = "viva_questions"  # subject: the exam session
     score_viva = "score_viva"  # subject: the exam session
     transcribe = "transcribe"  # subject: the viva question with a spoken answer
+    copy_check = "copy_check"  # subject: the exam's copy check
 
 
 class JobStatus(enum.StrEnum):
@@ -491,3 +492,61 @@ class ScoreChange(Base):
     reason: Mapped[str] = mapped_column(Text)
     changed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CopyCheckStatus(enum.StrEnum):
+    pending = "pending"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class CopyCheck(Base):
+    """JPlag's comparison of every pair of answers handed in for an exam (see app/copycheck.py).
+    One per exam: running it again replaces the pairs."""
+
+    __tablename__ = "copy_checks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(
+        ForeignKey("exams.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    status: Mapped[CopyCheckStatus] = mapped_column(
+        Enum(CopyCheckStatus, name="copy_check_status"), default=CopyCheckStatus.pending
+    )
+    # How many answers were compared, and those that couldn't be: [{"session_id", "reason"}]
+    answers: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+    queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    pairs: Mapped[list["SimilarityPair"]] = relationship(
+        back_populates="check",
+        cascade="all, delete-orphan",
+        order_by="[SimilarityPair.similarity.desc(), SimilarityPair.id]",
+    )
+
+
+class SimilarityPair(Base):
+    """Two answers JPlag found alike. A hint for the teacher to read; it never changes marks."""
+
+    __tablename__ = "similarity_pairs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    check_id: Mapped[int] = mapped_column(
+        ForeignKey("copy_checks.id", ondelete="CASCADE"), index=True
+    )
+    first_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"))
+    second_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"))
+    # JPlag's average similarity (the share of both answers that matches), 0 to 1, and the
+    # larger of the two one-sided shares, which is high when a short answer sits in a long one
+    similarity: Mapped[float] = mapped_column(Float)
+    max_similarity: Mapped[float] = mapped_column(Float)
+    # The matching sections as line ranges, 1-based and inclusive:
+    # [[first_start, first_end, second_start, second_end], ...]
+    matches: Mapped[list[list[int]]] = mapped_column(JSON, default=list)
+
+    check: Mapped[CopyCheck] = relationship(back_populates="pairs")
+    first: Mapped[ExamSession] = relationship(foreign_keys=[first_id])
+    second: Mapped[ExamSession] = relationship(foreign_keys=[second_id])
