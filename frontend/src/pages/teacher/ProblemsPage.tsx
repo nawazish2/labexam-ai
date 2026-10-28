@@ -133,6 +133,7 @@ function Row({ problem }: { problem: ProblemSummary }) {
             </Link>
             <span className="text-13 whitespace-nowrap text-tx3">
               {problem.language === 'sql' && 'SQL · '}
+              {problem.data_files > 0 && `${problem.data_files} data ${problem.data_files === 1 ? 'file' : 'files'} · `}
               {problem.hidden_tests} hidden {problem.hidden_tests === 1 ? 'test' : 'tests'}
               {problem.exams > 0 && ` · used by ${problem.exams === 1 ? 'an exam' : `${problem.exams} exams`}`}
             </span>

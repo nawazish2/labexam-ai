@@ -66,13 +66,42 @@ class Problem(Base):
     # a list of {"question": ..., "answer": ...}, the answer being what a good reply covers
     viva_fallbacks: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
 
+    # How a program's output is compared with the expected one (see app/grading.py):
+    # "exact" words and numbers, numbers "close" to within the tolerance, or numbers "at_least"
+    # the expected ones (a model's accuracy, say), less the tolerance
+    checker: Mapped[str] = mapped_column(String(10), default="exact", server_default="exact")
+    tolerance: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+
     variants: Mapped[list["Variant"]] = relationship(
         back_populates="problem", cascade="all, delete-orphan", order_by="Variant.number"
+    )
+    files: Mapped[list["DataFile"]] = relationship(
+        back_populates="problem", cascade="all, delete-orphan", order_by="DataFile.name"
     )
 
     @property
     def original(self) -> "Variant":
         return self.variants[0]
+
+    @property
+    def data(self) -> dict[str, str]:
+        """The data files by name, as every run of every version gets them."""
+        return {file.name: file.content for file in self.files}
+
+
+class DataFile(Base):
+    """A file a problem's programs read, such as a CSV dataset for an ML lab. Every version of
+    the problem shares it, and it sits next to the program on every run."""
+
+    __tablename__ = "data_files"
+    __table_args__ = (UniqueConstraint("problem_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(100))
+    content: Mapped[str] = mapped_column(Text)
+
+    problem: Mapped[Problem] = relationship(back_populates="files")
 
 
 class Variant(Base):

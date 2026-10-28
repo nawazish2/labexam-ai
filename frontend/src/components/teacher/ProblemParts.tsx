@@ -21,7 +21,7 @@ import {
   useSolutionOutputs,
   type Variant,
 } from '@/lib/problems'
-import { type Language, LANGUAGE_NAMES, VERDICTS } from '@/lib/student'
+import { type Checker, comparedBy, type Language, LANGUAGE_NAMES, VERDICTS } from '@/lib/student'
 import { type Check, useSubmission } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
@@ -111,6 +111,7 @@ export function TestsEditor({
   onChange,
   verdicts,
   solution,
+  compare = { checker: 'exact', tolerance: 0 },
 }: {
   tests: TestIn[]
   onChange: (tests: TestIn[]) => void
@@ -118,6 +119,8 @@ export function TestsEditor({
   verdicts?: (boolean | undefined)[]
   /** The solution as it is in the form, to fill the expected outputs from */
   solution: SolutionRun
+  /** How outputs are compared, to say so under the table */
+  compare?: { checker: Checker; tolerance: number }
 }) {
   const samples = tests.filter((test) => test.sample).length
   const sql = solution.solution_language === 'sql'
@@ -134,7 +137,9 @@ export function TestsEditor({
           const failed = outputs.findIndex((run) => run.status !== 'Accepted')
           onChange(tests.map((test, i) => (outputs[i]?.status === 'Accepted' ? { ...test, expected_output: outputs[i].output } : test)))
           if (failed >= 0) {
-            setFillError(`Test ${failed + 1}: ${outputs[failed].stderr.trim() || outputs[failed].status}. Its output is unchanged.`)
+            // A Python traceback ends with the line that says what went wrong
+            const error = outputs[failed].stderr.trim().split('\n').at(-1) || outputs[failed].status
+            setFillError(`Test ${failed + 1}: ${error}. Its output is unchanged.`)
           }
         },
         onError: (error) => setFillError(error.message),
@@ -262,7 +267,7 @@ export function TestsEditor({
       <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
         {sql
           ? 'Each test is its own database. Rows print one per line with values split by " | ", sorted unless the query has ORDER BY. Samples are shown to students; only hidden tests give marks.'
-          : "Samples are shown to students; only hidden tests give marks. Outputs are compared word by word, so spaces and line breaks don't matter."}
+          : `Samples are shown to students; only hidden tests give marks. ${comparedBy(compare.checker, compare.tolerance)}`}
       </p>
     </Panel>
   )

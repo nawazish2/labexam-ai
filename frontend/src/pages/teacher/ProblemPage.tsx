@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { CheckerFields, DataFilesPanel } from '@/components/teacher/DataFiles'
 import { Note, Panel } from '@/components/Surface'
 import {
   CheckCard,
@@ -17,7 +18,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { HOME } from '@/lib/auth'
 import { whenSaved } from '@/lib/format'
-import { type Problem, type ProblemIn, STARTERS, useProblem, useProblemActions } from '@/lib/problems'
+import {
+  filesIn,
+  type FormFile,
+  type Problem,
+  type ProblemIn,
+  STARTERS,
+  useProblem,
+  useProblemActions,
+} from '@/lib/problems'
 import { useProblems, useSubmission } from '@/lib/teacher'
 
 /** The problem's own tab: the original's statement, limits, tests, backup viva questions and solution. */
@@ -46,7 +55,13 @@ export function NewProblemPage() {
   return <ProblemEditor problem={null} />
 }
 
-const BLANK: ProblemIn = {
+/** The form: files as listed, with the content of those not saved yet */
+type ProblemForm = Omit<ProblemIn, 'files'> & { files: FormFile[] }
+
+// pandas and scikit-learn alone take about 1.5 s and 100 MB to load
+const DATA_LIMITS = { time_limit_ms: 5000, memory_limit_mb: 512 }
+
+const BLANK: ProblemForm = {
   title: '',
   statement: '',
   solution: STARTERS.cpp,
@@ -58,9 +73,12 @@ const BLANK: ProblemIn = {
     { input: '', expected_output: '', sample: false },
   ],
   viva_fallbacks: [],
+  checker: 'exact',
+  tolerance: 0,
+  files: [],
 }
 
-function fromProblem(problem: Problem): ProblemIn {
+function fromProblem(problem: Problem): ProblemForm {
   const original = problem.variants.find((variant) => variant.number === 0)!
   return {
     title: problem.title,
@@ -71,6 +89,9 @@ function fromProblem(problem: Problem): ProblemIn {
     memory_limit_mb: problem.memory_limit_mb,
     tests: original.tests.map(({ input, expected_output, sample }) => ({ input, expected_output, sample })),
     viva_fallbacks: problem.viva_fallbacks,
+    checker: problem.checker,
+    tolerance: problem.tolerance,
+    files: problem.files,
   }
 }
 
@@ -84,7 +105,8 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
   const original = problem?.variants.find((variant) => variant.number === 0) ?? null
   const changed = JSON.stringify(form) !== JSON.stringify(initial)
   const save = problem ? actions.update : actions.create
-  const set = (change: Partial<ProblemIn>) => setForm((before) => ({ ...before, ...change }))
+  const [raised, setRaised] = useState(false)
+  const set = (change: Partial<ProblemForm>) => setForm((before) => ({ ...before, ...change }))
 
   // The test numbers go green or red only while the tests are the ones that were checked
   const checked = useSubmission(original?.check?.submission_id)
@@ -115,6 +137,7 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
         title: form.title.trim(),
         statement: form.statement.trim(),
         viva_fallbacks: form.viva_fallbacks.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })),
+        files: filesIn(form.files),
       },
       { onSuccess: (saved) => !problem && navigate(`${HOME.teacher}/problems/${saved.id}`, { replace: true }) },
     )
@@ -190,9 +213,38 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
                 </Unit>
               </Field>
             </div>
+            {raised && (
+              <p className="-mt-2 text-xs text-tx3">
+                Raised for the data files: pandas and scikit-learn take about 1.5 s and 100 MB just to load.
+              </p>
+            )}
+            <CheckerFields checker={form.checker} tolerance={form.tolerance} onChange={set} />
           </Panel>
 
-          <TestsEditor tests={form.tests} onChange={(tests) => set({ tests })} verdicts={verdicts} solution={form} />
+          <DataFilesPanel
+            files={form.files}
+            onChange={(files, added) => {
+              const low = form.time_limit_ms < DATA_LIMITS.time_limit_ms || form.memory_limit_mb < DATA_LIMITS.memory_limit_mb
+              if (added && form.files.length === 0 && low) {
+                set({
+                  files,
+                  time_limit_ms: Math.max(form.time_limit_ms, DATA_LIMITS.time_limit_ms),
+                  memory_limit_mb: Math.max(form.memory_limit_mb, DATA_LIMITS.memory_limit_mb),
+                })
+                setRaised(true)
+              } else {
+                set({ files })
+              }
+            }}
+          />
+
+          <TestsEditor
+            tests={form.tests}
+            onChange={(tests) => set({ tests })}
+            verdicts={verdicts}
+            compare={form}
+            solution={{ ...form, problem_id: problem?.id ?? null, files: filesIn(form.files) }}
+          />
 
           <Panel aria-label="Backup viva questions" className="flex flex-col gap-3.5 p-[22px]">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

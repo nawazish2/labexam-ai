@@ -187,6 +187,7 @@ def runs_cleanly(session: ExamSession, sandbox: SandboxClient, given: str) -> st
         [given],
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
     )
     if batch.compile_error or not batch.runs[0].ok or not batch.runs[0].stdout.strip():
         return None
