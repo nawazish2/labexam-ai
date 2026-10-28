@@ -577,7 +577,15 @@ function VersionEditor({
       <TestsEditor
         tests={form.tests}
         onChange={(tests) => set({ tests })}
-        solution={{ ...form, time_limit_ms: problem.time_limit_ms, memory_limit_mb: problem.memory_limit_mb }}
+        compare={problem}
+        solution={{
+          ...form,
+          time_limit_ms: problem.time_limit_ms,
+          memory_limit_mb: problem.memory_limit_mb,
+          // The problem's saved data files, which every version shares
+          problem_id: problem.id,
+          files: problem.files.map(({ name }) => ({ name })),
+        }}
       />
     </div>
   )

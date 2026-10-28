@@ -43,12 +43,46 @@ export interface Sample {
   expected_output: string
 }
 
+/** How a program's output is compared with the expected one (app/grading.py) */
+export type Checker = 'exact' | 'close' | 'at_least'
+
+/** A data file next to the program on every run, such as an ML lab's dataset */
+export interface DataFile {
+  name: string
+  /** In bytes */
+  size: number
+  lines: number
+  /** The first few lines, to show its columns */
+  preview: string
+}
+
 export interface Question {
   title: string
   statement: string
   time_limit_ms: number
   memory_limit_mb: number
   samples: Sample[]
+  checker: Checker
+  tolerance: number
+  files: DataFile[]
+}
+
+/** One sentence on how outputs are compared, for the teacher and the student alike */
+export function comparedBy(checker: Checker, tolerance: number): string {
+  if (checker === 'close') return `Numbers within ±${tolerance} of the expected ones count as right.`
+  if (checker === 'at_least') {
+    return tolerance
+      ? `A number counts as right if it is at least the expected one, less ${tolerance}.`
+      : 'A number counts as right if it is at least the expected one.'
+  }
+  return 'Words and numbers must match exactly; spaces and line breaks don\'t matter.'
+}
+
+/** 1.2 MB, 640 KB or 300 bytes */
+export function fileSize(bytes: number): string {
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`
+  if (bytes >= 1000) return `${Math.round(bytes / 1000)} KB`
+  return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
 }
 
 export interface StudentExam extends MyExam {
