@@ -89,6 +89,10 @@ export interface Run extends Result {
   results: RunResult[]
 }
 
+export interface SavedRun extends Run {
+  saved_at: string
+}
+
 export interface Clock {
   exam_status: ExamStatus
   state: SessionState

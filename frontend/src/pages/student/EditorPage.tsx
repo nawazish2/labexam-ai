@@ -27,6 +27,7 @@ import {
   LANGUAGE_NAMES,
   type Language,
   type Run,
+  type SavedRun,
   type StudentExam,
   useClock,
   useHandIn,
@@ -70,7 +71,7 @@ export function EditorPage({
   const secondsLeft = useSecondsLeft(deadline, live.offset)
   const timeUp = secondsLeft === 0
 
-  const sample = useSampleRuns(examId)
+  const sample = useSampleRuns(examId, autosave.save)
 
   const { flush } = autosave
   const queryClient = useQueryClient()
@@ -114,7 +115,7 @@ export function EditorPage({
   // Ctrl + Enter in the editor runs whatever the latest code and language are
   const runRef = useRef(() => {})
   useLayoutEffect(() => {
-    runRef.current = () => sample.run({ language, code: code.current })
+    runRef.current = () => sample.run()
   })
 
   function submit() {
@@ -294,7 +295,7 @@ function SaveStatus({ state }: { state: SaveState }) {
 }
 
 /** Runs on the samples: start one, then ask about it until it is done. */
-function useSampleRuns(examId: number) {
+function useSampleRuns(examId: number, save: ReturnType<typeof useAutosave>['save']) {
   const [last, setLast] = useState<Run | null>(null)
   const [count, setCount] = useState(0)
   const [ranAt, setRanAt] = useState<Date | null>(null)
@@ -315,12 +316,14 @@ function useSampleRuns(examId: number) {
     return () => clearTimeout(timer)
   }, [examId, last, running])
 
-  async function run(answer: { language: Language; code: string }) {
+  async function run() {
     if (pending.current || running) return
     pending.current = true
     setError(null)
     try {
-      const started = await apiPost<Run>(`/student/exams/${examId}/runs`, answer)
+      const started = await save((answer) =>
+        apiPost<SavedRun>(`/student/exams/${examId}/runs`, answer),
+      )
       setLast(started)
       setCount((n) => n + 1)
       setRanAt(new Date())

@@ -126,6 +126,10 @@ class RunOut(BaseModel):
     results: list[RunResultOut]
 
 
+class SavedRunOut(RunOut):
+    saved_at: datetime
+
+
 class TestMarksOut(BaseModel):
     marks: float
     out_of: int
@@ -353,7 +357,7 @@ def record_events(exam_id: int, body: EventsIn, student: Student, db: Db) -> Res
 
 
 @router.post("/{exam_id}/runs", status_code=status.HTTP_202_ACCEPTED)
-def run_samples(exam_id: int, body: CodeIn, student: Student, db: Db) -> RunOut:
+def run_samples(exam_id: int, body: CodeIn, student: Student, db: Db) -> SavedRunOut:
     """Saves the code and runs it on the sample tests only. Marks never depend on this."""
     now = utcnow()
     session = my_session(db, exam_id, student, lock=True)
@@ -382,7 +386,7 @@ def run_samples(exam_id: int, body: CodeIn, student: Student, db: Db) -> RunOut:
     )
     db.commit()
     db.refresh(run)
-    return run_out(run)
+    return SavedRunOut(**run_out(run).model_dump(), saved_at=now)
 
 
 @router.get("/{exam_id}/runs/{run_id}")
