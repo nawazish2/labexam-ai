@@ -325,9 +325,11 @@ export function useClock(examId: number, serverNow?: string) {
         offset.current = new Date(data.now).getTime() - Date.now()
         heard.current = true
         setClock(data)
-        // The exam started, the server handed in, an answer was graded: reload the exam
+        // The exam started, the server handed in, an answer was graded: reload the exam. The
+        // first message after connecting reloads it too, in case something changed between
+        // loading the page and the socket opening (the teacher pressed Start in that gap).
         const shape = JSON.stringify([data.state, data.started_at, data.result, data.exam_status])
-        if (last.current !== null && last.current !== shape) {
+        if (last.current !== shape) {
           queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
         }
         last.current = shape
