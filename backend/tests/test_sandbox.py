@@ -224,3 +224,18 @@ def test_cache_cleanup_connection_error_does_not_replace_execution_result(execut
     else:
         result = client.run("c", "int main(){}")
         assert result.ok and result.stdout == "5\n"
+
+
+def test_sql_runs_the_runner_with_the_query_and_the_database_on_stdin():
+    seen, deleted = [], []
+    client = SandboxClient(
+        "http://sandbox", transport=fake_go_judge([accepted("5\n")], seen, deleted)
+    )
+
+    client.run("sql", "SELECT a + b FROM t;", stdin="CREATE TABLE t (a, b);")
+
+    cmd = seen[0]["cmd"][0]
+    assert cmd["args"] == ["/usr/bin/python3", "-I", "run_sql.py"]
+    assert cmd["copyIn"]["main.sql"] == {"content": "SELECT a + b FROM t;"}
+    assert "def run(setup: str, query: str)" in cmd["copyIn"]["run_sql.py"]["content"]
+    assert cmd["files"][0] == {"content": "CREATE TABLE t (a, b);"}

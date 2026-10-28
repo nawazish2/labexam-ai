@@ -8,14 +8,19 @@ checked before a teacher sees it, and thrown away if:
 3. its solution fails any of its own tests in the sandbox. The model writes the expected
    outputs itself, so the two have to agree.
 
+SQL problems (DBMS labs) keep the original's test databases: a variant is a new question on the
+same tables, its expected outputs are what its query returns, and it is thrown away if the
+query fails, returns nothing on every database, or returns exactly what the original's does.
+
 After a rejection the model is told why and asked again, up to ATTEMPTS times per variant.
 Every candidate, kept or not, is logged in variant_attempts. Kept variants still need the
 teacher's approval before any student gets one. `python -m app.variant_check` tries it all.
 """
 
+import re
 import textwrap
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from typing import Any
 
@@ -43,7 +48,7 @@ MIN_COMPLEXITY_SLACK = 2
 MAX_SIMILARITY = 0.85
 TESTS = (8, 12)
 FILE_NAMES = {"c": "main.c", "cpp": "main.cpp", "java": "Main.java", "python": "main.py"}
-LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3"}
+LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
 
 SCHEMA = {
     "type": "object",
@@ -87,6 +92,32 @@ first {samples} are shown to students as examples; the rest stay hidden.
 Answer with JSON only."""
 
 
+SQL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "statement": {"type": "string"},
+        "solution": {"type": "string"},
+    },
+    "required": ["title", "statement", "solution"],
+}
+
+SQL_SYSTEM = """You write variants of SQL questions for college DBMS lab exams. A variant \
+is a new question on the same tables that tests the same SQL idea (the same kind of join, \
+grouping, subquery or filter) at the same difficulty, so it is fair to give it to the student \
+in the next seat. It must ask for a different result, so a neighbour's query doesn't help: \
+change what has to be found, not only the wording.
+
+Rules:
+- Use only the tables and columns the original question uses; the students get the same \
+database. The statement describes the tables the way the original does.
+- The statement says exactly which columns to return and in what order, and how to order the \
+rows if the order matters.
+- The reference solution is one SQLite query.
+
+Answer with JSON only."""
+
+
 @dataclass(frozen=True)
 class Size:
     tokens: int
@@ -101,8 +132,26 @@ class Candidate:
     tests: list[tuple[str, str]]
 
 
+SQL_NOISE = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*[\s\S]*?\*/")
+SQL_BRANCHES = re.compile(
+    r"\b(?:where|join|having|when|union|intersect|except|exists|group\s+by)\b", re.IGNORECASE
+)
+
+
+def measure_sql(source: str) -> Size:
+    """lizard doesn't read SQL. Tokens are words and symbols; each clause that adds a condition
+    or a branch (WHERE, JOIN, GROUP BY, HAVING, CASE WHEN, a set operation, a subquery) counts
+    one, like a branch in a program."""
+    code = SQL_NOISE.sub(" x ", source)
+    tokens = len(re.findall(r"\w+|[^\w\s]", code))
+    subqueries = max(len(re.findall(r"\bselect\b", code, re.IGNORECASE)) - 1, 0)
+    return Size(tokens=tokens, complexity=1 + len(SQL_BRANCHES.findall(code)) + subqueries)
+
+
 def measure(language: str, source: str) -> Size:
     """lizard's token count (which ignores formatting) and total cyclomatic complexity."""
+    if language == "sql":
+        return measure_sql(source)
     if language == "python":
         # lizard measures complexity only inside functions, and lab answers are often scripts
         source = "def solution():\n" + textwrap.indent(source, "    ")
@@ -135,7 +184,7 @@ def copy_problem(statement: str, variants: list[Variant]) -> str | None:
     return None
 
 
-def parse(answer: Any) -> Candidate:
+def parse(answer: Any, *, with_tests: bool = True) -> Candidate:
     """The model's answer as a candidate, or a ValueError saying what is wrong with it."""
     if not isinstance(answer, dict):
         raise ValueError("the answer wasn't a JSON object")
@@ -147,6 +196,8 @@ def parse(answer: Any) -> Candidate:
         if len(value) > limit:
             raise ValueError(f"the {field} was longer than {limit} characters")
         fields[field] = value.strip()
+    if not with_tests:
+        return Candidate(tests=[], **fields)
     tests = answer.get("tests")
     if not isinstance(tests, list) or not TESTS[0] <= len(tests) <= TESTS[1]:
         raise ValueError(f"the answer needs {TESTS[0]} to {TESTS[1]} tests")
@@ -198,6 +249,35 @@ def test_problem(
     return None
 
 
+def sql_tests(
+    candidate: Candidate, problem: Problem, sandbox: SandboxClient
+) -> tuple[list[tuple[str, str]], str | None]:
+    """The original's test databases with what the candidate's query returns on each, or why
+    the query is no good."""
+    original = problem.original
+    batch = sandbox.run_tests(
+        "sql",
+        candidate.solution,
+        [test.input for test in original.tests],
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+    )
+    for number, run in enumerate(batch.runs, start=1):
+        if not run.ok:
+            error = shorten(run.stderr or run.status, 200)
+            return [], f"its query failed on test {number}: {error}"
+    outputs = [run.stdout for run in batch.runs]
+    if not any(output.strip() for output in outputs):
+        return [], "its query returns no rows on any of the test databases"
+    if all(
+        grading.same_output(output, test.expected_output)
+        for output, test in zip(outputs, original.tests, strict=True)
+    ):
+        return [], "its query returns exactly what the original's does, so it is the same question"
+    tests = [(test.input, output) for test, output in zip(original.tests, outputs, strict=True)]
+    return tests, None
+
+
 def first_sentence(text: str) -> str:
     return shorten(text.split(". ")[0], 120)
 
@@ -240,21 +320,34 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
     language = original.solution_language
     base = measure(language, original.solution)
     samples = min(max(sum(test.sample for test in original.tests), 1), 3)
-    system = SYSTEM.format(
-        language=LANGUAGE_NAMES[language], tests=f"{TESTS[0]} to {TESTS[0] + 2}", samples=samples
-    )
+    is_sql = language == "sql"
+    if is_sql:
+        # The same databases as the original, with its samples shown as samples
+        samples = sum(test.sample for test in original.tests)
+        system, schema = SQL_SYSTEM, SQL_SCHEMA
+    else:
+        system, schema = (
+            SYSTEM.format(
+                language=LANGUAGE_NAMES[language],
+                tests=f"{TESTS[0]} to {TESTS[0] + 2}",
+                samples=samples,
+            ),
+            SCHEMA,
+        )
     reason = None
     for _ in range(ATTEMPTS):
         started = time.monotonic()
         size = None
         try:
-            candidate = parse(llm.chat_json(system, prompt(problem, reason), SCHEMA))
+            answer = llm.chat_json(system, prompt(problem, reason), schema)
+            candidate = parse(answer, with_tests=not is_sql)
             size = measure(language, candidate.solution)
-            reason = (
-                copy_problem(candidate.statement, problem.variants)
-                or size_problem(base, size)
-                or test_problem(candidate, language, problem, sandbox)
-            )
+            reason = copy_problem(candidate.statement, problem.variants) or size_problem(base, size)
+            if reason is None and is_sql:
+                tests, reason = sql_tests(candidate, problem, sandbox)
+                candidate = replace(candidate, tests=tests)
+            elif reason is None:
+                reason = test_problem(candidate, language, problem, sandbox)
         except ValueError as error:
             reason = str(error)
         attempt = VariantAttempt(
@@ -282,7 +375,7 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
                         position=position,
                         input=given,
                         expected_output=expected,
-                        sample=position < samples,
+                        sample=original.tests[position].sample if is_sql else position < samples,
                     )
                     for position, (given, expected) in enumerate(candidate.tests)
                 ],

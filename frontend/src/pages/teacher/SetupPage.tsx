@@ -290,7 +290,16 @@ function ExamForm({
           <select
             value={form.problem_id || ''}
             disabled={locked}
-            onChange={(event) => set('problem_id', Number(event.target.value))}
+            onChange={(event) => {
+              const id = Number(event.target.value)
+              // An SQL problem is answered in SQL alone, and SQL answers nothing else
+              const sql = problems.data?.find((problem) => problem.id === id)?.language === 'sql'
+              onChange({
+                ...form,
+                problem_id: id,
+                languages: sql ? ['sql'] : form.languages.includes('sql') ? BLANK.languages : form.languages,
+              })
+            }}
             className="h-[42px] w-full appearance-none rounded-lg bg-white pr-10 pl-3.5 text-sm text-ink shadow-[inset_0_0_0_1px_#d2d2d7] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f,0_0_0_4px_rgb(0_0_0/0.07)] disabled:opacity-50"
           >
             <option value="" disabled>
@@ -340,8 +349,17 @@ function ExamForm({
       </div>
       <fieldset className="flex flex-col gap-[7px]">
         <legend className="mb-[7px] text-13 font-semibold">Languages</legend>
-        <span className="flex flex-wrap gap-2">
-          {LANGUAGES.map((language) => {
+        {chosen?.language === 'sql' ? (
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm font-medium text-white">
+              <Check className="size-3.5" strokeWidth={2.5} />
+              SQL
+            </span>
+            <span className="text-13 text-tx3">An SQL problem is answered in SQL only.</span>
+          </span>
+        ) : (
+          <span className="flex flex-wrap gap-2">
+            {LANGUAGES.map((language) => {
             const on = form.languages.includes(language)
             return (
               <button
@@ -368,6 +386,7 @@ function ExamForm({
             )
           })}
         </span>
+        )}
       </fieldset>
       <div className="grid grid-cols-2 gap-3.5">
         <Field label="Hidden tests marks">

@@ -6,9 +6,23 @@ import type { Question, Run } from '@/lib/student'
 import { cn } from '@/lib/utils'
 
 /** The student's own question on the left of the editor, with the samples and a checklist. */
-export function QuestionPanel({ question, lastRun }: { question: Question; lastRun: Run | null }) {
+export function QuestionPanel({
+  question,
+  lastRun,
+  sql = false,
+}: {
+  question: Question
+  lastRun: Run | null
+  /** A DBMS lab: each sample is a database and the rows the query should return */
+  sql?: boolean
+}) {
   const finished = lastRun && lastRun.status !== 'queued' && lastRun.status !== 'grading'
-  const compiles = finished ? lastRun.status !== 'compile_error' : null
+  // SQL has nothing to compile: a mistake in the query shows as an error on the samples
+  const compiles = !finished
+    ? null
+    : sql
+      ? lastRun.status === 'graded' && lastRun.results.every((result) => result.verdict !== 'runtime_error')
+      : lastRun.status !== 'compile_error'
   const samplesPass =
     finished && lastRun.status === 'graded' ? lastRun.passed === lastRun.total : null
   const samples = question.samples.length
@@ -25,7 +39,31 @@ export function QuestionPanel({ question, lastRun }: { question: Question; lastR
           <Meta label="Memory" value={`${question.memory_limit_mb} MB`} />
         </div>
         <p className="text-sm leading-[23px] whitespace-pre-wrap text-ink-2">{question.statement}</p>
-        {samples > 0 && (
+        {samples > 0 && sql && (
+          <div className="flex flex-col gap-3">
+            {question.samples.map((sample, index) => (
+              <div key={index} className="overflow-hidden rounded-lg shadow-line">
+                <div className="flex items-center justify-between bg-g2 py-1.5 pr-2 pl-3 text-cap font-semibold text-tx3">
+                  <span>Sample {index + 1} · the database</span>
+                  <CopyButton text={sample.input} label={`Copy sample ${index + 1} database`} />
+                </div>
+                <pre className="mono max-h-48 overflow-auto border-t border-line px-3 py-2 text-xs leading-[18px]">
+                  {sample.input}
+                </pre>
+                <div className="border-t border-line bg-g2 px-3 py-1.5 text-cap font-semibold text-tx3">
+                  Rows your query should return
+                </div>
+                <pre className="mono overflow-x-auto border-t border-line px-3 py-2 text-13 leading-[18px]">
+                  {sample.expected_output || '(no rows)'}
+                </pre>
+              </div>
+            ))}
+            <p className="text-xs leading-5 text-tx3">
+              Values are split by &quot; | &quot;. Rows are compared in any order unless your query has ORDER BY.
+            </p>
+          </div>
+        )}
+        {samples > 0 && !sql && (
           <div className="overflow-hidden rounded-lg shadow-line">
             <div className="grid grid-cols-[54px_1fr_64px_28px] gap-2 bg-g2 py-2 pr-2 pl-3 text-cap font-semibold text-tx3">
               <span>Sample</span>
@@ -53,7 +91,7 @@ export function QuestionPanel({ question, lastRun }: { question: Question; lastR
         <div className="flex flex-col gap-[7px] rounded-lg bg-g1 px-3.5 py-3">
           <span className="text-13 font-semibold tracking-snug">Before you hand in</span>
           <ul className="flex flex-col gap-[5px]">
-            <Ready ok={compiles}>Code compiles</Ready>
+            <Ready ok={compiles}>{sql ? 'Query runs' : 'Code compiles'}</Ready>
             {samples > 0 && (
               <Ready ok={samplesPass}>
                 {samples === 1 ? 'The sample passes' : samples === 2 ? 'Both samples pass' : `All ${samples} samples pass`}

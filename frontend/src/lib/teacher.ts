@@ -190,6 +190,8 @@ export interface ProblemSummary {
   check: Check | null
   hidden_tests: number
   exams: number
+  /** The original's solution language; an SQL problem makes an SQL-only exam */
+  language: Language
   updated_at: string
 }
 
