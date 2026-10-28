@@ -12,13 +12,57 @@ import { setSession } from '@/lib/auth'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
 import { YourMarksPage } from '@/pages/student/YourMarksPage'
-import { TeacherDashboard } from '@/pages/TeacherDashboard'
+
+type TeacherPages = typeof import('@/pages/teacher')
+
+/** A teacher page, from the teacher chunk */
+function teacher(name: Exclude<keyof TeacherPages, 'ComingPage'>) {
+  return () => import('@/pages/teacher').then((pages) => ({ Component: pages[name] }))
+}
+
+/** Problems and Students, until their pages land */
+function coming(title: string, text: string) {
+  return () =>
+    import('@/pages/teacher').then(({ ComingPage }) => ({
+      Component: () => <ComingPage title={title} text={text} />,
+    }))
+}
 
 const router = createBrowserRouter([
   { path: '/', element: <LoginPage /> },
   {
     element: <RequireRole role="teacher" />,
-    children: [{ path: '/teacher', element: <TeacherDashboard /> }],
+    children: [
+      { path: '/teacher', lazy: teacher('HomePage') },
+      { path: '/teacher/exams', lazy: teacher('ExamsPage') },
+      { path: '/teacher/exams/new', lazy: teacher('NewExamPage') },
+      {
+        path: '/teacher/exams/:examId',
+        lazy: teacher('ExamRoute'),
+        children: [
+          { index: true, lazy: teacher('ExamIndex') },
+          { path: 'setup', lazy: teacher('SetupPage') },
+          { path: 'live', lazy: teacher('LivePage') },
+          { path: 'results', lazy: teacher('ResultsPage') },
+          { path: 'results/:sessionId', lazy: teacher('StudentPage') },
+          { path: 'copy', lazy: teacher('CopyCheckPage') },
+        ],
+      },
+      {
+        path: '/teacher/problems',
+        lazy: coming(
+          'Problems',
+          "Write a problem with your solution and tests, have the model make versions of it, check that each version's solution passes its tests, and approve the ones students may get.",
+        ),
+      },
+      {
+        path: '/teacher/students',
+        lazy: coming(
+          'Students',
+          "Import the class from a CSV file, fix a name or roll number, and reset a student's password.",
+        ),
+      },
+    ],
   },
   {
     element: <RequireRole role="student" />,

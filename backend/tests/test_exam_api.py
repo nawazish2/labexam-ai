@@ -248,6 +248,9 @@ def test_listing_exams(as_teacher, exam, students, sqlite_db):
         4,
         "ended",
     )
+    assert summary["states"] == {"not_started": 4}
+    assert (summary["needs_review"], summary["average"]) == (0, None)
+    assert summary["variants"] == len({s.variant_id for s in stored.sessions})
 
 
 def test_a_problem_in_an_exam_is_locked(as_teacher, exam, students, pool_problem):

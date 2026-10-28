@@ -202,6 +202,8 @@ def test_the_student_sees_marks_and_feedback_only_once_signed_off(
     assert "Both numbers come on one line" not in response.text
     listed = simran.get(exam_path.removesuffix(f"/{live['id']}")).json()[0]
     assert (listed["final_marks"], listed["out_of"]) == (18.33, 20)
+    [summary] = as_teacher.get("/api/exams").json()
+    assert (summary["states"]["finalised"], summary["average"]) == (1, 18.33)
 
 
 def test_marks_are_only_ever_your_own(sign_in, students, exam_path, scored):

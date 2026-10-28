@@ -10,6 +10,9 @@ export interface Health {
   database: Check
   sandbox: Check
   sandbox_version: string | null
+  /** no_model: Ollama runs but the model isn't pulled */
+  ollama: 'ok' | 'no_model' | 'down'
+  ollama_model: string
 }
 
 export type Role = 'teacher' | 'student'
@@ -47,7 +50,7 @@ async function reason(response: Response): Promise<string> {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -74,6 +77,10 @@ export function apiPost<T>(path: string, body?: unknown): Promise<T> {
 
 export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return request<T>('PUT', path, body)
+}
+
+export function apiDelete(path: string): Promise<void> {
+  return request<void>('DELETE', path)
 }
 
 /** The page's own server, for a WebSocket under /api: ws:// or wss:// like the page itself. */
