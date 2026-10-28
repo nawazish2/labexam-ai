@@ -17,6 +17,8 @@ x-backend-env: &backend-env
   # model is downloaded once into /data/models
   AUDIO_DIR: /data/audio
   HF_HOME: /data/models
+  # The AI-code detector's files, copied into detector/model/ (see detector/README.md)
+  DETECTOR_DIR: /detector
   WHISPER_MODEL: ${WHISPER_MODEL:-small}
 
 # Docker Desktop and OrbStack know host.docker.internal already; Linux needs this line
@@ -55,6 +57,7 @@ services:
     extra_hosts: *host
     volumes:
       - data:/data
+      - ./detector/model:/detector:ro
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -76,6 +79,7 @@ services:
     extra_hosts: *host
     volumes:
       - data:/data
+      - ./detector/model:/detector:ro
     depends_on:
       # The API creates the tables (alembic upgrade head) before it reports healthy
       api:

@@ -46,6 +46,11 @@ export interface Seat {
   needs_review: number
   focus_lost: number
   pastes: number
+  /** The AI-code detector's score, 0 to 1, and whether it reaches the model's threshold */
+  ai_score: number | null
+  ai_flagged: boolean | null
+  /** The closest copy-check match, 0 to 1; null until the check has run */
+  copy_match: number | null
 }
 
 export interface Exam {
@@ -607,6 +612,25 @@ export function useLiveExam(examId: number) {
   }, [examId, queryClient])
 
   return { connected, offset, activity }
+}
+
+/** A copy-check match this close is mentioned next to the student, as on the Copy check tab */
+export const COPY_HINT = 0.5
+
+/** 87 % */
+export function percent(value: number) {
+  return `${Math.round(value * 100)} %`
+}
+
+/** The hints worth a chip next to a student: pastes, leaving the window, a flagged detector
+ * score and a close copy-check match. Hints only; they never change marks. */
+export function hintChips(seat: Seat): string[] {
+  const chips: string[] = []
+  if (seat.pastes > 0) chips.push(seat.pastes === 1 ? '1 paste' : `${seat.pastes} pastes`)
+  if (seat.focus_lost > 0) chips.push(`left ${seat.focus_lost}×`)
+  if (seat.ai_flagged && seat.ai_score !== null) chips.push(`AI-like ${percent(seat.ai_score)}`)
+  if (seat.copy_match !== null && seat.copy_match >= COPY_HINT) chips.push(`copy ${percent(seat.copy_match)}`)
+  return chips
 }
 
 /** Seats in reading order: row by row, left to right. */

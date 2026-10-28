@@ -13,6 +13,8 @@ export interface Health {
   /** no_model: Ollama runs but the model isn't pulled */
   ollama: 'ok' | 'no_model' | 'down'
   ollama_model: string
+  /** The AI-code detector's files are in place; off just means no hint */
+  detector: 'ok' | 'off'
 }
 
 export type Role = 'teacher' | 'student'

@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, Cpu, Database, Server } from 'lucide-react'
+import { Box, Cpu, Database, ScanSearch, Server } from 'lucide-react'
 
 import { Pill } from '@/components/Pill'
 import { Panel } from '@/components/Surface'
 import { apiGet, type Health } from '@/lib/api'
 import { clockTime } from '@/lib/format'
 
-type Status = 'ok' | 'down' | 'no_model' | 'unknown'
+type Status = 'ok' | 'down' | 'no_model' | 'off' | 'unknown'
 
 const LABELS: Record<Status, { text: string; tone: 'green' | 'red' | 'orange' | 'grey' }> = {
   ok: { text: 'Running', tone: 'green' },
   down: { text: 'Down', tone: 'red' },
   no_model: { text: 'Model missing', tone: 'orange' },
+  off: { text: 'Not installed', tone: 'grey' },
   unknown: { text: 'Unreachable', tone: 'red' },
 }
 
@@ -34,6 +35,7 @@ export function HealthCard() {
       status: data?.sandbox ?? 'unknown',
     },
     { icon: Cpu, name: 'AI model', detail: data?.ollama_model ?? 'Ollama', status: data?.ollama ?? 'unknown' },
+    { icon: ScanSearch, name: 'AI-code detector', detail: 'hints only', status: data?.detector ?? 'unknown' },
   ]
   return (
     <Panel aria-label="System">

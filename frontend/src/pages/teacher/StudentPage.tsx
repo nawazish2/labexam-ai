@@ -14,8 +14,10 @@ import { clockTime, initials, marks } from '@/lib/format'
 import { LANGUAGE_NAMES, VERDICTS, VIVA_KINDS } from '@/lib/student'
 import {
   bySeat,
+  COPY_HINT,
   LOOKS,
   needsWhat,
+  percent,
   type Review,
   type ReviewQuestion,
   type Seat,
@@ -588,6 +590,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
 }
 
 function HintsCard({ seat, detail }: { seat: Seat; detail?: SessionDetail }) {
+  const { exam } = useExamContext()
   const pastes = detail?.events.filter((event) => event.kind === 'paste') ?? []
   const chars = pastes.reduce((sum, event) => sum + (event.chars ?? 0), 0)
   const rows: [string, string][] = [
@@ -598,7 +601,22 @@ function HintsCard({ seat, detail }: { seat: Seat; detail?: SessionDetail }) {
         : 'never',
     ],
     ['Left the window', seat.focus_lost ? `${seat.focus_lost} ${seat.focus_lost === 1 ? 'time' : 'times'}` : 'never'],
-    ['Copy check', 'after the exam'],
+    [
+      'AI-code detector',
+      seat.ai_score === null
+        ? seat.answer
+          ? 'no score'
+          : 'no answer'
+        : `${percent(seat.ai_score)}${seat.ai_flagged ? ' · above its line' : ''}`,
+    ],
+    [
+      'Copy check',
+      seat.copy_match === null
+        ? 'after the exam'
+        : seat.copy_match >= COPY_HINT
+          ? `closest match ${percent(seat.copy_match)}`
+          : 'no close match',
+    ],
   ]
   return (
     <Panel aria-label="Hints" className="flex flex-col gap-2.5 p-[22px]">
@@ -611,6 +629,11 @@ function HintsCard({ seat, detail }: { seat: Seat; detail?: SessionDetail }) {
           <span className="rounded-full bg-g1 px-2 py-0.5 text-xs">{value}</span>
         </div>
       ))}
+      {seat.copy_match !== null && seat.copy_match >= COPY_HINT && (
+        <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="text-13 font-medium text-link hover:underline">
+          Read the close pair side by side
+        </Link>
+      )}
     </Panel>
   )
 }

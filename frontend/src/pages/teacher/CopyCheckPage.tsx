@@ -15,6 +15,7 @@ import {
   type CopyPair,
   type CopySide,
   type Exam,
+  percent,
   useCopyCheck,
   useRunCopyCheck,
   version,
@@ -290,10 +291,6 @@ function pairFacts(exam: Exam, pair: CopyPair): string {
     facts.push(`${viva(first)}; ${viva(second)}.`)
   }
   return facts.join(' ')
-}
-
-function percent(value: number) {
-  return `${Math.round(value * 100)} %`
 }
 
 /** How alike a pair is, as a ring that fills up */

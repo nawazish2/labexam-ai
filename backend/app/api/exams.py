@@ -15,12 +15,15 @@ from app.api.problems import Db, LanguageName, Title, get_problem
 from app.auth import Teacher
 from app.models import (
     CodeSnapshot,
+    CopyCheck,
+    CopyCheckStatus,
     Exam,
     ExamSession,
     IntegrityEvent,
     Problem,
     Role,
     SessionState,
+    SimilarityPair,
     SubmissionStatus,
     User,
     Variant,
@@ -105,6 +108,12 @@ class SessionOut(BaseModel):
     # Hints for the teacher; they never change marks
     focus_lost: int
     pastes: int
+    # The AI-code detector's score for the answer, 0 to 1, and whether it reaches the model's
+    # threshold; empty without an answer or a detector
+    ai_score: float | None
+    ai_flagged: bool | None
+    # The closest copy-check match, 0 when no pair reaches 30 %; empty until the check has run
+    copy_match: float | None
 
 
 class ExamOut(BaseModel):
@@ -193,8 +202,34 @@ def marks_out(session: ExamSession) -> MarksOut:
     )
 
 
-def session_fields(session: ExamSession, hints: Counter[tuple[int, str]]) -> dict:
+def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
+    """Each student's closest copy-check match by session, or None until the check is done."""
+    check = db.scalar(
+        select(CopyCheck).where(
+            CopyCheck.exam_id == exam.id, CopyCheck.status == CopyCheckStatus.done
+        )
+    )
+    if check is None:
+        return None
+    closest: dict[int, float] = {}
+    pairs = db.execute(
+        select(SimilarityPair.first_id, SimilarityPair.second_id, SimilarityPair.similarity).where(
+            SimilarityPair.check_id == check.id
+        )
+    )
+    for first, second, similarity in pairs:
+        for session_id in (first, second):
+            closest[session_id] = max(closest.get(session_id, 0), similarity)
+    return closest
+
+
+def session_fields(
+    session: ExamSession,
+    hints: Counter[tuple[int, str]],
+    closest: dict[int, float] | None,
+) -> dict:
     answer = session.submission
+    detection = answer.detection if answer else None
     return {
         "id": session.id,
         "student_id": session.student_id,
@@ -224,12 +259,16 @@ def session_fields(session: ExamSession, hints: Counter[tuple[int, str]]) -> dic
         "needs_review": sum(question.needs_review for question in session.viva),
         "focus_lost": hints[(session.id, "focus_lost")],
         "pastes": hints[(session.id, "paste")],
+        "ai_score": detection.score if detection else None,
+        "ai_flagged": detection.flagged if detection else None,
+        "copy_match": None if closest is None else closest.get(session.id, 0),
     }
 
 
 def exam_out(db: Session, exam: Exam) -> ExamOut:
     now = utcnow()
     hints = hint_counts(db, [session.id for session in exam.sessions])
+    closest = closest_matches(db, exam)
     return ExamOut(
         id=exam.id,
         title=exam.title,
@@ -246,7 +285,9 @@ def exam_out(db: Session, exam: Exam) -> ExamOut:
         started_at=exam.started_at,
         ends_at=exam.ends_at,
         now=now,
-        sessions=[SessionOut(**session_fields(session, hints)) for session in exam.sessions],
+        sessions=[
+            SessionOut(**session_fields(session, hints, closest)) for session in exam.sessions
+        ],
     )
 
 
@@ -510,7 +551,8 @@ def extend_exam(exam_id: int, body: Minutes, teacher: Teacher, db: Db) -> ExamOu
 @router.get("/{exam_id}/sessions/{session_id}")
 def read_session(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> SessionDetail:
     """One student: their latest code, how it grew, and what the exam page noticed."""
-    session = get_session(get_exam(db, exam_id), session_id)
+    exam = get_exam(db, exam_id)
+    session = get_session(exam, session_id)
     events = db.scalars(
         select(IntegrityEvent)
         .where(IntegrityEvent.session_id == session.id)
@@ -522,7 +564,7 @@ def read_session(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> Ses
         .order_by(CodeSnapshot.id)
     ).all()
     return SessionDetail(
-        **session_fields(session, hint_counts(db, [session.id])),
+        **session_fields(session, hint_counts(db, [session.id]), closest_matches(db, exam)),
         language=session.language,
         code=session.code,
         events=[EventOut.model_validate(event, from_attributes=True) for event in events],

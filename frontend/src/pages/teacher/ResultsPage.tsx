@@ -13,6 +13,7 @@ import { clockTime, dayMonth, marks } from '@/lib/format'
 import {
   bySeat,
   type Exam,
+  hintChips,
   LOOKS,
   needsWhat,
   type Seat,
@@ -187,9 +188,10 @@ function Row({ seat, look, exam }: { seat: Seat; look: SeatLook; exam: Exam }) {
       </td>
       <td className="px-3.5">
         <span className="flex flex-wrap gap-1.5">
-          {seat.pastes > 0 && <HintChip>{seat.pastes === 1 ? '1 paste' : `${seat.pastes} pastes`}</HintChip>}
-          {seat.focus_lost > 0 && <HintChip>left {seat.focus_lost}×</HintChip>}
-          {!seat.pastes && !seat.focus_lost && <span className="text-tx3">–</span>}
+          {hintChips(seat).map((chip) => (
+            <HintChip key={chip}>{chip}</HintChip>
+          ))}
+          {!hintChips(seat).length && <span className="text-tx3">–</span>}
         </span>
       </td>
       <td className="py-2.5 pr-[22px] text-right">
@@ -225,7 +227,7 @@ function Spread({ totals, outOf }: { totals: number[]; outOf: number }) {
 }
 
 function downloadCsv(exam: Exam) {
-  const header = ['Seat', 'Roll no', 'Name', 'Version', 'Tests', 'Viva', 'Total', 'Out of', 'Status', 'Pastes', 'Left window']
+  const header = ['Seat', 'Roll no', 'Name', 'Version', 'Tests', 'Viva', 'Total', 'Out of', 'Status', 'Pastes', 'Left window', 'AI score', 'Copy match']
   const rows = [...exam.sessions].sort(bySeat).map((seat) => {
     const look = seatLook(seat)
     return [
@@ -240,6 +242,8 @@ function downloadCsv(exam: Exam) {
       look === 'needs_you' ? needsWhat(seat) : LOOKS[look].name,
       seat.pastes,
       seat.focus_lost,
+      seat.ai_score ?? '',
+      seat.copy_match ?? '',
     ]
   })
   const cell = (value: string | number) => {

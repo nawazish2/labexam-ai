@@ -15,11 +15,12 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import grading, viva
+from app import grading, jobs, viva
 from app.models import (
     CodeSnapshot,
     Exam,
     ExamSession,
+    JobKind,
     Problem,
     SessionState,
     SubmissionKind,
@@ -159,6 +160,8 @@ def hand_in(db: Session, session: ExamSession, now: datetime, *, auto: bool = Fa
             session.language,
             session.code,
         )
+        # A hint for the teacher, scored if the AI-code detector is installed (app/detector.py)
+        jobs.enqueue(db, JobKind.detect, session.submission.id)
     session.state = SessionState.submitted
     session.submitted_at = now
     session.auto_submitted = auto

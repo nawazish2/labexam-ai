@@ -1,4 +1,4 @@
-import { AppWindow, ArrowRight, ClipboardPaste, LayoutGrid, List, Loader2, WifiOff } from 'lucide-react'
+import { AppWindow, ArrowRight, ClipboardPaste, LayoutGrid, List, Loader2, ScanSearch, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -15,8 +15,10 @@ import {
   aisleAfter,
   bySeat,
   examActions,
+  hintChips,
   LOOKS,
   needsWhat,
+  percent,
   rowLetter,
   type Seat,
   type SeatLook,
@@ -433,7 +435,7 @@ function SeatMeta({ seat, look, testMarks }: { seat: Seat; look: SeatLook; testM
 
 /** Pastes and leaving the window, as small grey counts: hints for the teacher, never marks. */
 function Hints({ seat }: { seat: Seat }) {
-  if (!seat.pastes && !seat.focus_lost) return null
+  if (!seat.pastes && !seat.focus_lost && !seat.ai_flagged) return null
   return (
     <span className="mono ml-auto flex items-center gap-2 text-cap text-tx3" title="Hints only, never marks">
       {seat.pastes > 0 && (
@@ -446,6 +448,12 @@ function Hints({ seat }: { seat: Seat }) {
         <span className="flex items-center gap-[3px]" aria-label={`Left the window ${seat.focus_lost} times`}>
           <AppWindow className="size-[11px]" />
           {seat.focus_lost}
+        </span>
+      )}
+      {seat.ai_flagged && seat.ai_score !== null && (
+        <span className="flex items-center gap-[3px]" aria-label={`The AI-code detector gives ${percent(seat.ai_score)}`}>
+          <ScanSearch className="size-[11px]" />
+          {Math.round(seat.ai_score * 100)}
         </span>
       )}
     </span>
@@ -566,12 +574,13 @@ function Selected({ seat }: { seat: Seat }) {
           </span>
         ) : null}
       </div>
-      {(seat.pastes > 0 || seat.focus_lost > 0) && (
+      {hintChips(seat).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-tx3">
-          {seat.pastes > 0 && <Pill tone="grey">{seat.pastes === 1 ? '1 paste' : `${seat.pastes} pastes`}</Pill>}
-          {seat.focus_lost > 0 && (
-            <Pill tone="grey">left the window {seat.focus_lost}×</Pill>
-          )}
+          {hintChips(seat).map((chip) => (
+            <Pill key={chip} tone="grey">
+              {chip}
+            </Pill>
+          ))}
           hints only, not counted
         </div>
       )}

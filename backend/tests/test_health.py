@@ -36,6 +36,7 @@ def test_health_ok(client, sqlite_db):
         "sandbox_version": "v1.13.3",
         "ollama": "ok",
         "ollama_model": "fake-coder",
+        "detector": "off",
     }
 
 
