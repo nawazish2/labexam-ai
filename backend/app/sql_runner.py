@@ -18,6 +18,17 @@ import sys
 ORDER_BY = re.compile(r"\border\s+by\b", re.IGNORECASE)
 # Strings and comments, removed before looking for ORDER BY
 NOISE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|--[^\n]*|/\*[\s\S]*?\*/")
+INNERMOST = re.compile(r"\([^()]*\)")
+
+
+def ordered(statement: str) -> bool:
+    """Whether the statement orders its own rows: an ORDER BY in a subquery or a window
+    function, inside brackets, says nothing about the order of the result."""
+    text = NOISE.sub(" ", statement)
+    while True:  # brackets removed from the innermost out, so only the outer query is left
+        text, removed = INNERMOST.subn(" ", text)
+        if not removed:
+            return bool(ORDER_BY.search(text))
 
 
 def statements(script: str) -> list[str]:
@@ -58,7 +69,7 @@ def run(setup: str, query: str) -> list[str]:
         if cursor.description is None:
             continue
         rows = [" | ".join(cell(value) for value in row) for row in cursor.fetchall()]
-        if not ORDER_BY.search(NOISE.sub(" ", statement)):
+        if not ordered(statement):
             rows.sort()
         lines += rows
     db.close()

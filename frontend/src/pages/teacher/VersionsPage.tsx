@@ -18,6 +18,7 @@ import {
   POOL_TARGET,
   type Problem,
   sizeChange,
+  SOLUTION_LANGUAGES,
   useGeneration,
   useProblem,
   useProblemActions,
@@ -498,6 +499,8 @@ function VersionEditor({
   const actions = useProblemActions(problem.id)
   const original = problem.variants.find((item) => item.number === 0)!
   const start = variant ?? original
+  // A version of an SQL problem is SQL too, and a version of any other problem isn't
+  const languages = SOLUTION_LANGUAGES.filter((option) => (option === 'sql') === (original.solution_language === 'sql'))
   const [form, setForm] = useState<VariantIn>(() => ({
     title: variant ? variant.title : '',
     statement: start.statement,
@@ -562,6 +565,7 @@ function VersionEditor({
       <SolutionCard
         title="Its solution"
         language={form.solution_language}
+        languages={languages}
         solution={form.solution}
         onChange={({ language, solution }) =>
           set({

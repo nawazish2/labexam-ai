@@ -461,6 +461,7 @@ def start_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
     not_started(exam, "start it again")
     if not exam.sessions:
         raise HTTPException(status.HTTP_409_CONFLICT, "Seat the students first.")
+    check_languages(exam.problem, exam.languages)
     # The problem's tests or the teacher's approvals may have changed since the seating
     pool = {variant.id for variant in exams.variant_pool(db, exam.problem)}
     unusable = {s.variant for s in exam.sessions if s.variant_id not in pool}
