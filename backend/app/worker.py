@@ -1,9 +1,10 @@
 """The background worker: runs slow jobs outside the API, a few at a time. Jobs run in lanes:
 three threads grade, and one thread does the work that needs the language model (viva
 questions and scores first, then variants), because Ollama on a laptop answers one request at a
-time and a long generation must never hold up grading. Transcription and the copy check have a
-thread each. It also hands in the code of students whose time is up (app.exams.submit_overdue),
-and queues the copy check of each exam once everyone has handed in (app.copycheck.queue_finished).
+time and a long generation must never hold up grading. Transcription, the copy check and the
+AI-code detector have a thread each. It also hands in the code of students whose time is up
+(app.exams.submit_overdue), and queues the copy check of each exam once everyone has handed in
+(app.copycheck.queue_finished).
 
     python -m app.worker
 
@@ -21,7 +22,7 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import copycheck, exams, grading, jobs, speech, variants, viva
+from app import copycheck, detector, exams, grading, jobs, speech, variants, viva
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
 from app.models import JobKind
@@ -36,6 +37,8 @@ LANES = {
     "speech": ((JobKind.transcribe,), 1),
     # JPlag, a Java program that wants a few hundred MB for a moment after each exam
     "copy": ((JobKind.copy_check,), 1),
+    # The AI-code detector, a small classifier on the CPU
+    "detector": ((JobKind.detect,), 1),
 }
 POLL_SECONDS = 0.5
 # How often to look for students past their deadline
@@ -63,6 +66,7 @@ def tasks(
     sandbox: SandboxClient,
     llm: LLMClient | None = None,
     transcriber: speech.Transcriber | None = None,
+    scorer: Callable[[], detector.Scorer | None] = detector.current,
 ) -> dict[JobKind, Task]:
     llm = llm or LLMClient()
     return {
@@ -93,6 +97,12 @@ def tasks(
         ),
         JobKind.copy_check: Task(
             copycheck.run, copycheck.gave_up, "Something went wrong while comparing the answers."
+        ),
+        # Without a score the page shows no hint, which is all a failure needs
+        JobKind.detect: Task(
+            lambda db, submission_id: detector.detect(db, submission_id, scorer()),
+            nothing_to_mark,
+            "Something went wrong while running the AI-code detector.",
         ),
     }
 

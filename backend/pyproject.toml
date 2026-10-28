@@ -12,14 +12,18 @@ dependencies = [
     "faster-whisper>=1.1",
     "httpx>=0.28.1",
     "lizard>=1.24.3",
+    "numpy>=2",
+    "onnxruntime>=1.20",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.16.1",
     "pyjwt>=2.15.1",
     "sqlalchemy>=2.1.6",
+    "tokenizers>=0.20",
 ]
 
 [dependency-groups]
 dev = [
+    "onnx>=1.17",
     "pytest>=9.1.1",
     "ruff>=0.17.2",
 ]
