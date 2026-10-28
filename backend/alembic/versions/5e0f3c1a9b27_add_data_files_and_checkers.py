@@ -31,9 +31,12 @@ def upgrade() -> None:
         sa.UniqueConstraint("problem_id", "name"),
     )
     op.add_column(
-        "problems", sa.Column("checker", sa.String(length=10), server_default="exact", nullable=False)
+        "problems",
+        sa.Column("checker", sa.String(length=10), server_default="exact", nullable=False),
     )
-    op.add_column("problems", sa.Column("tolerance", sa.Float(), server_default="0", nullable=False))
+    op.add_column(
+        "problems", sa.Column("tolerance", sa.Float(), server_default="0", nullable=False)
+    )
 
 
 def downgrade() -> None:
