@@ -164,7 +164,7 @@ export function TestsEditor({
         <Button
           variant="light"
           size="sm"
-          disabled={tests.length >= 50}
+          disabled={tests.length >= 50 || fill.isPending}
           onClick={() => onChange([...tests, { input: '', expected_output: '', sample: false }])}
         >
           <Plus />
@@ -176,7 +176,8 @@ export function TestsEditor({
           {fillError}
         </p>
       )}
-      <div className="overflow-x-auto">
+      {/* Locked while outputs are filled, so the answer can't overwrite edits made meanwhile */}
+      <fieldset disabled={fill.isPending} className="min-w-0 overflow-x-auto disabled:opacity-60">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="border-y border-line text-left text-xs text-tx3">
@@ -257,7 +258,7 @@ export function TestsEditor({
             ))}
           </tbody>
         </table>
-      </div>
+      </fieldset>
       <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
         {sql
           ? 'Each test is its own database. Rows print one per line with values split by " | ", sorted unless the query has ORDER BY. Samples are shown to students; only hidden tests give marks.'
