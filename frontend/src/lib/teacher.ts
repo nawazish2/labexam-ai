@@ -381,6 +381,32 @@ export function useReview(examId: number, sessionId: number, live: boolean) {
   })
 }
 
+/**
+ * Keeps one student's code, activity and review in step with their seat. The live socket only
+ * refreshes the exam, so when the seat changes (a save, a hand-in, a graded answer, a finished
+ * viva, a new hint) this reloads the rest of what the one-student page shows.
+ */
+export function useFollowSeat(examId: number, seat: Seat) {
+  const queryClient = useQueryClient()
+  const shape = JSON.stringify([
+    seat.state,
+    seat.saved_at,
+    seat.submitted_at,
+    seat.answer?.status,
+    seat.needs_review,
+    seat.marks,
+    seat.pastes,
+    seat.focus_lost,
+  ])
+  const last = useRef(shape)
+  useEffect(() => {
+    if (last.current === shape) return
+    last.current = shape
+    queryClient.invalidateQueries({ queryKey: sessionKey(examId, seat.id) })
+    queryClient.invalidateQueries({ queryKey: reviewKey(examId, seat.id) })
+  }, [examId, seat.id, shape, queryClient])
+}
+
 /** Scoring, test marks, ending a viva, sign-off and reopening; each answers with the review. */
 export function useReviewActions(examId: number, sessionId: number) {
   const queryClient = useQueryClient()
