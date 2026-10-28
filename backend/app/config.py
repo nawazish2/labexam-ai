@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     audio_dir: str = "audio"
     # The copy checker, a Java program (see app/copycheck.py and backend/Dockerfile)
     jplag_jar: str = "/opt/jplag/jplag.jar"
+    # The AI-code detector's model.onnx, tokenizer.json and detector.json (see app/detector.py)
+    detector_dir: str = "models/detector"
     # Signs the login cookie. The default only suits development: set JWT_SECRET in .env to the
     # output of `openssl rand -hex 32` before the team trial, or anyone could forge a login.
     jwt_secret: str = DEV_JWT_SECRET

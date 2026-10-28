@@ -190,6 +190,9 @@ class Submission(Base):
     graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     variant: Mapped[Variant] = relationship()
+    detection: Mapped["DetectorScore | None"] = relationship(
+        back_populates="submission", cascade="all, delete-orphan"
+    )
     results: Mapped[list["JudgeResult"]] = relationship(
         back_populates="submission",
         cascade="all, delete-orphan",
@@ -241,6 +244,7 @@ class JobKind(enum.StrEnum):
     score_viva = "score_viva"  # subject: the exam session
     transcribe = "transcribe"  # subject: the viva question with a spoken answer
     copy_check = "copy_check"  # subject: the exam's copy check
+    detect = "detect"  # subject: the answer (submission) the AI-code detector scores
 
 
 class JobStatus(enum.StrEnum):
@@ -550,3 +554,27 @@ class SimilarityPair(Base):
     check: Mapped[CopyCheck] = relationship(back_populates="pairs")
     first: Mapped[ExamSession] = relationship(foreign_keys=[first_id])
     second: Mapped[ExamSession] = relationship(foreign_keys=[second_id])
+
+
+class DetectorScore(Base):
+    """The AI-code detector's view of one answer (see app/detector.py): the calibrated chance
+    it was written by an AI. A hint for the teacher and the viva; it never changes marks."""
+
+    __tablename__ = "detector_scores"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    submission_id: Mapped[int] = mapped_column(
+        ForeignKey("submissions.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    # 0 to 1, and the threshold the model came with (set for at most 5 % false flags)
+    score: Mapped[float] = mapped_column(Float)
+    threshold: Mapped[float] = mapped_column(Float)
+    # Which model gave it, so scores from a retrained model can be told apart
+    model: Mapped[str] = mapped_column(String(100))
+    scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    submission: Mapped[Submission] = relationship(back_populates="detection")
+
+    @property
+    def flagged(self) -> bool:
+        return self.score >= self.threshold

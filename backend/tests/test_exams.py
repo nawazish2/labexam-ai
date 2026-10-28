@@ -172,9 +172,9 @@ def test_the_deadline_hands_in_whoever_is_still_coding(sqlite_db, exam):
     # Never started: left for the teacher to see as absent
     assert absent.state == SessionState.not_started
     assert done.auto_submitted is False
-    # Grading and viva questions for the one answer handed in
+    # Grading, viva questions and the detector for the one answer handed in
     added = sqlite_db.scalars(select(Job.kind).where(Job.id > graded_before[-1].id)).all()
-    assert sorted(added) == [JobKind.grade, JobKind.viva_questions]
+    assert sorted(added) == [JobKind.detect, JobKind.grade, JobKind.viva_questions]
     assert exams.submit_overdue(sqlite_db, now) == 0
 
 
