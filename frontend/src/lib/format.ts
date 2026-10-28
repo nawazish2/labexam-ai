@@ -14,6 +14,18 @@ export function dayMonth(iso: string | Date): string {
   return day.format(new Date(iso))
 }
 
+/** Today, or 27 October */
+export function dayOrToday(iso: string | Date): string {
+  const date = new Date(iso)
+  return date.toDateString() === new Date().toDateString() ? 'Today' : day.format(date)
+}
+
+/** 10:58 today, or 27 October */
+export function whenSaved(iso: string | Date): string {
+  const date = new Date(iso)
+  return date.toDateString() === new Date().toDateString() ? time.format(date) : day.format(date)
+}
+
 /** Tuesday, 27 October */
 export function longDate(iso: string | Date): string {
   return weekday.format(new Date(iso))

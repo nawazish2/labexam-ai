@@ -43,6 +43,13 @@ async function reason(response: Response): Promise<string> {
     if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
       return body.detail
     }
+    // A request the schema refused: FastAPI lists what is wrong; the first item is enough
+    if (body && typeof body === 'object' && 'detail' in body && Array.isArray(body.detail)) {
+      const first: unknown = body.detail[0]
+      if (first && typeof first === 'object' && 'msg' in first && typeof first.msg === 'string') {
+        return first.msg.replace(/^Value error, /, '')
+      }
+    }
   } catch {
     // Not JSON, for example a proxy error page
   }
@@ -50,7 +57,7 @@ async function reason(response: Response): Promise<string> {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -77,6 +84,10 @@ export function apiPost<T>(path: string, body?: unknown): Promise<T> {
 
 export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return request<T>('PUT', path, body)
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>('PATCH', path, body)
 }
 
 export function apiDelete(path: string): Promise<void> {

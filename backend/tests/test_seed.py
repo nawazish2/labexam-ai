@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 
 from app import exams, seed
 from app.auth import find_user
-from app.models import Exam, ExamSession, Problem, Role, SessionState, User
+from app.models import Exam, ExamSession, Job, Problem, Role, SessionState, User
 from app.security import verify_password
 from tests.fakes import FakeSandbox
 
@@ -25,6 +25,8 @@ def test_load_seats_every_student_in_a_running_exam(sqlite_db):
     assert student.role == Role.student
     assert verify_password(password, student.password_hash)
     assert verify_password(password, find_user(sqlite_db, seed.TEACHER_EMAIL).password_hash)
+    # The solution checks ran here, so none is left for the worker to grade a second time
+    assert count(sqlite_db, Job) == 0
 
 
 def test_load_again_replaces_the_last_run(sqlite_db):

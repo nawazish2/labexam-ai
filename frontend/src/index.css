@@ -70,6 +70,8 @@
 
   --animate-breathe: breathe 2.4s ease-in-out infinite;
   --animate-ring: ring 2.6s ease-out infinite;
+  /* A bar that slides along while the model works and nobody knows how long it takes */
+  --animate-slide: slide 1.6s ease-in-out infinite;
 
   @keyframes breathe {
     0%,
@@ -78,6 +80,14 @@
     }
     50% {
       opacity: 1;
+    }
+  }
+  @keyframes slide {
+    0% {
+      left: -33%;
+    }
+    100% {
+      left: 100%;
     }
   }
   @keyframes ring {
