@@ -33,6 +33,9 @@ FIT = "import pandas as pd\nprint(round(pd.read_csv('marks.csv').corr().iloc[0, 
         ("0.89", "0.9", "at_least", 0.02, True),
         ("nan", "0.9", "at_least", 0.5, False),
         ("2", "2.0", "close", 0, True),
+        ("1000000000999", "1000000000000", "close", 0.01, False),
+        ("999999999001", "1000000000000", "at_least", 0, False),
+        ("0.30000000000000004", "0.3", "close", 0, True),
     ],
 )
 def test_checkers(actual, expected, checker, tolerance, same):
@@ -198,6 +201,8 @@ def test_versions_of_a_problem_with_data_take_outputs_from_their_solution(sqlite
     ]
     assert sandbox.calls[0]["files"] == {"marks.csv": MARKS}
     assert "marks.csv, first lines:\nhours,marks" in llm.prompts[0]
+    # The instructions are the data ones: libraries allowed, outputs from the solution
+    assert "numpy, pandas and scikit-learn" in llm.systems[0]
 
 
 def test_a_version_whose_solution_fails_on_the_data_is_rejected(sqlite_db, variant):

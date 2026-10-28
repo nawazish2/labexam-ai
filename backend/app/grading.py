@@ -63,8 +63,9 @@ def same_token(got: str, want: str, checker: Checker, tolerance: float) -> bool:
     actual = number(got)
     if expected is None or actual is None:
         return got == want  # words are always compared exactly
-    # A little slack, so a tolerance of 0.01 takes 0.96 for 0.97 despite float rounding
-    slack = tolerance + 1e-9 * max(1, abs(expected))
+    # Room for float rounding only, so a tolerance of 0.01 takes 0.96 for 0.97: a few units
+    # in the last place of the numbers compared, never more than the values can show
+    slack = tolerance + 4 * math.ulp(max(abs(actual), abs(expected), tolerance))
     if checker == "close":
         return abs(actual - expected) <= slack
     return actual >= expected - slack
