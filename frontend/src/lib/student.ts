@@ -17,7 +17,7 @@ export type Verdict =
   | 'memory_limit'
   | 'output_limit'
   | 'runtime_error'
-export type Language = 'c' | 'cpp' | 'java' | 'python'
+export type Language = 'c' | 'cpp' | 'java' | 'python' | 'sql'
 export type VivaKind = 'explain' | 'modify' | 'predict' | 'fallback'
 
 export interface Result {
@@ -163,6 +163,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   cpp: 'C++ 17',
   java: 'Java 21',
   python: 'Python 3',
+  sql: 'SQL',
 }
 
 export const FILE_NAMES: Record<Language, string> = {
@@ -170,6 +171,7 @@ export const FILE_NAMES: Record<Language, string> = {
   cpp: 'main.cpp',
   java: 'Main.java',
   python: 'main.py',
+  sql: 'main.sql',
 }
 
 /** What happened on a test, in words */

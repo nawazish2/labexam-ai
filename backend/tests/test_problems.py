@@ -1,9 +1,12 @@
 import pytest
 from sqlalchemy import func, select
 
+from app.api.health import get_sandbox
 from app.auth import SESSION_COOKIE
 from app.grading import grade, submit
+from app.main import app
 from app.models import Job, Role, SubmissionKind, TestCase, User
+from app.sandbox import SandboxError
 from app.security import create_token
 from tests.fakes import FakeSandbox, ran
 
@@ -92,7 +95,11 @@ def test_listing_problems(as_teacher):
     assert problems[0]["id"] == second["id"]
     assert problems[0]["variants"] == 0
     assert problems[0]["check"]["status"] == "checking"
-    assert (problems[0]["hidden_tests"], problems[0]["exams"]) == (2, 0)
+    assert (problems[0]["hidden_tests"], problems[0]["exams"], problems[0]["language"]) == (
+        2,
+        0,
+        "python",
+    )
 
 
 @pytest.mark.parametrize(
@@ -104,7 +111,7 @@ def test_listing_problems(as_teacher):
         ),
         ({"tests": []}, "at least 1 item"),
         ({"title": "   "}, "at least 1 character"),
-        ({"solution_language": "rust"}, "'c', 'cpp', 'java' or 'python'"),
+        ({"solution_language": "rust"}, "'c', 'cpp', 'java', 'python' or 'sql'"),
         ({"time_limit_ms": 60_000}, "less than or equal to 10000"),
     ],
 )
@@ -191,3 +198,26 @@ def test_the_teachers_own_viva_questions_are_kept(as_teacher):
 
     assert problem["viva_fallbacks"] == fallbacks
     assert cleared["viva_fallbacks"] == []
+
+
+def test_a_solution_runs_on_inputs_to_fill_expected_outputs(as_teacher):
+    sandbox = FakeSandbox()
+    app.dependency_overrides[get_sandbox] = lambda: sandbox
+    body = {
+        "solution": "print(sum(...))",
+        "solution_language": "python",
+        "inputs": ["2 3\n", "1 1\n"],
+    }
+
+    done = as_teacher.post("/api/problems/outputs", json=body).json()
+
+    assert done == {
+        "compile_error": None,
+        "outputs": [
+            {"status": "Accepted", "output": "5\n", "stderr": ""},
+            {"status": "Accepted", "output": "2\n", "stderr": ""},
+        ],
+    }
+    assert sandbox.calls[0]["inputs"] == ["2 3\n", "1 1\n"]
+    sandbox.error = SandboxError("down")
+    assert as_teacher.post("/api/problems/outputs", json=body).status_code == 503

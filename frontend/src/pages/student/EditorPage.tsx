@@ -42,6 +42,7 @@ const TEMPLATES: Record<Language, string> = {
   java:
     'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        \n    }\n}\n',
   python: '',
+  sql: '',
 }
 
 const template = (language: Language) => TEMPLATES[language]
@@ -166,7 +167,9 @@ export function EditorPage({
       </ExamHeader>
 
       <div className="flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
-        {exam.question && <QuestionPanel question={exam.question} lastRun={sample.last} />}
+        {exam.question && (
+          <QuestionPanel question={exam.question} lastRun={sample.last} sql={exam.languages.includes('sql')} />
+        )}
 
         <Panel className="flex min-h-[480px] min-w-0 grow flex-col overflow-hidden">
           <div className="flex h-[46px] shrink-0 items-end gap-0.5 border-b border-line bg-g2 px-2.5">

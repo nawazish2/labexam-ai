@@ -38,7 +38,7 @@ from app.sandbox import SandboxClient, SandboxError
 WAIT = timedelta(seconds=60)
 MAX_ANSWER = 4000
 FULL_SCORE = 2
-LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3"}
+LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
 PREDICT_TEXT = "What exactly does your program print for this input?"
 # When the teacher wrote none for the problem
 GENERAL_FALLBACKS = [
