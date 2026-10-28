@@ -570,7 +570,11 @@ function VersionEditor({
           })
         }
       />
-      <TestsEditor tests={form.tests} onChange={(tests) => set({ tests })} />
+      <TestsEditor
+        tests={form.tests}
+        onChange={(tests) => set({ tests })}
+        solution={{ ...form, time_limit_ms: problem.time_limit_ms, memory_limit_mb: problem.memory_limit_mb }}
+      />
     </div>
   )
 }

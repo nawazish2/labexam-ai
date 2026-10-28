@@ -12,6 +12,7 @@ import sys
 from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import httpx
 
@@ -43,6 +44,8 @@ class Language:
     process_limit: int = PROCESS_LIMIT
     # Text in stderr that means the program ran out of memory inside its own runtime
     out_of_memory: str | None = None
+    # Files the run needs next to the student's own, by name
+    support_files: tuple[tuple[str, str], ...] = ()
 
 
 LANGUAGES: dict[str, Language] = {
@@ -85,6 +88,12 @@ LANGUAGES: dict[str, Language] = {
         out_of_memory="java.lang.OutOfMemoryError: Java heap space",
     ),
     "python": Language(source_file="main.py", run_args=["/usr/bin/python3", "main.py"]),
+    # DBMS labs: the query runs on a fresh SQLite database that each test's input creates
+    "sql": Language(
+        source_file="main.sql",
+        run_args=["/usr/bin/python3", "-I", "run_sql.py"],
+        support_files=(("run_sql.py", (Path(__file__).parent / "sql_runner.py").read_text()),),
+    ),
 }
 
 # Comments, strings and char literals, removed before looking for class names and braces
@@ -207,6 +216,7 @@ class SandboxClient:
         """Compile once, then run the program on each input in turn."""
         lang = _prepare(LANGUAGES[language], source, memory_limit_mb)
         copy_in: dict[str, dict[str, str]] = {lang.source_file: {"content": source}}
+        copy_in |= {name: {"content": content} for name, content in lang.support_files}
         cached: list[str] = []
         try:
             if lang.compile_args:
@@ -324,7 +334,10 @@ HELLO = {
     "        Scanner in = new Scanner(System.in);\n"
     "        System.out.println(in.nextInt() + in.nextInt());\n    }\n}\n",
     "python": "a, b = map(int, input().split())\nprint(a + b)\n",
+    "sql": "SELECT a + b FROM t;\n",
 }
+# SQL reads no numbers: its input is the database, so it gets a table of its own
+HELLO_INPUT = {"sql": "CREATE TABLE t (a INT, b INT);\nINSERT INTO t VALUES (2, 3);\n"}
 
 
 def main() -> int:
@@ -332,7 +345,7 @@ def main() -> int:
     print(f"go-judge {client.version()} at {get_settings().sandbox_url}")
     failed = False
     for language, source in HELLO.items():
-        result = client.run(language, source, stdin="2 3\n")
+        result = client.run(language, source, stdin=HELLO_INPUT.get(language, "2 3\n"))
         passed = result.ok and result.stdout.strip() == "5"
         failed |= not passed
         print(

@@ -1,6 +1,6 @@
 // Monaco is bundled with the app instead of loaded from a CDN: in the lab the server is on the
 // local Wi-Fi and the laptops may have no internet at all. Only the editor's own worker is
-// needed, since C, C++, Java and Python are highlighted without a language worker.
+// needed, since C, C++, Java, Python and SQL are highlighted without a language worker.
 
 import { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
@@ -36,7 +36,7 @@ monaco.editor.defineTheme('labexam', {
 export { monaco }
 
 /** Monaco's language id for each lab language */
-export const MONACO_LANGUAGE = { c: 'c', cpp: 'cpp', java: 'java', python: 'python' } as const
+export const MONACO_LANGUAGE = { c: 'c', cpp: 'cpp', java: 'java', python: 'python', sql: 'sql' } as const
 
 export const EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",

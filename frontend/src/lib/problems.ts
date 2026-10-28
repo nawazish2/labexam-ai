@@ -12,7 +12,7 @@ import { type Check, type ProblemSummary, problemsKey } from '@/lib/teacher'
 export const POOL_TARGET = 15
 
 /** The lab's languages, in the order the switch shows them */
-export const SOLUTION_LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c']
+export const SOLUTION_LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c', 'sql']
 
 /** What a new solution starts from in each language */
 export const STARTERS: Record<Language, string> = {
@@ -20,6 +20,7 @@ export const STARTERS: Record<Language, string> = {
   cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n}\n',
   java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        \n    }\n}\n',
   python: 'import sys\n\n\ndef main():\n    data = sys.stdin.read().split()\n    \n\n\nmain()\n',
+  sql: 'SELECT \n',
 }
 
 export interface TestIn {
@@ -131,6 +132,21 @@ export function useGeneration(problemId: number) {
       return generation
     },
     refetchInterval: (query) => (query.state.data && query.state.data.queued + query.state.data.running ? 3000 : false),
+  })
+}
+
+export interface Outputs {
+  compile_error: string | null
+  /** One per input; status is the sandbox's, "Accepted" when the run was clean */
+  outputs: { status: string; output: string; stderr: string }[]
+}
+
+export type SolutionRun = Pick<ProblemIn, 'solution' | 'solution_language' | 'time_limit_ms' | 'memory_limit_mb'>
+
+/** Runs a solution that isn't saved yet on each test's input, to fill in the expected outputs. */
+export function useSolutionOutputs() {
+  return useMutation({
+    mutationFn: (body: SolutionRun & { inputs: string[] }) => apiPost<Outputs>('/problems/outputs', body),
   })
 }
 

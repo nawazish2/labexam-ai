@@ -1,8 +1,8 @@
 // Pieces the problem editor and the version review share: the header with its two tabs, the
 // tests table, the solution editor and the card that shows how the solution did on its tests.
 
-import { Check as CheckIcon, Loader2, Plus, X } from 'lucide-react'
-import { lazy, type ReactNode, Suspense } from 'react'
+import { Check as CheckIcon, Loader2, Play, Plus, X } from 'lucide-react'
+import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { NavLink } from 'react-router'
 
 import { Pill } from '@/components/Pill'
@@ -10,7 +10,17 @@ import { Panel } from '@/components/Surface'
 import { PageTitle } from '@/components/teacher/Bits'
 import { Button } from '@/components/ui/button'
 import { HOME } from '@/lib/auth'
-import { inPool, POOL_TARGET, type Problem, SOLUTION_LANGUAGES, STARTERS, type TestIn, type Variant } from '@/lib/problems'
+import {
+  inPool,
+  POOL_TARGET,
+  type Problem,
+  SOLUTION_LANGUAGES,
+  type SolutionRun,
+  STARTERS,
+  type TestIn,
+  useSolutionOutputs,
+  type Variant,
+} from '@/lib/problems'
 import { type Language, LANGUAGE_NAMES, VERDICTS } from '@/lib/student'
 import { type Check, useSubmission } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
@@ -100,13 +110,37 @@ export function TestsEditor({
   tests,
   onChange,
   verdicts,
+  solution,
 }: {
   tests: TestIn[]
   onChange: (tests: TestIn[]) => void
   /** Each test's tile colour from the last check, when it matches what is shown */
   verdicts?: (boolean | undefined)[]
+  /** The solution as it is in the form, to fill the expected outputs from */
+  solution: SolutionRun
 }) {
   const samples = tests.filter((test) => test.sample).length
+  const sql = solution.solution_language === 'sql'
+  const fill = useSolutionOutputs()
+  const [fillError, setFillError] = useState<string | null>(null)
+  const fillOutputs = () => {
+    setFillError(null)
+    fill.mutate(
+      { ...solution, inputs: tests.map((test) => test.input) },
+      {
+        onSuccess: ({ compile_error, outputs }) => {
+          if (compile_error) return setFillError(`Your solution doesn't compile: ${compile_error}`)
+          // A run that failed keeps the output that was there, and says which test it was
+          const failed = outputs.findIndex((run) => run.status !== 'Accepted')
+          onChange(tests.map((test, i) => (outputs[i]?.status === 'Accepted' ? { ...test, expected_output: outputs[i].output } : test)))
+          if (failed >= 0) {
+            setFillError(`Test ${failed + 1}: ${outputs[failed].stderr.trim() || outputs[failed].status}. Its output is unchanged.`)
+          }
+        },
+        onError: (error) => setFillError(error.message),
+      },
+    )
+  }
   const set = (index: number, change: Partial<TestIn>) =>
     onChange(tests.map((test, i) => (i === index ? { ...test, ...change } : test)))
   return (
@@ -120,6 +154,16 @@ export function TestsEditor({
           variant="light"
           size="sm"
           className="ml-auto"
+          disabled={fill.isPending || !solution.solution.trim()}
+          title="Runs your solution on every input and puts what it prints in Output"
+          onClick={fillOutputs}
+        >
+          {fill.isPending ? <Loader2 className="animate-spin" /> : <Play />}
+          Fill outputs from solution
+        </Button>
+        <Button
+          variant="light"
+          size="sm"
           disabled={tests.length >= 50}
           onClick={() => onChange([...tests, { input: '', expected_output: '', sample: false }])}
         >
@@ -127,13 +171,18 @@ export function TestsEditor({
           Add test
         </Button>
       </div>
+      {fillError && (
+        <p role="alert" className="mx-[22px] mb-3 rounded-lg bg-fail-tint px-3.5 py-2.5 text-13 whitespace-pre-wrap text-fail">
+          {fillError}
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="border-y border-line text-left text-xs text-tx3">
               <th className="w-10 py-2.5 pl-[22px] font-semibold">#</th>
-              <th className="px-2 font-semibold">Input</th>
-              <th className="px-2 font-semibold">Output</th>
+              <th className="px-2 font-semibold">{sql ? 'Database: SQL that makes and fills the tables' : 'Input'}</th>
+              <th className="px-2 font-semibold">{sql ? 'Rows the query returns' : 'Output'}</th>
               <th className="w-[150px] px-2 font-semibold">Shown as</th>
               <th className="w-12 pr-[22px]" />
             </tr>
@@ -157,7 +206,8 @@ export function TestsEditor({
                     aria-label={`Test ${index + 1} input`}
                     value={test.input}
                     rows={1}
-                    placeholder="(nothing)"
+                    wrap="off"
+                    placeholder={sql ? 'CREATE TABLE …; INSERT INTO … VALUES …;' : '(nothing)'}
                     onChange={(event) => set(index, { input: event.target.value })}
                     className={cellArea}
                   />
@@ -167,6 +217,7 @@ export function TestsEditor({
                     aria-label={`Test ${index + 1} expected output`}
                     value={test.expected_output}
                     rows={1}
+                    wrap="off"
                     onChange={(event) => set(index, { expected_output: event.target.value })}
                     className={cellArea}
                   />
@@ -208,8 +259,9 @@ export function TestsEditor({
         </table>
       </div>
       <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
-        Samples are shown to students; only hidden tests give marks. Outputs are compared word by word, so
-        spaces and line breaks don't matter.
+        {sql
+          ? 'Each test is its own database. Rows print one per line with values split by " | ", sorted unless the query has ORDER BY. Samples are shown to students; only hidden tests give marks.'
+          : "Samples are shown to students; only hidden tests give marks. Outputs are compared word by word, so spaces and line breaks don't matter."}
       </p>
     </Panel>
   )
