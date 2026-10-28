@@ -327,6 +327,14 @@ def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -
             status.HTTP_409_CONFLICT,
             "This problem is in an exam that has started, so it can't change any more.",
         )
+    if (body.solution_language == "sql") != (problem.original.solution_language == "sql") and (
+        len(problem.variants) > 1 or in_exam(db, problem)
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Its versions or an exam rely on it being an SQL problem or not: "
+            "make a new problem instead.",
+        )
     problem.title = body.title
     problem.updated_at = utcnow()  # also when only the tests changed
     problem.time_limit_ms = body.time_limit_ms

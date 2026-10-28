@@ -274,10 +274,13 @@ export function SolutionCard({
   language,
   solution,
   onChange,
+  languages = SOLUTION_LANGUAGES,
 }: {
   title?: string
   language: Language
   solution: string
+  /** The languages to pick from, when not all of them fit */
+  languages?: readonly Language[]
   onChange: (change: { language?: Language; solution?: string }) => void
 }) {
   return (
@@ -285,7 +288,7 @@ export function SolutionCard({
       <div className="flex flex-wrap items-center gap-3 border-b border-g1 px-[22px] py-3.5">
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         <span role="radiogroup" aria-label="Language" className="ml-auto inline-flex rounded-full bg-g1 p-[3px]">
-          {SOLUTION_LANGUAGES.map((option) => (
+          {languages.map((option) => (
             <button
               key={option}
               type="button"

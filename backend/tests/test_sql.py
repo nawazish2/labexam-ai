@@ -36,6 +36,21 @@ def test_order_by_inside_a_string_or_comment_does_not_count():
     assert sql_runner.run(STAFF, query) == ["Asha | order by", "Meena | order by"]
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT name FROM staff WHERE salary IN (SELECT salary FROM staff ORDER BY salary DESC);",
+        "SELECT name FROM (SELECT * FROM staff ORDER BY salary DESC);",
+        "SELECT name FROM staff WHERE salary > (SELECT MIN(salary) FROM staff) OR 1 = 1;",
+        "WITH s AS (SELECT name FROM staff ORDER BY name DESC) SELECT name FROM s;",
+    ],
+)
+def test_only_the_outer_query_ordering_its_rows_stops_the_sort(query):
+    assert sql_runner.run(STAFF, query) == ["Asha", "Kabir", "Meena", "Ravi"]
+    ordered = "SELECT name, RANK() OVER (ORDER BY salary) FROM staff ORDER BY (salary) DESC;"
+    assert sql_runner.run(STAFF, ordered) == ["Meena | 4", "Asha | 3", "Ravi | 2", "Kabir | 1"]
+
+
 def test_values_print_the_same_whatever_their_type():
     query = "SELECT boss, salary / 4.0, 0.1 + 0.2, 6 / 3.0 FROM staff WHERE name = 'Asha';"
     assert sql_runner.run(STAFF, query) == ["NULL | 12500 | 0.3 | 2"]
@@ -212,3 +227,49 @@ def test_an_sql_problem_is_answered_in_sql_only(as_teacher, sql_problem, variant
     ):
         refused = as_teacher.post("/api/exams", json=sql_exam(problem_id, languages))
         assert refused.status_code == 422, (problem_id, languages)
+
+
+def test_every_version_of_an_sql_problem_is_sql_and_no_other_version_is(
+    as_teacher, sqlite_db, sql_problem, variant
+):
+    version = {"title": "Head counts", "statement": "Count the staff in each department."}
+    sql_version = {**version, "solution": "SELECT COUNT(*) FROM staff;", "solution_language": "sql"}
+    tests = [
+        {"input": STAFF, "expected_output": "4\n", "sample": True},
+        {"input": SMALL, "expected_output": "2\n"},
+    ]
+    in_python = {
+        **sql_version,
+        "solution": "print(4)",
+        "solution_language": "python",
+        "tests": tests,
+    }
+    added = as_teacher.post(
+        f"/api/problems/{sql_problem.id}/variants", json={**sql_version, "tests": tests}
+    )
+    assert added.status_code == 201, added.text
+    new_id = max(v["id"] for v in added.json()["variants"])
+
+    for path, body in (
+        (f"/api/problems/{sql_problem.id}/variants", in_python),
+        (f"/api/problems/{variant.problem_id}/variants", {**sql_version, "tests": tests}),
+    ):
+        assert as_teacher.post(path, json=body).status_code == 422, path
+    edit = as_teacher.put(f"/api/problems/{sql_problem.id}/variants/{new_id}", json=in_python)
+    assert edit.status_code == 422
+
+
+def test_a_problem_with_versions_stays_sql_or_not(as_teacher, sqlite_db, sql_problem):
+    body = {
+        "title": "Totals",
+        "statement": "Print the sum.",
+        "solution": "print(5)",
+        "solution_language": "python",
+        "tests": [
+            {"input": "", "expected_output": "5\n", "sample": True},
+            {"input": "", "expected_output": "5\n"},
+        ],
+    }
+    assert as_teacher.post("/api/exams", json=sql_exam(sql_problem.id, ["sql"])).status_code == 201
+    refused = as_teacher.put(f"/api/problems/{sql_problem.id}", json=body)
+    assert refused.status_code == 422 and "new problem" in refused.text
