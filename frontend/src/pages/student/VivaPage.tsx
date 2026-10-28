@@ -294,6 +294,7 @@ function QuestionCard({
     canRecord && question.answer_mode !== 'typed' ? 'speak' : 'type',
   )
   const [text, setText] = useState(question.answer ?? '')
+  const [edited, setEdited] = useState(false)
   const recorder = useRecorder((audio) => actions.record.mutate({ id: question.id, audio }))
   const transcribing = question.transcript === 'pending'
 
@@ -302,7 +303,12 @@ function QuestionCard({
   const [shown, setShown] = useState(heard)
   if (heard !== shown) {
     setShown(heard)
-    if (heard !== null) setText(heard)
+    if (heard !== null && !edited) setText(heard)
+  }
+
+  function startRecording() {
+    setEdited(false)
+    void recorder.start()
   }
 
   const error =
@@ -357,7 +363,7 @@ function QuestionCard({
         <div className="flex items-center gap-[18px] rounded-xl bg-g2 px-[18px] py-4 shadow-[inset_0_0_0_1px_#e8e8ed]">
           <button
             type="button"
-            onClick={recorder.recording ? recorder.stop : recorder.start}
+            onClick={recorder.recording ? recorder.stop : startRecording}
             disabled={transcribing || busy}
             aria-label={recorder.recording ? 'Stop recording' : 'Start recording'}
             className="grid size-16 shrink-0 cursor-pointer place-items-center rounded-full bg-white shadow-[0_0_0_1px_#d2d2d7,0_8px_20px_-8px_rgb(0_0_0/0.25)] disabled:opacity-50"
@@ -414,7 +420,10 @@ function QuestionCard({
           <textarea
             id={`answer-${question.id}`}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setEdited(true)
+              setText(event.target.value)
+            }}
             rows={5}
             maxLength={4000}
             autoFocus={mode === 'type'}
@@ -446,7 +455,7 @@ function QuestionCard({
 
       <div className="mt-auto flex flex-wrap items-center gap-2.5">
         {canRecord && mode === 'speak' && heard !== null && (
-          <Button variant="light" onClick={recorder.start} disabled={recorder.recording || transcribing || busy}>
+          <Button variant="light" onClick={startRecording} disabled={recorder.recording || transcribing || busy}>
             <RotateCcw />
             Record again
           </Button>

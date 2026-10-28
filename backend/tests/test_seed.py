@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 
 from app import exams, seed
 from app.auth import find_user
-from app.models import Exam, Problem, Role, SessionState, User
+from app.models import Exam, ExamSession, Problem, Role, SessionState, User
 from app.security import verify_password
 from tests.fakes import FakeSandbox
 
@@ -44,3 +44,48 @@ def test_remove_leaves_real_accounts_alone(sqlite_db, teacher, students):
 
     assert (count(sqlite_db, Exam), count(sqlite_db, Problem)) == (0, 0)
     assert count(sqlite_db, User) == 1 + len(students)
+
+
+def test_cleanup_preserves_real_exams_and_problems_with_load_test_titles(
+    sqlite_db,
+    teacher,
+    students,
+    variant,
+):
+    seed.load(sqlite_db, 1, FakeSandbox())
+    problem = variant.problem
+    problem.title = seed.PROBLEM_TITLE
+    exam = Exam(
+        title=seed.EXAM_TITLE,
+        problem=problem,
+        created_by=teacher.id,
+        duration_minutes=60,
+        languages=["python"],
+        rows=1,
+        cols=1,
+        variant_offset=0,
+    )
+    seat = ExamSession(student=students[0], variant=variant, seat_row=0, seat_col=0)
+    exam.sessions.append(seat)
+    sqlite_db.add(exam)
+    sqlite_db.commit()
+    exam_id, problem_id, seat_id = exam.id, problem.id, seat.id
+
+    # Loading again starts by cleaning up; both commands must preserve real records.
+    seed.load(sqlite_db, 1, FakeSandbox())
+    seed.remove(sqlite_db)
+
+    assert sqlite_db.get(Exam, exam_id) is not None
+    assert sqlite_db.get(Problem, problem_id) is not None
+    assert sqlite_db.get(ExamSession, seat_id) is not None
+    assert count(sqlite_db, Exam) == 1
+    assert count(sqlite_db, Problem) == 1
+
+
+def test_cleanup_without_a_seeded_teacher_preserves_colliding_real_problem(sqlite_db, variant):
+    problem_id = variant.problem.id
+    variant.problem.title = seed.PROBLEM_TITLE
+    sqlite_db.commit()
+
+    assert seed.remove(sqlite_db) == 0
+    assert sqlite_db.get(Problem, problem_id) is not None

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
 import { ApiError, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
-import { ME_KEY } from '@/lib/auth'
+import { setSession } from '@/lib/auth'
 
 export type ExamStatus = 'draft' | 'live' | 'ended'
 export type SessionState = 'not_started' | 'coding' | 'submitted' | 'viva' | 'scored' | 'finalised'
@@ -342,7 +342,7 @@ export function useClock(examId: number, serverNow?: string) {
         // A socket replaced by a newer one (back online) closes quietly
         if (stopped || socket !== current) return
         if (event.code === 4401) {
-          queryClient.setQueryData(ME_KEY, null)
+          void setSession(queryClient, null)
           return
         }
         setConnected(false)

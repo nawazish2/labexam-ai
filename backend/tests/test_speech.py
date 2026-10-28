@@ -207,3 +207,63 @@ def test_stray_recordings_are_cleared_but_waiting_ones_kept(
     assert speech.clear_strays(sqlite_db) == 1
 
     assert sorted(audio_dir.iterdir()) == sorted([waiting, fresh])
+
+
+def test_failure_of_old_recording_preserves_its_replacement(
+    engine, sqlite_db, simran, exam_path, answering, audio_dir
+):
+    question = answering.viva[0]
+    upload(simran, exam_path, question.id, b"first")
+
+    class ReplaceThenFail:
+        def transcribe(self, path, hint):
+            assert upload(simran, exam_path, question.id, b"replacement").status_code == 202
+            raise ValueError("The old recording could not be decoded")
+
+    sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    handlers = worker.lane(
+        worker.tasks(FakeSandbox(), FakeLLM(), ReplaceThenFail()), (JobKind.transcribe,)
+    )
+
+    assert worker.run_next(sessions, handlers)
+
+    sqlite_db.expire_all()
+    assert question.transcript == "pending"
+    [replacement] = list(audio_dir.iterdir())
+    assert replacement.name == question.audio_file
+    assert replacement.read_bytes() == b"replacement"
+    jobs = sqlite_db.scalars(
+        select(Job).where(Job.kind == JobKind.transcribe).order_by(Job.id)
+    ).all()
+    assert [job.status for job in jobs] == [JobStatus.failed, JobStatus.pending]
+    handlers = worker.lane(
+        worker.tasks(FakeSandbox(), FakeLLM(), FakeTranscriber("Replacement answer")),
+        (JobKind.transcribe,),
+    )
+    assert worker.run_next(sessions, handlers)
+    sqlite_db.expire_all()
+    assert (question.answer, question.transcript) == ("Replacement answer", "done")
+    assert list(audio_dir.iterdir()) == []
+
+
+def test_worker_failure_marks_only_its_recording_failed(
+    engine, sqlite_db, simran, exam_path, answering, audio_dir
+):
+    question = answering.viva[0]
+    upload(simran, exam_path, question.id)
+
+    class Fail:
+        def transcribe(self, path, hint):
+            raise ValueError("The recording could not be decoded")
+
+    sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    handlers = worker.lane(worker.tasks(FakeSandbox(), FakeLLM(), Fail()), (JobKind.transcribe,))
+
+    assert worker.run_next(sessions, handlers)
+
+    sqlite_db.expire_all()
+    assert question.transcript == "failed"
+    assert question.audio_file is None
+    assert list(audio_dir.iterdir()) == []
+    job = sqlite_db.scalar(select(Job).where(Job.kind == JobKind.transcribe))
+    assert job.status == JobStatus.failed
