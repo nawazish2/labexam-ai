@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import detector
 from app.db import get_db
 from app.llm import LLMClient
 from app.sandbox import SandboxClient
@@ -24,6 +25,8 @@ class Health(BaseModel):
     # no_model: Ollama runs but the model isn't pulled.
     ollama: Literal["ok", "no_model", "down"]
     ollama_model: str
+    # The AI-code detector's files are in place (app/detector.py). Off just means no hint.
+    detector: Literal["ok", "off"] = "off"
 
 
 def get_sandbox() -> SandboxClient:
@@ -61,4 +64,5 @@ def health(
         sandbox_version=sandbox_version,
         ollama=llm.status(),
         ollama_model=llm.model,
+        detector="ok" if detector.installed() else "off",
     )

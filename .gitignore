@@ -22,6 +22,9 @@ data/*
 *.safetensors
 *.bin
 *.pt
+*.onnx
+detector/model/*
+!detector/model/README.md
 .ipynb_checkpoints/
 
 # Editors and OS (the shared VS Code settings are committed)
