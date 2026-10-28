@@ -18,6 +18,7 @@ import tempfile
 import zipfile
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -229,10 +230,19 @@ def queue(db: Session, exam: Exam) -> CopyCheck:
     return check
 
 
-def ready(exam: Exam) -> bool:
-    """Whether every student who will hand in has: the exam is over and nobody is still
-    coding (the worker hands in the last ones a few seconds after the deadline)."""
-    return exams.status(exam, utcnow()) == "ended" and not any(
+def ready(exam: Exam, now: datetime | None = None) -> bool:
+    """Whether every student who will hand in has: the grace after the last deadline is over
+    (a student who never started may still start and hand in until then) and nobody is still
+    coding (the worker hands in the last ones a few seconds after that)."""
+    if exam.started_at is None or exam.ends_at is None:
+        return False
+    deadlines = [
+        exams.as_utc(session.deadline)
+        for session in exam.sessions
+        if session.state in exams.OPEN and session.deadline is not None
+    ]
+    last = max([exams.as_utc(exam.ends_at), *deadlines])
+    return (now or utcnow()) > last + exams.GRACE and not any(
         session.state == SessionState.coding for session in exam.sessions
     )
 
