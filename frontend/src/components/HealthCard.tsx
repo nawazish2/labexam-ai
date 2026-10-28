@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { Box, Cpu, Database, Server } from 'lucide-react'
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { apiGet, type Check, type Health } from '@/lib/api'
+import { Pill } from '@/components/Pill'
+import { Panel } from '@/components/Surface'
+import { apiGet, type Health } from '@/lib/api'
+import { clockTime } from '@/lib/format'
 
-function StatusBadge({ check }: { check: Check | 'unreachable' }) {
-  return (
-    <Badge variant={check === 'ok' ? 'success' : 'destructive'}>
-      {check === 'ok' ? 'Running' : check === 'down' ? 'Down' : 'Unreachable'}
-    </Badge>
-  )
+type Status = 'ok' | 'down' | 'no_model' | 'unknown'
+
+const LABELS: Record<Status, { text: string; tone: 'green' | 'red' | 'orange' | 'grey' }> = {
+  ok: { text: 'Running', tone: 'green' },
+  down: { text: 'Down', tone: 'red' },
+  no_model: { text: 'Model missing', tone: 'orange' },
+  unknown: { text: 'Unreachable', tone: 'red' },
 }
 
+/** The parts of LabExam AI and whether each is running, checked every 10 seconds. */
 export function HealthCard() {
   const health = useQuery({
     queryKey: ['health'],
@@ -21,59 +23,43 @@ export function HealthCard() {
     refetchInterval: 10_000,
     retry: false,
   })
-
-  const api: Check | 'unreachable' = health.isError ? 'unreachable' : 'ok'
-  const rows: { name: string; check: Check | 'unreachable'; detail?: string }[] = [
-    { name: 'API (FastAPI)', check: api },
-    { name: 'Database (PostgreSQL)', check: health.data?.database ?? 'unreachable' },
+  const data = health.data
+  const rows: { icon: typeof Server; name: string; detail: string; status: Status }[] = [
+    { icon: Server, name: 'API', detail: 'FastAPI', status: health.isError ? 'unknown' : 'ok' },
+    { icon: Database, name: 'Database', detail: 'PostgreSQL', status: data?.database ?? 'unknown' },
     {
-      name: 'Code sandbox (go-judge)',
-      check: health.data?.sandbox ?? 'unreachable',
-      detail: health.data?.sandbox_version ?? undefined,
+      icon: Box,
+      name: 'Code sandbox',
+      detail: data?.sandbox_version ? `go-judge ${data.sandbox_version}` : 'go-judge',
+      status: data?.sandbox ?? 'unknown',
     },
+    { icon: Cpu, name: 'AI model', detail: data?.ollama_model ?? 'Ollama', status: data?.ollama ?? 'unknown' },
   ]
-
   return (
-    <Card>
-      <CardHeader className="grid-cols-[1fr_auto]">
-        <div className="grid gap-1.5">
-          <CardTitle>System status</CardTitle>
-          <CardDescription>Checked every 10 seconds through /api/health</CardDescription>
-        </div>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Check again"
-          onClick={() => health.refetch()}
-          disabled={health.isFetching}
-        >
-          <RefreshCw className={health.isFetching ? 'animate-spin' : undefined} />
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {health.isPending ? (
-          <p className="text-sm text-muted-foreground">Checking...</p>
-        ) : (
-          <ul className="divide-y">
-            {rows.map((row) => (
-              <li key={row.name} className="flex items-center justify-between gap-4 py-2.5">
-                <span className="text-sm">
-                  {row.name}
-                  {row.detail && (
-                    <span className="ml-2 text-muted-foreground">{row.detail}</span>
-                  )}
-                </span>
-                <StatusBadge check={row.check} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {health.isError && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Start the backend with <code>docker compose up -d</code>, then press refresh.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <Panel aria-label="System">
+      <div className="flex items-center px-[22px] pt-[18px] pb-3">
+        <h2 className="text-lg font-semibold tracking-tight">System</h2>
+        <span className="ml-auto text-13 text-tx3">
+          {health.dataUpdatedAt ? `checked ${clockTime(new Date(health.dataUpdatedAt))}` : 'checking…'}
+        </span>
+      </div>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.name} className="flex items-center gap-3 border-t border-g1 px-[22px] py-3 text-sm">
+            <row.icon className="size-4 text-tx3" />
+            <span className="font-medium">{row.name}</span>
+            <span className="truncate text-tx3">{row.detail}</span>
+            <span className="ml-auto">
+              {health.isPending ? <Pill tone="grey">…</Pill> : <Pill tone={LABELS[row.status].tone} dot>{LABELS[row.status].text}</Pill>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {health.isError && (
+        <p className="border-t border-g1 px-[22px] py-3 text-13 text-tx2">
+          Start the server with <code className="mono">docker compose up -d</code>.
+        </p>
+      )}
+    </Panel>
   )
 }
