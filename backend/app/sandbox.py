@@ -10,6 +10,7 @@ Run `uv run python -m app.sandbox` to check that C, C++, Java and Python program
 import re
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 
 import httpx
@@ -241,7 +242,9 @@ class SandboxClient:
             return Batch(compile_error=None, runs=runs)
         finally:
             for file_id in cached:
-                self._http.delete(f"/file/{file_id}")
+                # Cache cleanup must not discard a result or mask the execution error.
+                with suppress(httpx.HTTPError):
+                    self._http.delete(f"/file/{file_id}")
 
     def _exec(
         self,

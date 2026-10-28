@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.jobs import JobFailed
 from app.models import VivaQuestion
 
 # A recording nobody is waiting on is deleted after this long (see clear_strays)
@@ -41,6 +42,14 @@ VOCABULARY = (
     "The student answers a question about their own program: variables, loops, arrays, "
     "functions, input, output, int, string, print, split, cout, cin, scanf, printf."
 )
+
+
+class TranscriptionFailed(JobFailed):
+    """The recording that failed, so its failure cannot discard a newer answer."""
+
+    def __init__(self, audio_file: str, error: str) -> None:
+        super().__init__(error)
+        self.audio_file = audio_file
 
 
 class Transcriber(Protocol):
@@ -107,21 +116,28 @@ def transcribe(db: Session, question_id: int, transcriber: Transcriber) -> None:
     if question is None or question.transcript != "pending" or not question.audio_file:
         return  # typed over, or recorded again (that recording has its own job)
     name = question.audio_file
-    text = transcriber.transcribe(audio_dir() / name, question.question)
-    db.refresh(question, with_for_update=True)
-    if question.audio_file != name:
-        db.rollback()
-        return  # recorded again while this one was being transcribed
-    question.answer = text
-    question.transcript = "done" if text else "failed"
-    forget(question)
-    db.commit()
+    try:
+        text = transcriber.transcribe(audio_dir() / name, question.question)
+        db.refresh(question, with_for_update=True)
+        if question.audio_file != name:
+            db.rollback()
+            return  # recorded again while this one was being transcribed
+        question.answer = text
+        question.transcript = "done" if text else "failed"
+        forget(question)
+        db.commit()
+    except Exception as error:
+        raise TranscriptionFailed(name, str(error)) from error
 
 
-def gave_up(db: Session, question_id: int, error: str) -> None:
+def gave_up(db: Session, question_id: int, error: str, *, audio_file: str | None = None) -> None:
     """The recording couldn't be transcribed: the page asks the student to type instead."""
-    question = db.get(VivaQuestion, question_id)
-    if question is not None and question.transcript == "pending":
+    question = db.get(VivaQuestion, question_id, with_for_update=True, populate_existing=True)
+    if (
+        question is not None
+        and question.transcript == "pending"
+        and (audio_file is None or question.audio_file == audio_file)
+    ):
         question.transcript = "failed"
         forget(question)
         db.commit()

@@ -153,7 +153,11 @@ def read_rows(text: str) -> tuple[list[tuple[int, dict[str, str]]], list[RowProb
         dialect = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
-    lines = list(csv.reader(io.StringIO(text), dialect))
+    reader = csv.reader(io.StringIO(text), dialect)
+    try:
+        lines = list(reader)
+    except csv.Error as error:
+        return [], [RowProblem(line=max(reader.line_num, 1), message=f"Invalid CSV: {error}.")]
     if not lines:
         return [], [RowProblem(line=1, message="The file is empty.")]
     columns = header_map(lines[0])

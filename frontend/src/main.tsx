@@ -8,7 +8,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
-import { ME_KEY } from '@/lib/auth'
+import { setSession } from '@/lib/auth'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
 import { YourMarksPage } from '@/pages/student/YourMarksPage'
@@ -41,7 +41,7 @@ const queryClient = new QueryClient({
     onError: (error) => {
       // A session that ran out, or was ended elsewhere, sends the user back to sign in
       if (error instanceof ApiError && error.status === 401) {
-        queryClient.setQueryData(ME_KEY, null)
+        void setSession(queryClient, null)
       }
     },
   }),
