@@ -1,7 +1,8 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
+from app.exams import as_utc
 from app.grading import grade
 from app.models import (
     ExamSession,
@@ -156,7 +157,10 @@ def test_practice_runs_use_the_sample_tests_only(sign_in, simran, sqlite_db, stu
 
     assert queued.status_code == 202
     assert queued.json()["saved_at"] is not None
-    assert queued.json()["saved_at"] == simran.get(path).json()["saved_at"]
+    # SQLite drops timezone information on reload; compare the UTC instants.
+    queued_at = as_utc(datetime.fromisoformat(queued.json()["saved_at"]))
+    stored_at = as_utc(datetime.fromisoformat(simran.get(path).json()["saved_at"]))
+    assert queued_at == stored_at
     assert busy.status_code == 429
     assert run.json()["status"] == "graded"
     [result] = run.json()["results"]
