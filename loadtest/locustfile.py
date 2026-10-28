@@ -134,8 +134,16 @@ class Student(HttpUser):
             body = self.client.get(path, name=poll_name).json()
             result = body.get("result", body)
             if result and result.get("status") not in ("queued", "grading"):
-                record_wait(self.environment, wait_name, started)
-                return result
+                error = None
+                if (
+                    result.get("status") != "graded"
+                    or result.get("passed") is None
+                    or result.get("total") is None
+                    or result["total"] <= 0
+                ):
+                    error = AssertionError(f"Grading did not complete successfully: {result}")
+                record_wait(self.environment, wait_name, started, error)
+                return result if error is None else None
         record_wait(self.environment, wait_name, started, TimeoutError("no result in time"))
         return None
 

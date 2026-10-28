@@ -378,6 +378,7 @@ def sign_off(
 ) -> Review:
     """Signs off the marks. Every viva answer must have a score and the tests must be graded."""
     session = teachers_session(db, exam_id, session_id)
+    db.refresh(session, with_for_update=True)
     not_signed_off(session)
     if session.state != SessionState.scored:
         raise HTTPException(

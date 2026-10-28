@@ -8,13 +8,16 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from app import jobs
 from app.api.problems import MAX_TEXT, Db, LanguageName
 from app.auth import Teacher
 from app.grading import submit
 from app.models import (
+    ExamSession,
     JobKind,
+    SessionState,
     Submission,
     SubmissionKind,
     SubmissionStatus,
@@ -125,6 +128,15 @@ def read_submission(submission_id: int, teacher: Teacher, db: Db) -> SubmissionO
 def regrade(submission_id: int, teacher: Teacher, db: Db) -> SubmissionOut:
     """Grades the submission again, for when the sandbox failed or a test was fixed."""
     submission = get_submission(db, submission_id)
+    session = db.scalar(
+        select(ExamSession).where(ExamSession.submission_id == submission_id).with_for_update()
+    )
+    if session is not None and session.state == SessionState.finalised:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "These marks are signed off. Reopen them to regrade."
+        )
+    if session is not None:
+        db.refresh(submission)
     if submission.status in (SubmissionStatus.queued, SubmissionStatus.grading):
         raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already being graded.")
     submission.status = SubmissionStatus.queued

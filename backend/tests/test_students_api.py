@@ -171,3 +171,16 @@ def test_a_student_who_sat_an_exam_is_kept(as_teacher, live, students):
 
 def test_students_cannot_see_the_class_list(sign_in, students):
     assert sign_in(students[0]).get("/api/students").status_code == 403
+
+
+def test_csv_parse_error_reports_a_problem_without_importing_partial_rows(as_teacher, sqlite_db):
+    text = CLASS_LIST + f"{'x' * 140_000},42,large@college.edu\n"
+
+    response = import_csv(as_teacher, text)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["added"] == []
+    assert len(result["problems"]) == 1
+    assert "Invalid CSV" in result["problems"][0]["message"]
+    assert sqlite_db.scalars(select(User).where(User.role == Role.student)).all() == []

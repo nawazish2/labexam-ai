@@ -123,7 +123,10 @@ def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Tas
             db.rollback()
             log.warning("job %s (%s) failed: %s", job.id, job.kind, error)
             jobs.fail(db, job, str(error), retry=False)
-            task.gave_up(db, job.subject_id, str(error))
+            if isinstance(error, speech.TranscriptionFailed):
+                speech.gave_up(db, job.subject_id, str(error), audio_file=error.audio_file)
+            else:
+                task.gave_up(db, job.subject_id, str(error))
         except Exception as error:
             db.rollback()
             log.exception("job %s (%s) failed", job.id, job.kind)
