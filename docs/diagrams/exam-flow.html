@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI exam flow</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .canvas { width: 1200px; height: 990px; }
+  .step { width: 204px; }
+  /* Caps on the right, clear of the arrows that come in on the left */
+  .group > .cap { left: auto; right: 24px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <!-- Before the exam -->
+  <div class="group" id="before" style="left:20px; top:20px; width:1160px; height:244px"><div class="cap">Before the exam · days ahead</div></div>
+  <div class="node step" id="b1" style="left:44px; top:60px; height:146px">
+    <h3>Base problem</h3>
+    <p>The teacher writes the statement, a solution and sample and hidden tests; data files for an ML lab, the tables for an SQL lab</p>
+  </div>
+  <div class="node step run" id="b2" style="left:270px; top:60px; height:146px">
+    <h3>Solution checked</h3>
+    <p>The sandbox runs the teacher's solution on every test, so a wrong expected output shows before any student sees it</p>
+  </div>
+  <div class="node step ai" id="b3" style="left:496px; top:60px; height:146px">
+    <h3>Versions written</h3>
+    <p>Qwen2.5-Coder writes each version from the base: new statement, solution and 8 to 10 tests</p>
+  </div>
+  <div class="node step run" id="b4" style="left:722px; top:60px; height:146px">
+    <h3>Auto-check</h3>
+    <p>Kept only if it is not a near copy, its solution is within about 30% in size and complexity, and it passes its own tests</p>
+  </div>
+  <div class="node step core" id="b5" style="left:948px; top:60px; height:146px">
+    <h3>Teacher approves</h3>
+    <p>Edits or adds versions and approves the pool. The seat plan gives all eight neighbours of a seat other versions</p>
+  </div>
+
+  <!-- During the exam -->
+  <div class="group" id="during" style="left:20px; top:280px; width:1160px; height:396px"><div class="cap">During the exam · one lab session</div></div>
+  <div class="node step core" id="d1" style="left:44px; top:410px; height:132px">
+    <h3>Exam starts</h3>
+    <p>Every student gets the same deadline, kept on the server; the teacher can add time</p>
+  </div>
+  <div class="node step" id="d2" style="left:270px; top:410px; height:132px">
+    <h3>Student codes</h3>
+    <p>Their own version, autosaved every 10 s; practice runs on the sample tests never count</p>
+  </div>
+  <div class="node step" id="d3" style="left:496px; top:410px; height:132px">
+    <h3>Hand in</h3>
+    <p>By the student, or by the server with the last saved code once the time is up</p>
+  </div>
+  <div class="node step marks" id="d4" style="left:722px; top:320px; height:100px">
+    <h3>Hidden tests <span class="tag">marks</span></h3>
+    <p>Run in the sandbox; marks are the share of tests passed</p>
+  </div>
+  <div class="node step ai" id="d5" style="left:722px; top:436px; height:100px">
+    <h3>Viva questions</h3>
+    <p>Three on the student's own code: explain, modify, predict</p>
+  </div>
+  <div class="node step hint" id="d6" style="left:722px; top:552px; height:100px">
+    <h3>AI-code detector <span class="tag">hint</span></h3>
+    <p>A calibrated score, flagged at the model's threshold</p>
+  </div>
+  <div class="node step marks" id="d7" style="left:948px; top:436px; height:216px">
+    <h3>Viva answered <span class="tag">marks</span></h3>
+    <p>Spoken (written down by faster-whisper, then the recording is deleted) or typed. The predict answer is checked against what the sandbox printed; explain and modify are scored 0 to 2 by the model. An answer it can't score goes to the teacher</p>
+  </div>
+  <div class="node step hint" id="d8" style="left:270px; top:572px; height:80px">
+    <h3>Activity hints <span class="tag">hint</span></h3>
+    <p>Pastes, window switches</p>
+  </div>
+
+  <!-- After the exam -->
+  <div class="group" id="after" style="left:20px; top:716px; width:1160px; height:200px"><div class="cap">After the exam · the teacher's review</div></div>
+  <div class="node step" id="a1" style="left:44px; top:756px; height:136px">
+    <h3>Exam ends</h3>
+    <p>Once nobody is still coding, the worker queues the copy check</p>
+  </div>
+  <div class="node step hint" id="a2" style="left:270px; top:756px; height:136px">
+    <h3>Copy check <span class="tag">hint</span></h3>
+    <p>JPlag compares every pair of answers in each language; pairs from 30% are kept with their matching lines</p>
+  </div>
+  <div class="node step core" id="a3" style="left:496px; top:756px; height:136px">
+    <h3>Teacher reviews</h3>
+    <p>Code, each hidden test, viva transcripts with what a good answer covers, flags and activity</p>
+  </div>
+  <div class="node step core" id="a4" style="left:722px; top:756px; height:136px">
+    <h3>Changes, with a reason</h3>
+    <p>Any viva score or the test marks; every change goes to the audit log</p>
+  </div>
+  <div class="node step ink" id="a5" style="left:948px; top:756px; height:136px">
+    <h3>Sign-off</h3>
+    <p>Final marks = hidden tests + viva (10 and 10 by default). Only then does the student see them</p>
+  </div>
+
+  <div class="legend" style="left:24px; top:938px">
+    <span><i style="background:#dcfce7; box-shadow:0 0 0 1px #16a34a"></i>Produces marks</span>
+    <span><i style="background:#f5f5f7; box-shadow:0 0 0 1px #d2d2d7"></i>Hint for the teacher, never marks</span>
+    <span><i style="background:#e3eef0; box-shadow:0 0 0 1px #3d7a8a"></i>AI model</span>
+    <span><i style="background:#fef3c7; box-shadow:0 0 0 1px #d97706"></i>Sandbox run</span>
+    <span><i style="background:#1d1d1f"></i>The teacher's call</span>
+  </div>
+  <div class="note" style="left:24px; top:962px; width:1150px">
+    Only the hidden tests and the viva produce marks. The detector, the copy check and the activity hints reach the teacher's review and nothing else.
+  </div>
+</div>
+<script>
+window.EDGES = [
+  { from: 'b1', s: 'r', to: 'b2', e: 'l' },
+  { from: 'b2', s: 'r', to: 'b3', e: 'l' },
+  { from: 'b3', s: 'r', to: 'b4', e: 'l' },
+  { from: 'b4', s: 'b', to: 'b3', e: 'b', fx: 0.5, tx: 0.5, mid: 222, cls: 'back', label: 'rejected: the reason goes back to the model, up to 3 tries', lcls: 'red', ly: 242 },
+  { from: 'b4', s: 'r', to: 'b5', e: 'l' },
+  { from: 'b5', s: 'b', to: 'd1', e: 't', fx: 0.5, tx: 0.5, mid: 272, cls: 'strong' },
+  { from: 'd1', s: 'r', to: 'd2', e: 'l' },
+  { from: 'd2', s: 'r', to: 'd3', e: 'l' },
+  { from: 'd2', s: 'b', to: 'd8', e: 't', cls: 'dash' },
+  { from: 'd3', s: 'r', to: 'd4', e: 'l', fx: 0.5, mid: 712 },
+  { from: 'd3', s: 'r', to: 'd5', e: 'l', fx: 0.5, mid: 712 },
+  { from: 'd3', s: 'r', to: 'd6', e: 'l', fx: 0.5, mid: 712 },
+  { from: 'd5', s: 'r', to: 'd7', e: 'l', fx: 0.5, tx: 0.231 },
+  { from: 'd7', s: 'b', to: 'a1', e: 't', fx: 0.5, tx: 0.5, mid: 696, cls: 'strong' },
+  { from: 'a1', s: 'r', to: 'a2', e: 'l' },
+  { from: 'a2', s: 'r', to: 'a3', e: 'l' },
+  { from: 'a3', s: 'r', to: 'a4', e: 'l' },
+  { from: 'a4', s: 'r', to: 'a5', e: 'l' },
+];
+</script>
+<script src="edges.js"></script>
+</body>
+</html>
