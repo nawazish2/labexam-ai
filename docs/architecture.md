@@ -23,62 +23,17 @@ The web part uses Vite + React instead of Next.js: the app sits behind a login, 
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph Browsers["Browsers on any laptop"]
-        T["Teacher dashboard<br/>problems, variants, results"]
-        S["Student exam page<br/>Monaco editor, autosave, timer"]
-        V["Viva page<br/>voice or typed answers"]
-    end
-    subgraph Server["Server laptop · docker compose · offline"]
-        N["nginx<br/>serves the React build, forwards /api and /ws"]
-        F["FastAPI backend<br/>login, exams, grading, results, WebSocket timer"]
-        P[("PostgreSQL<br/>all data, states, jobs, audit log")]
-        W["Background worker<br/>viva questions, Whisper, scoring, AI detector, JPlag"]
-        J["Code sandbox (go-judge)<br/>no network, time and memory limits"]
-        O["Ollama (Qwen2.5-Coder)<br/>variants, viva questions, answer scoring"]
-    end
-    T --> N
-    S -- "HTTPS and WebSocket" --> N
-    V --> N
-    N -- "/api, /ws" --> F
-    F -- writes --> P
-    W -- "jobs" --> P
-    F -- "hidden tests" --> J
-    W -- "variant checks and viva output" --> J
-    W -- prompts --> O
-```
+![LabExam AI architecture: lab laptops reach nginx on the server laptop, which forwards /api to FastAPI; FastAPI and the background worker share PostgreSQL; the worker's lanes run code in the go-judge sandbox and prompt Ollama](diagrams/architecture.png)
 
-PNG copies for the report are in [diagrams/](diagrams/). Students and teachers only reach nginx and FastAPI. The background worker runs every slow AI job, and the sandbox gives each program no network, so student code cannot reach anything else.
+Students and teachers reach only nginx, which serves the built React app and forwards /api, WebSockets included, to FastAPI. The database, the sandbox and the API's own port listen on the server laptop alone. FastAPI answers at once and leaves slow work to the background worker as rows in the jobs table; the worker takes them in lanes, so grading never waits behind the language model. Ollama runs on the laptop itself, outside Docker, so it can use the GPU. Student code runs only inside the sandbox, with no network.
 
 ## Exam flow
 
-```mermaid
-flowchart TB
-    subgraph Before["Before the exam"]
-        direction LR
-        B1["Base problem<br/>teacher writes problem and solution"] --> B2["LLM variants<br/>with hidden tests"]
-        B2 --> B3{"Auto-check<br/>passes own tests, similar size"}
-        B3 -- "fails: regenerate" --> B2
-        B3 --> B4["Teacher approves<br/>pool of 10 to 15, seats get variants"]
-    end
-    subgraph During["During the exam"]
-        direction LR
-        D1["Student codes<br/>own variant, saved every 10 s"] --> D2["Hidden tests<br/>sandbox runs them, marks saved"]
-        D2 --> D3["Viva questions<br/>3 on own code, +1 if detector score high"]
-        D3 --> D4["Answers scored<br/>output checked by sandbox, rest by LLM"]
-    end
-    subgraph After["After the exam"]
-        direction LR
-        A1["Copy check<br/>JPlag compares every pair"] --> A2["Teacher review<br/>flags, transcripts, integrity logs"]
-        A2 --> A3["Overrides<br/>every change goes to the audit log"]
-        A3 --> A4["Final marks<br/>hidden tests + viva; flags never count"]
-    end
-    Before --> During
-    During --> After
-```
+![LabExam AI exam flow: before the exam the teacher's problem becomes checked versions; during it each student codes their own version, hands in, gets hidden tests, a detector hint and a viva on their own code; after it JPlag compares the answers and the teacher reviews and signs off](diagrams/exam-flow.png)
 
 Only the hidden tests and the viva produce marks. The detector, copy checker and integrity logs only reach the teacher's review screen, and the teacher signs off every final mark.
+
+The diagrams are HTML pages in [diagrams/](diagrams/), drawn with the app's design tokens; `sh docs/diagrams/render.sh` turns them into the PNGs for the report. The data model is drawn in [diagrams/data-model.png](diagrams/data-model.png).
 
 ## Design rules
 
@@ -113,16 +68,16 @@ Every part can fail without stopping the exam. Test each fallback once before th
 
 ## Data model
 
-Sixteen tables cover the whole system. Each is added by an Alembic migration with the feature that needs it.
+Eighteen tables cover the whole system ([diagram](diagrams/data-model.png)). Each is added by an Alembic migration with the feature that needs it.
 
 | Area | Tables | Holds |
 | --- | --- | --- |
 | People | users | Name, role (teacher or student), email, roll number (students sign in with it), password hash |
-| Questions | problems, variants, test\_cases, variant\_attempts | Base problem and solution, variants and whether the teacher approved each, sample and hidden tests, every generated candidate and why it was kept or rejected |
+| Questions | problems, data\_files, variants, test\_cases, variant\_attempts | Base problem and solution, data files for ML labs, variants and whether the teacher approved each, sample and hidden tests, every generated candidate and why it was kept or rejected |
 | Exams | exams, exam\_sessions | Exam length, languages, seat grid and start and end times; each student's seat, variant, state, deadline and latest code |
 | Coding | code\_snapshots, submissions, judge\_results, integrity\_events | Autosaves, final code, per-test results, tab switches, pastes, fullscreen exits |
 | Viva | viva\_questions | Each question on the student's own code, what a good answer covers (for predict questions, what the code really printed), the answer, its score and who gave it |
-| Flags | detector\_scores, similarity\_pairs | AI probability per submission, JPlag pairs above threshold |
+| Flags | detector\_scores, copy\_checks, similarity\_pairs | AI probability per submission, each exam's copy check, JPlag pairs above threshold |
 | Trust | jobs, score\_changes | Background job status, audit log of every teacher override and sign-off, with the reason |
 
 ## How each part works
@@ -137,7 +92,7 @@ Build the simplest version that works, then improve only what the demo or result
 
 **Problem variants.** The teacher asks for a number of variants and the worker makes them one at a time. One prompt template: base problem and solution in, JSON out (title, statement, solution, 8 to 10 tests), with Ollama held to that shape by a JSON schema. A candidate is rejected if its statement is a near copy of the original or of another variant, if its solution's length or complexity differs from the base by more than about 30% (lizard's token count, which ignores formatting, and cyclomatic complexity, with a little slack for very short solutions), or if its solution fails any of its own tests in the sandbox. After a rejection the model is told the reason and tries again, up to three times per variant; every candidate is logged with its reason. Kept variants wait for the teacher, who can also edit them or add their own. Only approved variants whose solution passes go into the pool. Assign by seat grid so no two neighbours share a variant.
 
-**Exam clock and seats.** Seats are labelled by row letter from the front and seat number (C4 is row C, seat 4). Seat (row, seat) gets variant number (3 × row + seat + offset) mod pool size, with a random offset per exam. The seat to the right is then one variant on, the seat behind three on, and the diagonals two and four on, so with five or more variants all eight neighbours differ (with exactly four, the row step becomes 2; two or three variants can only keep left, right, front and back apart). Starting the exam gives every student the same deadline on the server, which the teacher can extend for everyone or for one student. Autosaves are accepted until 15 seconds after the deadline, so the last one in flight still counts, and then the worker hands in each student's last saved code. Students see their question only once the exam starts, and only its sample tests; practice runs use the sample tests and never count. The exam page and the teacher's live view each keep a WebSocket open (`/api/student/exams/{id}/live` and `/api/exams/{id}/live`): it sends the server's time with the student's deadline and state, or the whole seat grid, at once, then whenever something changes (the start, extra time, the hand-in at the deadline, a graded answer) and at least every 15 seconds. The page counts down from the server's time, so a wrong laptop clock doesn't matter. Each socket looks at the database every 2 seconds with a short session of its own, so the database stays the only source of truth: a refresh, a dropped Wi-Fi or a restarted server loses nothing, and reconnecting is enough to resume. A socket checks that the page opening it is LabExam AI's own (its Origin), since the login cookie travels with it. Whoever puts nginx in front for the trial must forward WebSocket upgrades on /api.
+**Exam clock and seats.** Seats are labelled by row letter from the front and seat number (C4 is row C, seat 4). Seat (row, seat) gets variant number (3 × row + seat + offset) mod pool size, with a random offset per exam. The seat to the right is then one variant on, the seat behind three on, and the diagonals two and four on, so with five or more variants all eight neighbours differ (with exactly four, the row step becomes 2; two or three variants can only keep left, right, front and back apart). Starting the exam gives every student the same deadline on the server, which the teacher can extend for everyone or for one student. Autosaves are accepted until 15 seconds after the deadline, so the last one in flight still counts, and then the worker hands in each student's last saved code. Students see their question only once the exam starts, and only its sample tests; practice runs use the sample tests and never count. The exam page and the teacher's live view each keep a WebSocket open (`/api/student/exams/{id}/live` and `/api/exams/{id}/live`): it sends the server's time with the student's deadline and state, or the whole seat grid, at once, then whenever something changes (the start, extra time, the hand-in at the deadline, a graded answer) and at least every 15 seconds. The page counts down from the server's time, so a wrong laptop clock doesn't matter. Each socket looks at the database every 2 seconds with a short session of its own, so the database stays the only source of truth: a refresh, a dropped Wi-Fi or a restarted server loses nothing, and reconnecting is enough to resume. A socket checks that the page opening it is LabExam AI's own (its Origin), since the login cookie travels with it. nginx forwards the WebSocket upgrades on /api along with the rest.
 
 **The student's exam page.** One page follows the student through the exam, and which screen it shows comes from the session's state on the server, so a refresh or another laptop lands on the same screen: the waiting room until the teacher starts, then the editor, then the hand-in and viva, then the done screen and, once the teacher signs off, the marks. The editor is Monaco, bundled with the app (no CDN, since the lab laptops may have no internet), with autocomplete and suggestions turned off. The code is saved to the server every 10 seconds while it changes, and to the browser's own storage on every change; if the Wi-Fi drops, typing carries on, the page says the code is kept on the laptop, and a refresh picks up whichever copy is newer. Pastes (with their length), leaving the window, full screen and going offline are sent as hints every 5 seconds; they never change marks. When the clock reaches zero the page saves once more (the server accepts saves for 15 seconds after the deadline) and waits for the server to hand in. The viva shows one question at a time next to the student's read-only code; answers are recorded with the microphone where the browser allows it (only on https or localhost), and typed otherwise or by choice. A spoken answer comes back written down, and the student can correct the words before moving on, which saves it as typed. The student's marks page (`GET /api/student/exams/{id}/marks`) answers only after the sign-off: the total, the hidden-test marks with how each test went (never its input or output), and each viva question with its score and the reason given for it.
 
@@ -147,7 +102,7 @@ Build the simplest version that works, then improve only what the demo or result
 
 **Detector.** Fine-tune UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B to tell human-written from AI-written code, and keep the one that does best on unseen code. The full method is in [detector-training.md](detector-training.md). In the app, the winner runs on the server laptop's CPU as an ONNX model through onnxruntime (no PyTorch): when an answer is handed in, the worker's detector lane scores it and keeps the calibrated score, the model's threshold and its name in detector\_scores. The teacher sees the score on the Live view, the Results table (and its CSV) and the student's page, flagged when it reaches the threshold. Without the model files (detector/README.md) the detector is off and nothing else changes.
 
-**Viva.** When a student hands in code, the worker asks the LLM for three questions on that code: explain a part of it, say how they would change it, and predict what it prints for a new input. The sandbox runs the student's code on that input, so the predict answer is checked against the real output, not by the LLM. If the LLM fails, or the questions aren't ready within a minute, the student gets the teacher's fallback questions for the problem (or general ones) plus a predict question on a sample input, which still goes through the sandbox. Answers are spoken or typed. A spoken answer is written down by faster-whisper (the small model, on the CPU, in its own worker lane) and the recording deleted straight after; if nothing can be made out, the student types it. The LLM scores the explain and modify answers on a 0 to 2 rubric; one it can't score is marked for the teacher. The teacher sees every answer with what a good one covers, can change any score or the test marks with a reason (each change goes to score\_changes), and signs off the final marks. Each exam sets what the tests and the viva are worth (10 and 10 by default); a student who hands in no code has no viva. A high detector score will add one extra question and never changes marks.
+**Viva.** When a student hands in code, the worker asks the LLM for three questions on that code: explain a part of it, say how they would change it, and predict what it prints for a new input. The sandbox runs the student's code on that input, so the predict answer is checked against the real output, not by the LLM. If the LLM fails, or the questions aren't ready within a minute, the student gets the teacher's fallback questions for the problem (or general ones) plus a predict question on a sample input, which still goes through the sandbox. Answers are spoken or typed. A spoken answer is written down by faster-whisper (the small model, on the CPU, in its own worker lane) and the recording deleted straight after; if nothing can be made out, the student types it. The LLM scores the explain and modify answers on a 0 to 2 rubric; one it can't score is marked for the teacher. The teacher sees every answer with what a good one covers, can change any score or the test marks with a reason (each change goes to score\_changes), and signs off the final marks. Each exam sets what the tests and the viva are worth (10 and 10 by default); a student who hands in no code has no viva. Every student gets the same viva; the detector score never changes the questions or the marks.
 
 **Copy checker.** JPlag 6.2 (in the backend image, on Java 21) compares the structure of the answers, so renamed variables and reformatting don't hide a copy. Once an exam is over and nobody is still coding, the worker's sweep queues one check per exam; a lane of its own runs JPlag on the answers of each language separately (C, C++, Java and Python with their own parsers, SQL word by word, lower-cased). JPlag's default minimum match (9 to 12 tokens) is meant for long assignments and scores two identical short Python answers 0, so the check uses 8 tokens for C, C++ and Java, 6 for Python and 4 for SQL. Pairs from 30 % are kept in similarity\_pairs with their matching line ranges; answers too short to compare are listed. The Copy check tab shows pairs from 50 % by default (30 to 70 % to choose from), both answers side by side with the matching sections marked, whether the two got the same version or sat next to each other, and both viva marks. The teacher can run it again. It never changes marks.
 

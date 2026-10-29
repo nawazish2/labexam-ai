@@ -88,7 +88,7 @@ Claude writes the final report at the end from what you collect, so during the b
 | What | Where | Owner | Keep up |
 | --- | --- | --- | --- |
 | Weekly log, 3 lines per person | `docs/weekly-log.md` | Both | Every Sunday |
-| Diagrams: architecture, exam flow, ER, detector pipeline | Mermaid in `docs/architecture.md`, PNG exports in `docs/diagrams/` | Nawazish | First version 1 Nov, final 10 Nov |
+| Diagrams: architecture, exam flow, ER, detector pipeline | HTML sources and PNG exports in `docs/diagrams/`, shown in `docs/architecture.md` | Nawazish | First version 1 Nov, final 10 Nov |
 | Papers for the literature survey, 15 to 20 | `docs/references.bib` | Sharanjit | By 8 Nov |
 | Results: metrics, charts, load test, trial data | `docs/results/` (CSV + PNG) | Sharanjit | 5 to 12 Nov |
 | Screenshots of every screen | `docs/screenshots/` | Sharanjit | 12 Nov |
