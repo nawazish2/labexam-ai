@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI architecture</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .canvas { width: 1200px; height: 972px; }
+  .lane { height: 66px; }
+  #api, #db { height: 100px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="group light" style="left:20px; top:20px; width:1160px; height:136px"><div class="cap">Lab laptops · any browser on the lab's Wi-Fi</div></div>
+  <div class="node" id="teacher" style="left:110px; top:52px; width:420px">
+    <h3>Teacher pages</h3>
+    <p>Problems and their versions, students, exam setup and seat plan, live seat grid, results, copy check, sign-off</p>
+  </div>
+  <div class="node" id="student" style="left:670px; top:52px; width:420px">
+    <h3>Student exam page</h3>
+    <p>Monaco editor with autosave every 10 s, the server's clock, practice runs, viva by voice or typing, marks</p>
+  </div>
+
+  <div class="group light" style="left:20px; top:196px; width:1160px; height:700px"><div class="cap">Server laptop · works offline</div></div>
+  <div class="group" style="left:40px; top:228px; width:820px; height:648px"><div class="cap">docker compose</div></div>
+
+  <div class="node core" id="nginx" style="left:80px; top:264px; width:340px">
+    <h3>nginx <span class="tag">only port on the Wi-Fi</span></h3>
+    <p>Serves the built React app, forwards /api and its WebSockets to the API</p>
+  </div>
+  <div class="node core" id="api" style="left:80px; top:384px; width:320px">
+    <h3>FastAPI</h3>
+    <p>Sign-in (JWT cookie, argon2), problems, exams, viva answers and audio upload, marks, two live WebSockets</p>
+  </div>
+  <div class="node core" id="db" style="left:520px; top:384px; width:320px">
+    <h3>PostgreSQL 17</h3>
+    <p>18 tables: every session's state, the job queue, marks and the audit log of each change</p>
+  </div>
+
+  <div class="group white" id="worker" style="left:100px; top:520px; width:740px; height:196px"><div class="cap">Background worker · one process, one lane per kind of job</div></div>
+  <div class="node run lane" id="grade" style="left:120px; top:634px; width:224px">
+    <h3>Grading <span class="tag">3 threads</span></h3>
+    <p>Hidden and sample tests</p>
+  </div>
+  <div class="node ai lane" id="speech" style="left:358px; top:556px; width:224px">
+    <h3>Speech <span class="tag">1 thread</span></h3>
+    <p>faster-whisper small, on the CPU</p>
+  </div>
+  <div class="node ai lane" id="llm" style="left:596px; top:556px; width:224px">
+    <h3>Language model <span class="tag">1 thread</span></h3>
+    <p>Viva questions, scores, versions</p>
+  </div>
+  <div class="node lane" id="sweep" style="left:120px; top:556px; width:224px">
+    <h3>Deadline sweep</h3>
+    <p>Hands in at the deadline</p>
+  </div>
+  <div class="node lane" id="copy" style="left:358px; top:634px; width:224px">
+    <h3>Copy check <span class="tag">1 thread</span></h3>
+    <p>JPlag 6.2 on Java 21</p>
+  </div>
+  <div class="node ai lane" id="detect" style="left:596px; top:634px; width:224px">
+    <h3>AI-code detector <span class="tag">1 thread</span></h3>
+    <p>ONNX model, onnxruntime, CPU</p>
+  </div>
+
+  <div class="node run" id="sandbox" style="left:80px; top:770px; width:440px">
+    <h3>Code sandbox · go-judge</h3>
+    <p>C, C++, Java 21, Python 3 with numpy, pandas and scikit-learn, SQL on SQLite. Each run has no network and its own time, memory and process limits</p>
+  </div>
+
+  <div class="node ai" id="ollama" style="left:900px; top:548px; width:260px">
+    <h3>Ollama</h3>
+    <p>Qwen2.5-Coder 7B, answers held to a JSON schema. Outside Docker, so it can use the laptop's GPU</p>
+  </div>
+
+  <div class="legend" style="left:24px; top:920px">
+    <span><i style="background:#fff; box-shadow:0 0 0 1.5px #1d1d1f"></i>Web app, API and database</span>
+    <span><i style="background:#fef3c7; box-shadow:0 0 0 1px #d97706"></i>Runs student and teacher code</span>
+    <span><i style="background:#e3eef0; box-shadow:0 0 0 1px #3d7a8a"></i>AI model</span>
+    <span><i style="background:#fff; box-shadow:0 0 0 1px #d2d2d7"></i>Other worker lanes</span>
+  </div>
+  <div class="note" style="left:24px; top:946px; width:1150px">
+    The database, the sandbox and the API's own port listen on this laptop only. Students and teachers reach nothing but nginx, and student code runs only inside the sandbox.
+  </div>
+</div>
+<script>
+window.EDGES = [
+  { from: 'teacher', s: 'b', to: 'nginx', e: 't', tx: 0.706, label: 'HTTP and WebSocket', ly: 176 },
+  { from: 'student', s: 'b', to: 'nginx', e: 't', tx: 0.92, mid: 240, label: 'HTTP and WebSocket', lx: 880, ly: 176 },
+  { from: 'nginx', s: 'b', to: 'api', e: 't', label: '/api', lcls: 'on-grey' },
+  { from: 'api', s: 'r', to: 'db', e: 'l', fx: 0.35, tx: 0.35, label: 'reads, writes,<br>queues jobs', lcls: 'on-grey', dy: 26 },
+  { from: 'db', s: 'b', to: 'llm', e: 't', fx: 0.5875, tx: 0.5, label: 'takes jobs (SKIP LOCKED)', ly: 502, lcls: 'on-grey' },
+  { from: 'grade', s: 'b', to: 'sandbox', e: 't', fx: 0.5, label: 'runs each answer on its tests', lcls: 'on-grey' },
+  { from: 'worker', s: 'b', to: 'sandbox', e: 't', fx: 0.62, tx: 0.88, mid: 742, label: 'checks versions, runs the predict input', at: 0.35, lcls: 'on-grey' },
+  { from: 'llm', s: 'r', to: 'ollama', e: 'l', label: 'prompts', lcls: 'on-grey' },
+  { from: 'api', s: 'l', to: 'sandbox', e: 'l', fx: 0.6, tx: 0.3, mid: 60, cls: 'dash', label: 'fills expected outputs, fallback predict runs', lcls: 'on-grey vert' },
+];
+</script>
+<script src="edges.js"></script>
+</body>
+</html>

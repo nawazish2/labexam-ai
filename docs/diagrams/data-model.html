@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI data model</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .canvas { width: 1200px; height: 1112px; }
+  .t { width: 250px; padding: 10px 14px 12px; }
+  .t h3 { font: 600 13px/18px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0; }
+  .t h3 .cap { margin-left: auto; font-family: 'Inter', sans-serif; }
+  .t p { font-size: 12px; line-height: 17px; }
+  .t p + p { margin-top: 2px; }
+  .fk { color: #3a3a3c; }
+  .fk::before { content: '→ '; color: #86868b; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <!-- Row 1: people and questions -->
+  <div class="node t core" id="users" style="left:40px; top:30px">
+    <h3>users <span class="cap">people</span></h3>
+    <p>name, role (teacher or student), email, roll_no, password_hash (argon2)</p>
+  </div>
+  <div class="node t core" id="problems" style="left:330px; top:30px">
+    <h3>problems <span class="cap">questions</span></h3>
+    <p>title, time and memory limits, checker and tolerance, fallback viva questions</p>
+    <p class="fk">created_by users</p>
+  </div>
+  <div class="node t core" id="variants" style="left:620px; top:30px">
+    <h3>variants <span class="cap">questions</span></h3>
+    <p>number, title, statement, solution and its language, approved</p>
+    <p class="fk">problem_id problems</p>
+  </div>
+  <div class="node t core" id="test_cases" style="left:910px; top:30px">
+    <h3>test_cases <span class="cap">questions</span></h3>
+    <p>position, input, expected_output, sample or hidden</p>
+    <p class="fk">variant_id variants</p>
+  </div>
+  <div class="node t" id="data_files" style="left:40px; top:170px">
+    <h3>data_files <span class="cap">questions</span></h3>
+    <p>name, content: a CSV or other text file for an ML lab</p>
+    <p class="fk">problem_id problems</p>
+  </div>
+  <div class="node t" id="variant_attempts" style="left:910px; top:170px">
+    <h3>variant_attempts <span class="cap">questions</span></h3>
+    <p>every generated candidate: accepted, reason, tokens, complexity, seconds</p>
+    <p class="fk">problem_id problems, variant_id variants</p>
+  </div>
+
+  <!-- Row 2: exams -->
+  <div class="node t hint" id="copy_checks" style="left:40px; top:320px">
+    <h3>copy_checks <span class="cap">flags</span></h3>
+    <p>status, answers compared, answers skipped</p>
+    <p class="fk">exam_id exams (one each)</p>
+  </div>
+  <div class="node t core" id="exams" style="left:330px; top:320px">
+    <h3>exams <span class="cap">exams</span></h3>
+    <p>title, duration, languages, seat grid rows and cols, variant_offset, start and end, test_marks, viva_marks</p>
+    <p class="fk">problem_id problems, created_by users</p>
+  </div>
+  <div class="node t core" id="exam_sessions" style="left:620px; top:320px">
+    <h3>exam_sessions <span class="cap">exams</span></h3>
+    <p>seat, state (not_started → coding → submitted → viva → scored → finalised), deadline, latest code, final_marks</p>
+    <p class="fk">exam_id exams, student_id users, variant_id variants, submission_id submissions</p>
+  </div>
+  <div class="node t" id="jobs" style="left:910px; top:320px">
+    <h3>jobs <span class="cap">trust</span></h3>
+    <p>kind, subject_id (the row the job works on), status, attempts, run_after, error</p>
+  </div>
+  <div class="node t hint" id="similarity_pairs" style="left:40px; top:470px">
+    <h3>similarity_pairs <span class="cap">flags</span></h3>
+    <p>similarity, max_similarity, matching line ranges</p>
+    <p class="fk">check_id copy_checks, first_id and second_id exam_sessions</p>
+  </div>
+
+  <!-- Row 3: what each session holds -->
+  <div class="node t marks" id="submissions" style="left:40px; top:680px">
+    <h3>submissions <span class="cap">coding</span></h3>
+    <p>kind (practice or final), language, source, status, tests passed of total</p>
+    <p class="fk">variant_id variants, user_id users</p>
+  </div>
+  <div class="node t marks" id="viva_questions" style="left:330px; top:680px">
+    <h3>viva_questions <span class="cap">viva</span></h3>
+    <p>kind (explain, modify, predict, fallback), question, expected, answer, transcript, score, scored_by</p>
+    <p class="fk">session_id exam_sessions</p>
+  </div>
+  <div class="node t" id="code_snapshots" style="left:620px; top:680px">
+    <h3>code_snapshots <span class="cap">coding</span></h3>
+    <p>language, code, saved_at: one per autosave</p>
+    <p class="fk">session_id exam_sessions</p>
+  </div>
+  <div class="node t hint" id="integrity_events" style="left:910px; top:680px">
+    <h3>integrity_events <span class="cap">coding</span></h3>
+    <p>kind (paste, left window, full screen, offline), chars, happened_at</p>
+    <p class="fk">session_id exam_sessions</p>
+  </div>
+
+  <!-- Row 4 -->
+  <div class="node t marks" id="judge_results" style="left:40px; top:860px">
+    <h3>judge_results <span class="cap">coding</span></h3>
+    <p>verdict, time_ms, memory_kb, output per test</p>
+    <p class="fk">submission_id submissions, test_case_id test_cases</p>
+  </div>
+  <div class="node t" id="score_changes" style="left:620px; top:860px">
+    <h3>score_changes <span class="cap">trust</span></h3>
+    <p>what changed, old, new, reason, when: the audit log of every override and sign-off</p>
+    <p class="fk">session_id exam_sessions, question_id viva_questions, changed_by users</p>
+  </div>
+  <div class="node t hint" id="detector_scores" style="left:330px; top:860px">
+    <h3>detector_scores <span class="cap">flags</span></h3>
+    <p>calibrated score, the model's threshold and its name</p>
+    <p class="fk">submission_id submissions (one each)</p>
+  </div>
+
+  <div class="legend" style="left:24px; top:1060px">
+    <span><i style="background:#fff; box-shadow:0 0 0 1.5px #1d1d1f"></i>Core tables</span>
+    <span><i style="background:#dcfce7; box-shadow:0 0 0 1px #16a34a"></i>Hold the marks</span>
+    <span><i style="background:#f5f5f7; box-shadow:0 0 0 1px #d2d2d7"></i>Hints for the teacher, never marks</span>
+    <span>Each arrow points from a row to the rows that belong to it</span>
+  </div>
+  <div class="note" style="left:24px; top:1086px; width:1150px">
+    18 PostgreSQL tables. Lines to users are left out; the → lines in each table list all of its links.
+  </div>
+</div>
+<script>
+window.EDGES = [
+  { from: 'problems', s: 'r', to: 'variants', e: 'l', fpx: 30, tpx: 30 },
+  { from: 'variants', s: 'r', to: 'test_cases', e: 'l', fpx: 30, tpx: 30 },
+  { from: 'problems', s: 'b', to: 'data_files', e: 'r', fx: 0.15 },
+  { from: 'variants', s: 'b', to: 'variant_attempts', e: 'l', fx: 0.85 },
+  { from: 'problems', s: 'b', to: 'exams', e: 't', fx: 0.5, tx: 0.5 },
+  { from: 'variants', s: 'b', to: 'exam_sessions', e: 't', fx: 0.5, tx: 0.5 },
+  { from: 'exams', s: 'r', to: 'exam_sessions', e: 'l', fpx: 30, tpx: 30 },
+  { from: 'exams', s: 'l', to: 'copy_checks', e: 'r', fpx: 30, tpx: 30 },
+  { from: 'copy_checks', s: 'b', to: 'similarity_pairs', e: 't' },
+  { from: 'exam_sessions', s: 'b', to: 'submissions', e: 't', mid: 654 },
+  { from: 'exam_sessions', s: 'b', to: 'viva_questions', e: 't', mid: 654 },
+  { from: 'exam_sessions', s: 'b', to: 'code_snapshots', e: 't', mid: 654 },
+  { from: 'exam_sessions', s: 'b', to: 'integrity_events', e: 't', mid: 654 },
+  { from: 'submissions', s: 'b', to: 'judge_results', e: 't' },
+  { from: 'submissions', s: 'b', to: 'detector_scores', e: 't', fx: 0.85, tx: 0.3, mid: 849 },
+  { from: 'viva_questions', s: 'b', to: 'score_changes', e: 't', fx: 0.7, tx: 0.3, mid: 849 },
+];
+</script>
+<script src="edges.js"></script>
+</body>
+</html>
