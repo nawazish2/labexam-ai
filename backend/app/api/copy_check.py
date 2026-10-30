@@ -81,7 +81,7 @@ def check_of(db: Db, exam: Exam) -> CopyCheck | None:
 
 
 def check_out(exam: Exam, check: CopyCheck | None) -> CopyCheckOut:
-    if check is None:
+    if check is None or not copycheck.ready(exam) or copycheck.stale(exam, check):
         return CopyCheckOut(
             status="waiting",
             answers=0,

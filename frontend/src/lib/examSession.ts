@@ -138,7 +138,10 @@ export function useAutosave(
   )
 
   const flush = useCallback(async () => {
-    if (!dirty.current || pending.current) return
+    while (pending.current) {
+      await pending.current.catch(() => {})
+    }
+    if (!dirty.current) return
     try {
       await save((sent) => saveCode(examId, sent))
     } catch {
@@ -160,7 +163,7 @@ export function useAutosave(
     const timer = setInterval(flush, AUTOSAVE_MS)
     // Typing before a refresh or closing the tab: say so, the browser asks to stay
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault()
+      if (dirty.current || pending.current) event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     window.addEventListener('online', flush)

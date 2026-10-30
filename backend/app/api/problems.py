@@ -448,12 +448,19 @@ def update_problem(problem_id: int, body: ProblemIn, teacher: Teacher, db: Db) -
             "make a new problem instead.",
         )
     data = data_files(problem, body.files)
-    shared = (problem.data, problem.checker, problem.tolerance)
+    shared = (
+        problem.data,
+        problem.checker,
+        problem.tolerance,
+        problem.time_limit_ms,
+        problem.memory_limit_mb,
+    )
     fill_settings(problem, body, data)
     problem.updated_at = utcnow()  # also when only the tests changed
     fill_original(problem.original, body)
     db.flush()
-    recheck = problem.variants if shared != (data, body.checker, body.tolerance) else []
+    updated = (data, body.checker, body.tolerance, body.time_limit_ms, body.memory_limit_mb)
+    recheck = problem.variants if shared != updated else []
     for variant in [problem.original, *(variant for variant in recheck if variant.number)]:
         submit(
             db,

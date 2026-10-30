@@ -251,18 +251,33 @@ def ready(exam: Exam, now: datetime | None = None) -> bool:
 
 
 def queue_finished(db: Session) -> int:
-    """Queues a check for each exam that has just finished and has none yet. The worker's
-    sweep runs this every few seconds; returns how many it queued."""
-    unchecked = db.scalars(
-        select(Exam).where(Exam.started_at.is_not(None), Exam.id.not_in(select(CopyCheck.exam_id)))
+    """Queues finished exams with no check or answers newer than their last check."""
+    candidates = db.execute(
+        select(Exam, CopyCheck)
+        .outerjoin(CopyCheck, CopyCheck.exam_id == Exam.id)
+        .where(Exam.started_at.is_not(None))
     ).all()
     queued = 0
-    for exam in unchecked:
+    for exam, check in candidates:
+        if check is not None and (
+            check.status in (CopyCheckStatus.pending, CopyCheckStatus.running)
+            or not stale(exam, check)
+        ):
+            continue
         if ready(exam):
             queue(db, exam)
             queued += 1
     db.commit()
     return queued
+
+
+def stale(exam: Exam, check: CopyCheck) -> bool:
+    """An extended student's late hand-in wasn't covered by this check's queued snapshot."""
+    return any(
+        session.submitted_at is not None
+        and exams.as_utc(session.submitted_at) > exams.as_utc(check.queued_at)
+        for session in exam.sessions
+    )
 
 
 # Two answers to "print the sum of the even squares up to n", the second a renamed copy of

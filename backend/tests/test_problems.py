@@ -221,3 +221,14 @@ def test_a_solution_runs_on_inputs_to_fill_expected_outputs(as_teacher):
     assert sandbox.calls[0]["inputs"] == ["2 3\n", "1 1\n"]
     sandbox.error = SandboxError("down")
     assert as_teacher.post("/api/problems/outputs", json=body).status_code == 503
+
+
+@pytest.mark.parametrize("limits", [{"time_limit_ms": 100}, {"memory_limit_mb": 64}])
+def test_changing_limits_rechecks_every_variant(as_teacher, sqlite_db, pool_problem, limits):
+    old_ids = set(sqlite_db.scalars(select(Job.id)).all())
+    response = as_teacher.put(f"/api/problems/{pool_problem.id}", json=problem_body(**limits))
+    assert response.status_code == 200, response.text
+    checks = [v["check"] for v in response.json()["variants"]]
+    assert all(check["status"] == "checking" for check in checks)
+    queued = sqlite_db.scalars(select(Job).where(Job.id.not_in(old_ids))).all()
+    assert len(queued) == len(pool_problem.variants)

@@ -12,7 +12,16 @@ from sqlalchemy.orm import sessionmaker
 from app import copycheck, worker
 from app.config import get_settings
 from app.exams import as_utc
-from app.models import CopyCheck, CopyCheckStatus, Exam, Job, JobKind, JobStatus, SessionState
+from app.models import (
+    CopyCheck,
+    CopyCheckStatus,
+    Exam,
+    Job,
+    JobKind,
+    JobStatus,
+    SessionState,
+    utcnow,
+)
 from tests.fakes import FakeSandbox
 
 SUM = "a, b = map(int, input().split())\nprint(a + b)\n"
@@ -386,3 +395,56 @@ def test_answers_the_check_didnt_compare_have_no_match(
     assert matches["Student 1"] == matches["Student 2"] == 0.93
     assert matches["Student 3"] is None
     assert matches["Student 4"] is None
+
+
+@pytest.mark.parametrize("active", [None, CopyCheckStatus.pending, CopyCheckStatus.running])
+def test_extended_student_refreshes_copy_results(
+    as_teacher, sqlite_db, live, students, sign_in, monkeypatch, active
+):
+    # Two answers are compared before an absent student receives extra time.
+    for student in students[:2]:
+        hand_in(sign_in, live, student, "python", SUM)
+    exam = sqlite_db.get(Exam, live["id"])
+    earlier = utcnow() - timedelta(minutes=1)
+    exam.ends_at = earlier
+    for session in exam.sessions:
+        session.deadline = earlier
+    sqlite_db.commit()
+    monkeypatch.setattr(copycheck, "jplag", FakeJplag())
+    assert copycheck.queue_finished(sqlite_db) == 1
+    check = sqlite_db.scalar(select(CopyCheck))
+    copycheck.run(sqlite_db, check.id)
+    assert as_teacher.get(f"/api/exams/{exam.id}/copy-check").json()["pairs"]
+    if active:
+        check.status = active
+        sqlite_db.commit()
+
+    late = next(s for s in exam.sessions if s.student_id == students[2].id)
+    assert (
+        as_teacher.post(
+            f"/api/exams/{exam.id}/sessions/{late.id}/extend", json={"minutes": 5}
+        ).status_code
+        == 200
+    )
+    view = as_teacher.get(f"/api/exams/{exam.id}/copy-check").json()
+    assert view["status"] == "waiting" and view["pairs"] == []
+    assert all(
+        s["copy_match"] is None for s in as_teacher.get(f"/api/exams/{exam.id}").json()["sessions"]
+    )
+    assert copycheck.queue_finished(sqlite_db) == 0
+
+    hand_in(sign_in, live, students[2], "python", COPY)
+    sqlite_db.expire_all()
+    # Once this late answer arrives, even a completed result from the old job is stale.
+    if active:
+        assert copycheck.queue_finished(sqlite_db) == 0
+        check.status = CopyCheckStatus.done
+        check.finished_at = utcnow()
+        sqlite_db.commit()
+    assert as_teacher.get(f"/api/exams/{exam.id}/copy-check").json()["status"] == "waiting"
+    assert copycheck.queue_finished(sqlite_db) == 1
+    assert copycheck.queue_finished(sqlite_db) == 0
+    copycheck.run(sqlite_db, check.id)
+    view = as_teacher.get(f"/api/exams/{exam.id}/copy-check").json()
+    assert view["status"] == "done" and view["answers"] == 3
+    assert copycheck.queue_finished(sqlite_db) == 0

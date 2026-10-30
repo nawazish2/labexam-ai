@@ -81,17 +81,20 @@ test('a successful save without newer typing marks the local copy synced', async
 
 test('sample-run acknowledgement preserves subsequent typing across refresh', async () => {
   let run!: Promise<{ saved_at: string }>
+  let flushing!: Promise<void>
   let finish!: (value: { saved_at: string }) => void
   await act(async () => {
     run = autosave.save(() => new Promise((resolve) => { finish = resolve }))
     autosave.change('python', 'typed during run')
-    await autosave.flush()
+    flushing = autosave.flush()
   })
   expect(calls).toHaveLength(0)
-  await act(async () => { finish({ saved_at: 'run-save' }); await run })
+  await act(async () => { finish({ saved_at: 'run-save' }); await run; await Promise.resolve() })
   expect(recover('run-save', 'original').code).toBe('typed during run')
+  await act(async () => { calls[0].resolve(Response.json({ saved_at: 'flush-save' })); await flushing })
+  expect(recover('flush-save', 'typed during run').code).toBe('typed during run')
   await act(async () => autosave.change('python', 'typed after run'))
-  expect(recover('run-save', 'original').code).toBe('typed after run')
+  expect(recover('flush-save', 'typed during run').code).toBe('typed after run')
 })
 
 test('sample run waits for autosave and uses the latest answer', async () => {
@@ -141,4 +144,69 @@ test('My exams links every unfinished exam and keeps the released marks link', a
   for (const id of [1, 2, 3, 4]) expect(links).toContain(`/student/exams/${id}`)
   expect(links).toContain('/student/exams/5/marks')
   expect(links).not.toContain('/student/exams/6')
+})
+
+test('refresh during an in-flight save warns before leaving', async () => {
+  let saving!: Promise<void>
+  await act(async () => {
+    autosave.change('python', 'sent')
+    saving = autosave.flush()
+  })
+  const leaving = new window.Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leaving)
+  await act(async () => { calls[0].resolve(Response.json({ saved_at: 'saved' })); await saving })
+  expect(leaving.defaultPrevented).toBe(true)
+})
+
+test('deadline flush waits for an active save and persists subsequent typing', async () => {
+  let first!: Promise<void>
+  let deadline!: Promise<void>
+  await act(async () => {
+    autosave.change('python', 'old')
+    first = autosave.flush()
+    autosave.change('python', 'final answer')
+    deadline = autosave.flush()
+  })
+  await act(async () => {
+    calls[0].resolve(Response.json({ saved_at: 'first' }))
+    await first
+    await Promise.resolve()
+  })
+  const queuedFinal = calls.length === 2
+  if (queuedFinal) {
+    expect(calls[1].body.code).toBe('final answer')
+    await act(async () => { calls[1].resolve(Response.json({ saved_at: 'final' })); await deadline })
+  }
+  expect(queuedFinal).toBe(true)
+})
+
+test('flush retries the latest answer after a pending save fails', async () => {
+  let fail!: (error: Error) => void
+  let saving!: Promise<unknown>
+  let flushing!: Promise<void>
+  await act(async () => {
+    autosave.change('python', 'old')
+    saving = autosave.save(() => new Promise((_resolve, reject) => { fail = reject })).catch(() => {})
+    autosave.change('python', 'latest')
+    flushing = autosave.flush()
+  })
+  await act(async () => { fail(new Error('offline')); await saving; await Promise.resolve() })
+  expect(calls[0].body.code).toBe('latest')
+  await act(async () => { calls[0].resolve(Response.json({ saved_at: 'retried' })); await flushing })
+  expect(autosave.state.kind).toBe('saved')
+})
+
+test('flush waits without duplicating an unchanged pending save', async () => {
+  let saving!: Promise<void>
+  let flushing!: Promise<void>
+  let finished = false
+  await act(async () => {
+    autosave.change('python', 'sent')
+    saving = autosave.flush()
+    flushing = autosave.flush().then(() => { finished = true })
+  })
+  expect(finished).toBe(false)
+  await act(async () => { calls[0].resolve(Response.json({ saved_at: 'saved' })); await saving; await flushing })
+  expect(calls).toHaveLength(1)
+  expect(autosave.state.kind).toBe('saved')
 })

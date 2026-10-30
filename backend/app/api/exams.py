@@ -210,7 +210,7 @@ def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
             CopyCheck.exam_id == exam.id, CopyCheck.status == CopyCheckStatus.done
         )
     )
-    if check is None:
+    if check is None or not copycheck.ready(exam) or copycheck.stale(exam, check):
         return None
     # Only answers JPlag actually compared get a number; one it skipped, or the only answer in
     # its language, was never compared and stays empty rather than reading as "no match"
