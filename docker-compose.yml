@@ -89,13 +89,23 @@ services:
 
   # The web app and the API for the lab's Wi-Fi, for the team trial only:
   #   docker compose -f docker-compose.yml --profile lan up -d --build
-  # Students open http://<this laptop's Wi-Fi address>/ (see README.md).
+  # Students open https://<this laptop's Wi-Fi address>/; https lets the viva page use the
+  # microphone. Put that address in LAN_HOSTS in .env so the certificate names it (see
+  # docs/trial-setup.md).
   nginx:
     build: ./frontend
     profiles: ["lan"]
+    environment:
+      LAN_HOSTS: ${LAN_HOSTS:-}
+      LAN_HTTPS_PORT: ${LAN_HTTPS_PORT:-443}
     ports:
-      # On every network, unlike the other ports: this is the one the lab's laptops use
+      # On every network, unlike the other ports: these are the ones the lab's laptops use.
+      # Plain http only hands out the certificate authority and sends pages on to https.
       - "${LAN_PORT:-80}:80"
+      - "${LAN_HTTPS_PORT:-443}:443"
+    volumes:
+      # The certificate authority stays the same across rebuilds, so a laptop installs it once
+      - certs:/etc/nginx/certs
     depends_on:
       api:
         condition: service_healthy
@@ -143,3 +153,5 @@ volumes:
   pgdata:
   # Shared by the API (which saves recordings) and the worker (which transcribes them)
   data:
+  # nginx's https certificate and this laptop's certificate authority (frontend/nginx/certs.sh)
+  certs:

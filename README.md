@@ -108,7 +108,7 @@ Same commands on both laptops, from the repo folder:
 
 API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
 
-Before the team trial, follow [docs/trial-setup.md](docs/trial-setup.md): a secret `JWT_SECRET`, no demo accounts, nginx for the lab's Wi-Fi, and a drill for each fallback. Until `JWT_SECRET` is set the API logs a warning that it is using the public development key.
+Before the team trial, follow [docs/trial-setup.md](docs/trial-setup.md): a secret `JWT_SECRET`, no demo accounts, nginx with https for the lab's Wi-Fi (so spoken viva answers work), and a drill for each fallback. Until `JWT_SECRET` is set the API logs a warning that it is using the public development key.
 
 ### Editor (VS Code or Cursor)
 

@@ -7,23 +7,40 @@ Nawazish's MacBook is the server; the other laptops only need a browser. Do the 
 1. Plug the MacBook in, and set it not to sleep while plugged in (System Settings → Battery → Options → "Prevent automatic sleeping on power adapter when the display is off").
 2. In `.env`, set `JWT_SECRET` to the output of `openssl rand -hex 32`. Changing it later signs everyone out.
 3. Start Ollama (`ollama serve`, or the menu bar app) and check the model is pulled: `ollama list` shows `qwen2.5-coder:7b`.
-4. Start everything, with nginx for the Wi-Fi:
+4. Find the Mac's Wi-Fi address on the trial network (`ipconfig getifaddr en0`, for example `192.168.1.23`) and its local name (System Settings → General → Sharing, shown under "Local hostname", for example `nawazish-mac.local`). Put both in `.env`, so the https certificate names them: `LAN_HOSTS=192.168.1.23,nawazish-mac.local`. If the address changes on another network, change it here and start nginx again; the certificate is remade by itself.
+5. Start everything, with nginx for the Wi-Fi:
 
    ```sh
    docker compose -f docker-compose.yml --profile lan up -d --build --wait
    ```
 
    `-f docker-compose.yml` leaves out the dev setup (live reload and the Vite server), which the trial doesn't need.
-5. Fetch the Whisper model once, so the first spoken answer doesn't wait for a download: `docker compose exec api python -m app.speech download`.
-6. Remove the demo accounts: `docker compose exec api python -m app.users remove teacher@example.com`, then `... remove 9990001`. Add the real teacher with `python -m app.users add-teacher`, and the students by CSV (`POST /api/students/import`, or the Students page once it exists). Print each student's password on a slip.
-7. Check it: `docker compose exec api python -m app.exam_check` runs a whole exam end to end and cleans up after itself.
+6. Fetch the Whisper model once, so the first spoken answer doesn't wait for a download: `docker compose exec api python -m app.speech download`.
+7. Remove the demo accounts: `docker compose exec api python -m app.users remove teacher@example.com`, then `... remove 9990001`. Add the real teacher with `python -m app.users add-teacher`, and the students by CSV (`POST /api/students/import`, or the Students page once it exists). Print each student's password on a slip.
+8. Check it: `docker compose exec api python -m app.exam_check` runs a whole exam end to end and cleans up after itself.
 
 ## 2. The lab's laptops
 
 1. Put every laptop on the same Wi-Fi as the server. Phone hotspots and college Wi-Fi with "client isolation" block laptops from reaching each other; if the address below doesn't open, use a hotspot from a phone or a cheap router.
-2. Find the server's address on the Mac: `ipconfig getifaddr en0` (for example `192.168.1.23`). On Windows it is the IPv4 address in `ipconfig`.
-3. On each laptop, open `http://192.168.1.23/`. If macOS asks whether Docker (or OrbStack) may accept incoming connections, allow it. If port 80 is taken, set `LAN_PORT=8080` in `.env`, start again, and open `http://192.168.1.23:8080/`.
+2. On each laptop, open `https://192.168.1.23/` (the address from step 4 above; typing `http://` also works, it sends you on to https). If macOS asks whether Docker (or OrbStack) may accept incoming connections, allow it.
+3. Make the laptop trust the server once, so there is no warning and the microphone works (see below).
 4. Use a different browser or a private window for each extra student on the same laptop; a sign-in is per browser.
+
+If port 80 or 443 is taken on the Mac, set `LAN_PORT=8080` and `LAN_HTTPS_PORT=8443` in `.env`, start again, and open `https://192.168.1.23:8443/`.
+
+### Trusting the server (once per laptop)
+
+The app is served over https because browsers only open the microphone for spoken viva answers on a secure page. The certificate comes from a small certificate authority that nginx made on the Mac the first time it started. A laptop that has never seen it shows a "Your connection is not private" warning.
+
+Install the authority once on each student laptop. Open `http://192.168.1.23/labexam-ca.crt` to download `labexam-ca.crt`, then:
+
+- **Windows (Chrome, Edge):** open the file, choose Install Certificate → Current User → "Place all certificates in the following store" → Browse → Trusted Root Certification Authorities → Finish, and answer Yes. Restart the browser.
+- **macOS (Chrome, Safari):** open the file, which adds it to Keychain Access. Double-click "LabExam AI local CA", open Trust, set "When using this certificate" to Always Trust, and close the window (it asks for the laptop's password).
+- **Firefox (any system):** Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import, pick the file, and tick "Trust this CA to identify websites".
+
+Reload `https://192.168.1.23/`: the padlock shows with no warning. The authority stays the same when nginx is rebuilt or the address changes, so this is done once. It can only vouch for private addresses (`10.x`, `172.16–31.x`, `192.168.x`) and names ending in `.local`, never a real website, so it is safe to install on a teammate's laptop, but remove it after the trial (see section 4).
+
+**No time to install it?** On the warning page, choose Advanced → "Proceed to 192.168.1.23 (unsafe)". The page is still encrypted and the microphone still works; the browser shows "Not secure" in the address bar and may ask again after it restarts.
 
 Only nginx is reachable from the Wi-Fi. The database, the sandbox and the API's own port answer on the server laptop alone.
 
@@ -38,16 +55,19 @@ Run each once during a practice exam with one student, then put the service back
 | The sandbox | `docker compose stop sandbox`, then hand in | The answer shows "grading" and waits; nothing is lost | `docker compose start sandbox`: the answer is graded within seconds |
 | Ollama | Quit Ollama, then hand in | After about a minute the viva starts with the teacher's fallback questions plus a predict-the-output question | Start Ollama |
 | Whisper | Answer by voice with the microphone muted | The answer box asks the student to type instead | |
+| The microphone | Block the microphone for the page (the icon left of the address), then reload the viva | The viva offers typing only; the answers are scored the same way | Allow it again |
+| https trust | Open the app on a laptop that hasn't installed `labexam-ca.crt`, or in a fresh private window | The warning page; Advanced → Proceed opens the app, and a spoken answer still records | |
 | The worker | `docker compose stop worker` during an exam, past a student's deadline | Answers wait as "grading" while it is down; nothing is lost | `docker compose start worker`: unfinished jobs are picked up, overdue students handed in |
 | The whole server | `docker compose restart` mid-exam | Every student is back where they were after a refresh | (restarts by itself) |
 | JPlag | `docker compose stop worker` before the exam ends | The Copy check tab says it runs when the exam is over; marks are unaffected | `docker compose start worker`: the check runs within seconds, or press Run again |
 
 The detector drill comes with the detector (#19).
 
-**Spoken viva answers need https.** Browsers only open the microphone on a secure page (https, or `localhost`). Over plain `http://192.168.1.23/` the viva page doesn't offer recording and students type their answers, which is a supported way to answer. To test spoken answers on a student laptop, serve the app over https, or in Chrome on that laptop open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add `http://192.168.1.23` and relaunch.
+**Spoken viva answers need https**, which nginx serves (section 2). If a browser still refuses the microphone (it was denied once, or the laptop has none), the viva page offers typing, which is a supported way to answer. To allow it again in Chrome, click the icon left of the address and turn Microphone on.
 
 ## 4. After the trial
 
 - Copy the results out before anything else: `docker compose exec db pg_dump -U labexam labexam > trial-11-nov.sql`.
 - Recordings are deleted once transcribed, and any left behind (a crash mid-upload) are cleared within ten minutes by the worker. Only transcripts are kept.
 - Stop with `docker compose -f docker-compose.yml --profile lan down` (without `-v`, which would delete the database).
+- Remove "LabExam AI local CA" from each student laptop: on Windows run `certmgr.msc` and delete it under Trusted Root Certification Authorities → Certificates; on macOS delete it in Keychain Access; in Firefox delete it under View Certificates → Authorities. To make a new authority on the Mac (every laptop must then install the new one), run `docker volume rm labexam_certs` while nginx is stopped.

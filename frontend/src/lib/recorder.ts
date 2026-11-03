@@ -1,6 +1,6 @@
 // Recording a spoken viva answer in the browser. Browsers only allow the microphone on a
-// secure page (https, or localhost), so over plain http on the lab Wi-Fi `canRecord` is false
-// and the viva page offers typing only.
+// secure page (https, or localhost); nginx serves the lab's Wi-Fi over https for this. On a
+// page that isn't secure `canRecord` is false and the viva page offers typing only.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
