@@ -10,7 +10,9 @@ Then the first student takes the viva on their code, speaking one answer (Whispe
 typing the rest; the questions come from Ollama (CI uses tests/fake_ollama.py) or, without
 it, from the fallbacks. The second student never takes theirs, so the teacher ends it. The two
 answers differ in one character, so the copy check (JPlag) that runs once the exam is over must
-pair them. The teacher signs off both students' marks. It takes a minute or two, mostly
+pair them. The teacher signs off both students' marks. With API_URL=https://nginx (as on the
+lab's Wi-Fi) and API_CA_FILE set to nginx's certificate authority, it all goes over https and
+wss, checked against that authority. It takes a minute or two, mostly
 waiting out the grace after the deadline, and deletes everything it made at the end.
 """
 
@@ -18,6 +20,7 @@ import io
 import json
 import math
 import os
+import ssl
 import struct
 import sys
 import time
@@ -48,6 +51,8 @@ from app.viva import WAIT as VIVA_WAIT
 from app.worker import SWEEP_SECONDS
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
+# nginx's own certificate authority (labexam-ca.crt), for an https API_URL
+TLS = ssl.create_default_context(cafile=os.environ.get("API_CA_FILE") or None)
 RIGHT = "a, b = map(int, input().split())\nprint(a + b)\n"
 WRONG = "a, b = map(int, input().split())\nprint(a - b)\n"
 PROBLEM = {
@@ -86,7 +91,7 @@ def wait_for[T](what: str, check: Callable[[], T | None], timeout: float = 60) -
 
 
 def sign_in(login: str, password: str) -> httpx.Client:
-    client = httpx.Client(base_url=API_URL, timeout=15)
+    client = httpx.Client(base_url=API_URL, timeout=15, verify=TLS)
     ok(client.post("/api/auth/login", json={"login": login, "password": password}))
     return client
 
@@ -95,7 +100,8 @@ def clock(student: httpx.Client, path: str) -> ClientConnection:
     """The exam page's live socket, signed in with the student's login cookie."""
     url = API_URL.replace("http", "ws", 1) + path
     cookie = "; ".join(f"{name}={value}" for name, value in student.cookies.items())
-    return connect(url, additional_headers={"Cookie": cookie}, open_timeout=10)
+    tls = TLS if url.startswith("wss://") else None
+    return connect(url, additional_headers={"Cookie": cookie}, open_timeout=10, ssl=tls)
 
 
 def read_clock(socket: ClientConnection) -> dict:

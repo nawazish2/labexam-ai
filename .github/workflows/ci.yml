@@ -52,11 +52,22 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/api/health | tee health.json
           grep -q '"status":"ok"' health.json
-      - name: Serve the built web app and the API through nginx, as for the lab's Wi-Fi
+      - name: Serve the built web app and the API through nginx over https, as for the lab's Wi-Fi
+        env:
+          LAN_HOSTS: 192.168.50.10,labexam.local
         run: |
           docker compose -f docker-compose.yml --profile lan up -d --build --wait nginx
           curl -fsS http://localhost/api/health | grep -q '"status":"ok"'
-          curl -fsS http://localhost/teacher | grep -q '<div id="root">'
+          curl -fsS -o ca.crt http://localhost/labexam-ca.crt
+          # Plain http sends pages on to https; checked against nginx's own authority
+          curl -fsS -o /dev/null -w '%{redirect_url}' http://localhost/teacher | grep -qx 'https://localhost/teacher'
+          curl -fsS --cacert ca.crt https://localhost/teacher | grep -q '<div id="root">'
+          curl -fsS --cacert ca.crt https://localhost/api/health | grep -q '"status":"ok"'
+          # The certificate names the laptop's Wi-Fi address and name from LAN_HOSTS
+          openssl s_client -connect localhost:443 -servername localhost </dev/null 2>/dev/null \
+            | openssl x509 -noout -ext subjectAltName | tee san.txt
+          grep -q 'IP Address:192.168.50.10' san.txt && grep -q 'DNS:labexam.local' san.txt
+          docker compose cp ca.crt api:/tmp/labexam-ca.crt
       - name: Run C, C++, Java, Python, SQL and the ML libraries in the sandbox
         run: docker compose exec -T api python -m app.sandbox
       - name: Grade A + B in every language through the worker
@@ -65,9 +76,11 @@ jobs:
         run: docker compose exec -T api python -m app.copycheck
       - name: Start a stand-in for Ollama (no real model on CI)
         run: (python3 backend/tests/fake_ollama.py > fake_ollama.log 2>&1 &)
-      # Through nginx, as the lab's laptops reach it: pages, uploads and the clock's WebSocket
+      # Through nginx over https, as the lab's laptops reach it: uploads and the clock's WebSocket
       - name: Run a whole exam with the viva through nginx, the API, worker and sandbox
-        run: docker compose exec -T -e API_URL=http://nginx api python -m app.exam_check
+        run: >-
+          docker compose exec -T -e API_URL=https://nginx -e API_CA_FILE=/tmp/labexam-ca.crt
+          api python -m app.exam_check
       - name: Make variants through the API, worker and sandbox
         run: docker compose exec -T api python -m app.variant_check
       - name: Transcribe a spoken answer with Whisper
