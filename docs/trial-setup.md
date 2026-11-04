@@ -46,22 +46,37 @@ Only nginx is reachable from the Wi-Fi. The database, the sandbox and the API's 
 
 ## 3. Fallback drills (#26)
 
-Run each once during a practice exam with one student, then put the service back. Each row says what should happen; if it doesn't, it is a bug to fix before the trial.
+Do these after the setup above, with the server running. Each one switches something off in the middle of a practice exam; if it doesn't behave as described, it is a bug to fix before the trial.
 
-| Switch off | How | What should happen | Put it back |
-| --- | --- | --- | --- |
-| A student's browser | Close the tab mid-exam, open the address again and sign in | The question and the last autosaved code are back; the clock shows the same time left | |
-| A student's Wi-Fi | Turn Wi-Fi off for a minute while typing | Typing carries on; the code saves when the Wi-Fi is back. Past the deadline, the server hands in the last saved code | Wi-Fi on |
-| The sandbox | `docker compose stop sandbox`, then hand in | The answer shows "grading" and waits; nothing is lost | `docker compose start sandbox`: the answer is graded within seconds |
-| Ollama | Quit Ollama, then hand in | After about a minute the viva starts with the teacher's fallback questions plus a predict-the-output question | Start Ollama |
-| Whisper | Answer by voice with the microphone muted | The answer box asks the student to type instead | |
-| The microphone | Block the microphone for the page (the icon left of the address), then reload the viva | The viva offers typing only; the answers are scored the same way | Allow it again |
-| https trust | Open the app on a laptop that hasn't installed `labexam-ca.crt`, or in a fresh private window | The warning page; Advanced → Proceed opens the app, and a spoken answer still records | |
-| The worker | `docker compose stop worker` during an exam, past a student's deadline | Answers wait as "grading" while it is down; nothing is lost | `docker compose start worker`: unfinished jobs are picked up, overdue students handed in |
-| The whole server | `docker compose restart` mid-exam | Every student is back where they were after a refresh | (restarts by itself) |
-| JPlag | `docker compose stop worker` before the exam ends | The Copy check tab says it runs when the exam is over; marks are unaffected | `docker compose start worker`: the check runs within seconds, or press Run again |
+### On the server: one command
 
-The detector drill comes with the detector (#19).
+```sh
+docker compose --profile drills run --rm drills
+```
+
+It takes about four minutes (plus quitting and starting Ollama) and prints one line per check. It makes its own throwaway teacher, students and exams, deletes them at the end, and puts back every service it stopped. To run only some: `... run --rm drills sandbox worker`.
+
+| Drill | What it switches off | What must happen |
+| --- | --- | --- |
+| `restart` | Restarts every container mid-exam | The student is still signed in, with the same code and the same time left, and can hand in |
+| `sandbox` | Stops the sandbox for a minute, then a student hands in | The answer waits as "queued", then is graded once the sandbox is back. A practice run made meanwhile finishes too |
+| `worker` | Stops the worker, then the teacher ends the exam | Nothing happens while it is down; once it is back, the late student's saved code is handed in and graded, and the copy check runs. Marks don't change |
+| `ollama` | Asks you to quit Ollama, then a student hands in | The viva starts within a minute with the teacher's fallback questions plus a predict-the-output question, which the sandbox scores. Then it asks you to start Ollama again |
+
+The `ollama` drill also sends a recording with no words in it: the transcript comes back empty or failed, and the student types instead.
+
+### At a student laptop
+
+These need a person and a browser. Run them once in a practice exam.
+
+| Switch off | How | What should happen |
+| --- | --- | --- |
+| The browser tab | Close the tab mid-exam, open the address again | The question and the code are back; the clock shows the same time left |
+| The Wi-Fi | Turn Wi-Fi off for a minute while typing | The bottom bar says "Reconnecting... keep typing, it saves locally" and the top bar "Not saved to the server · kept on this laptop". Once the Wi-Fi is back, the code saves within ten seconds. Refreshing the page straight after the Wi-Fi comes back keeps the unsaved typing |
+| The microphone | Block the microphone for the page (the icon left of the address), start the viva and press the microphone button | A red line says the microphone is blocked; "Type instead" opens a box, and typed answers are scored the same way |
+| https trust | Open the app on a laptop that hasn't installed `labexam-ca.crt`, or in a fresh private window | The warning page; Advanced → Proceed opens the app, and a spoken answer still records |
+
+The detector drill comes with the detector (#19): with no model files, `/api/health` says `"detector": "off"` and no hint shows, which the drills above already run through.
 
 **Spoken viva answers need https**, which nginx serves (section 2). If a browser still refuses the microphone (it was denied once, or the laptop has none), the viva page offers typing, which is a supported way to answer. To allow it again in Chrome, click the icon left of the address and turn Microphone on.
 

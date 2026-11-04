@@ -30,6 +30,7 @@ from collections.abc import Callable
 
 import httpx
 from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 from websockets.sync.client import ClientConnection, connect
 
 from app.db import SessionLocal
@@ -315,29 +316,61 @@ def take_viva(
     step("the teacher ended the second student's viva; 0 + 0 signed off")
 
 
-def main() -> int:
+def make_people(
+    db: Session, students: int, kind: str = "exam-check", roll: str = "check"
+) -> tuple[User, list[User], str]:
+    """A throwaway teacher and students who share one new password, for a check or a drill."""
     tag = uuid.uuid4().hex[:8]
     password = uuid.uuid4().hex
-    with SessionLocal() as db:
-        teacher = User(
-            name="Exam check",
-            email=f"exam-check-{tag}@example.com",
-            role=Role.teacher,
+    teacher = User(
+        name=kind.replace("-", " ").capitalize(),
+        email=f"{kind}-{tag}@example.com",
+        role=Role.teacher,
+        password_hash=hash_password(password),
+    )
+    pupils = [
+        User(
+            name=f"{teacher.name} {n}",
+            email=f"{kind}-{tag}-{n}@example.com",
+            roll_no=f"{roll}-{tag}-{n}",
+            role=Role.student,
             password_hash=hash_password(password),
         )
-        students = [
-            User(
-                name=f"Exam check {n}",
-                email=f"exam-check-{tag}-{n}@example.com",
-                roll_no=f"check-{tag}-{n}",
-                role=Role.student,
-                password_hash=hash_password(password),
-            )
-            for n in (1, 2)
-        ]
-        db.add_all([teacher, *students])
-        db.commit()
-        users = [teacher, *students]
+        for n in range(1, students + 1)
+    ]
+    db.add_all([teacher, *pupils])
+    db.commit()
+    return teacher, pupils, password
+
+
+def clean_up(db: Session, teacher_id: int, ids: list[int]) -> None:
+    """Deletes the teacher's exams and problems, the people and the jobs they left behind."""
+    submissions = select(Submission.id).where(Submission.user_id.in_(ids))
+    db.execute(
+        delete(Job).where(
+            Job.kind.in_([JobKind.grade, JobKind.detect]), Job.subject_id.in_(submissions)
+        )
+    )
+    sessions = select(ExamSession.id).join(Exam).where(Exam.created_by == teacher_id)
+    db.execute(
+        delete(Job).where(
+            Job.kind.in_([JobKind.viva_questions, JobKind.score_viva]),
+            Job.subject_id.in_(sessions),
+        )
+    )
+    checks = select(CopyCheck.id).join(Exam).where(Exam.created_by == teacher_id)
+    db.execute(delete(Job).where(Job.kind == JobKind.copy_check, Job.subject_id.in_(checks)))
+    db.execute(delete(Exam).where(Exam.created_by == teacher_id))
+    for problem in db.scalars(select(Problem).where(Problem.created_by == teacher_id)):
+        db.delete(problem)
+    db.execute(delete(User).where(User.id.in_(ids)))
+    db.commit()
+
+
+def main() -> int:
+    with SessionLocal() as db:
+        teacher, students, password = make_people(db, 2)
+        ids = [teacher.id, *(student.id for student in students)]
         try:
             print(f"Checking an exam through {API_URL}")
             run(
@@ -351,27 +384,8 @@ def main() -> int:
             print(f"FAILED: {error}")
             return 1
         finally:
-            ids = [user.id for user in users]
-            submissions = select(Submission.id).where(Submission.user_id.in_(ids))
-            db.execute(
-                delete(Job).where(Job.kind == JobKind.grade, Job.subject_id.in_(submissions))
-            )
-            sessions = select(ExamSession.id).join(Exam).where(Exam.created_by == teacher.id)
-            db.execute(
-                delete(Job).where(
-                    Job.kind.in_([JobKind.viva_questions, JobKind.score_viva]),
-                    Job.subject_id.in_(sessions),
-                )
-            )
-            checks = select(CopyCheck.id).join(Exam).where(Exam.created_by == teacher.id)
-            db.execute(
-                delete(Job).where(Job.kind == JobKind.copy_check, Job.subject_id.in_(checks))
-            )
-            db.execute(delete(Exam).where(Exam.created_by == teacher.id))
-            for problem in db.scalars(select(Problem).where(Problem.created_by == teacher.id)):
-                db.delete(problem)
-            db.execute(delete(User).where(User.id.in_(ids)))
-            db.commit()
+            db.rollback()
+            clean_up(db, teacher.id, ids)
 
 
 if __name__ == "__main__":

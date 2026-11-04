@@ -58,7 +58,7 @@ Every part can fail without stopping the exam. Test each fallback once before th
 | --- | --- | --- |
 | Browser crash or laptop restart | Logs in again, code is still there | Autosave every 10 seconds, session state in Postgres |
 | Network drops for a student | "Reconnecting..." banner, typing continues | Code kept in the browser and synced when back; deadline still enforced by the server |
-| Sandbox busy | "Running tests..." for longer | Submissions queue and run in order; nothing is lost |
+| Sandbox busy or restarting | "Running tests..." for longer | Submissions queue and run in order, waiting for the sandbox however long it is away; nothing is lost |
 | Ollama slow or down | Viva starts with standard questions | Teacher writes 3 fallback questions per problem; the predict-output question still works through the sandbox |
 | Microphone or Whisper fails | Answer box switches to typing | Typed answers are scored the same way |
 | LLM scoring fails or looks wrong | Score shows "needs teacher review" | Teacher scores from the transcript |
