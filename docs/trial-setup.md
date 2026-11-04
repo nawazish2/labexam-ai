@@ -107,8 +107,8 @@ About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies,
 - Export the trial's results for the report (#29):
 
   ```sh
-  docker compose cp scenarios.csv api:/data/trial/scenarios.csv
-  docker compose exec api python -m app.trial export --scenarios /data/trial/scenarios.csv
+  docker compose cp scenarios.csv api:/data/scenarios.csv
+  docker compose exec api python -m app.trial export --scenarios /data/scenarios.csv
   docker compose cp api:/data/trial ./trial-results
   ```
 
