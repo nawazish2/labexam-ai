@@ -8,7 +8,7 @@ from app import jobs, worker
 from app.grading import submit
 from app.llm import LLMError
 from app.models import Job, JobKind, JobStatus, SubmissionKind, SubmissionStatus, utcnow
-from app.sandbox import SandboxError
+from app.sandbox import SandboxDown, SandboxError
 from tests.fakes import FakeLLM, FakeSandbox, variant_answer
 
 KINDS = list(JobKind)
@@ -82,6 +82,24 @@ def test_a_sandbox_failure_is_tried_again_then_given_up(sessions, sqlite_db, que
     assert job.error == "The code sandbox failed: go-judge is down"
     assert queued.status == SubmissionStatus.failed
     assert queued.error == "The code sandbox failed: go-judge is down"
+
+
+def test_a_stopped_sandbox_is_waited_for_without_using_attempts(sessions, sqlite_db, queued):
+    down = worker.tasks(FakeSandbox(error=SandboxDown("connection refused")))
+
+    for _ in range(jobs.MAX_ATTEMPTS + 2):
+        worker.run_next(sessions, down)
+        job = job_for(sqlite_db, queued)
+        assert (job.status, job.attempts) == (JobStatus.pending, 0)
+        assert job.error == "Waiting for the code sandbox: connection refused"
+        assert queued.status == SubmissionStatus.queued
+        job.run_after = utcnow()
+        sqlite_db.commit()
+
+    worker.run_next(sessions, worker.tasks(FakeSandbox()))
+    job = job_for(sqlite_db, queued)
+    assert (job.status, job.attempts, job.error) == (JobStatus.done, 1, None)
+    assert queued.status == SubmissionStatus.graded
 
 
 def test_a_bug_fails_the_job_at_once(sessions, sqlite_db, queued):

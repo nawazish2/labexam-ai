@@ -26,7 +26,7 @@ from app import copycheck, detector, exams, grading, jobs, speech, variants, viv
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
 from app.models import JobKind
-from app.sandbox import SandboxClient, SandboxError
+from app.sandbox import SandboxClient, SandboxDown, SandboxError
 
 # Job kinds each lane takes, most urgent first, and its number of threads. Students waiting
 # for viva questions come before anything a teacher queued days ahead.
@@ -122,6 +122,12 @@ def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Tas
         started = time.monotonic()
         try:
             task.run(db, job.subject_id)
+        except SandboxDown as error:
+            # Stopped or restarting: the job waits for it, with nothing lost and no attempt used,
+            # because a job that gave up here would need the teacher to start it again
+            db.rollback()
+            jobs.postpone(db, job, f"Waiting for the code sandbox: {error}")
+            log.info("job %s (%s): waiting for the code sandbox", job.id, job.kind)
         except (SandboxError, LLMError) as error:
             # The sandbox or Ollama restarting or overloaded: worth another try in a few seconds
             db.rollback()

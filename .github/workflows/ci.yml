@@ -83,6 +83,11 @@ jobs:
           api python -m app.exam_check
       - name: Make variants through the API, worker and sandbox
         run: docker compose exec -T api python -m app.variant_check
+      # Ollama is stopped first, so its drill runs on the fallback questions without a person
+      - name: Fallback drills (restart, sandbox and worker off, Ollama off)
+        run: |
+          pkill -f fake_ollama.py
+          docker compose -f docker-compose.yml --profile drills run --rm -T drills
       - name: Transcribe a spoken answer with Whisper
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
