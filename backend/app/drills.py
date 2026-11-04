@@ -230,6 +230,8 @@ def wait_healthy(timeout: float = 120) -> dict:
 def drill_restart(docker: Docker, drill: Drill) -> None:
     ok(drill.students[0].put(f"{drill.path}/code", json={"language": "python", "code": RIGHT}))
     before = drill.view()
+    # All at once and in no order, like a laptop that restarts: the API may come up before
+    # the database and must start itself again until it answers
     services = docker.running()
     for service in services:
         docker.restart(service)
@@ -460,12 +462,17 @@ def main() -> int:
             failed.append(name)
         finally:
             # A drill that failed half way may have left a service off
-            for service in ("sandbox", "worker"):
-                if service not in docker.running():
-                    docker.start(service)
-            wait_healthy()
-            if drill is not None:
-                drill.clean_up()
+            try:
+                for service in ("sandbox", "worker"):
+                    if service not in docker.running():
+                        docker.start(service)
+                wait_healthy()
+                if drill is not None:
+                    drill.clean_up()
+            except Exception as error:
+                print(f"  FAILED to put things back: {error}")
+                failed.append(name)
+                break
     print()
     if failed:
         print(f"Drills failed: {', '.join(failed)}")

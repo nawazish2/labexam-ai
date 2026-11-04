@@ -53,6 +53,9 @@ services:
 
   api:
     build: ./backend
+    # Started before the database is ready (a restart of everything at once), alembic fails
+    # and the API exits; this starts it again until the database answers
+    restart: on-failure
     environment: *backend-env
     extra_hosts: *host
     volumes:
@@ -75,6 +78,7 @@ services:
   worker:
     build: ./backend
     command: ["python", "-m", "app.worker"]
+    restart: on-failure
     environment: *backend-env
     extra_hosts: *host
     volumes:
