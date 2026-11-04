@@ -16,7 +16,7 @@ Nawazish's MacBook is the server; the other laptops only need a browser. Do the 
 
    `-f docker-compose.yml` leaves out the dev setup (live reload and the Vite server), which the trial doesn't need.
 6. Fetch the Whisper model once, so the first spoken answer doesn't wait for a download: `docker compose exec api python -m app.speech download`.
-7. Remove the demo accounts: `docker compose exec api python -m app.users remove teacher@example.com`, then `... remove 9990001`. Add the real teacher with `python -m app.users add-teacher`, and the students by CSV (`POST /api/students/import`, or the Students page once it exists). Print each student's password on a slip.
+7. Remove the demo accounts: `docker compose exec api python -m app.users remove teacher@example.com`, then `... remove 9990001`. Add the real teacher with `python -m app.users add-teacher`, and the students on the Students page: import a CSV of 15 trial students (roll numbers TR01 to TR15), then print the one-time passwords it shows, one slip per student.
 8. Check it: `docker compose exec api python -m app.exam_check` runs a whole exam end to end and cleans up after itself.
 
 ## 2. The lab's laptops
@@ -80,9 +80,39 @@ The detector drill comes with the detector (#19): with no model files, `/api/hea
 
 **Spoken viva answers need https**, which nginx serves (section 2). If a browser still refuses the microphone (it was denied once, or the laptop has none), the viva page offers typing, which is a supported way to answer. To allow it again in Chrome, click the icon left of the address and turn Microphone on.
 
-## 4. After the trial
+## 4. Trial day (#27)
+
+About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on Sharanjit's scenario sheet (#18). Nawazish and Sharanjit each run 7 or 8 sessions back to back, acting as the students on the lab's laptops. Nobody looks at the flags until the export at the end.
+
+**Before the first session**
+- Sections 1 and 2 are done, and the drills in section 3 pass on this network.
+- Each trial problem is on the Problems page with its versions approved (at least 5, so neighbours differ), and has its 3 fallback viva questions (#15).
+- The scenario sheet is ready as a CSV with the columns `roll_no` and `scenario` (honest, planted or copy). Add an `exam` column with the exam's number if a roll number sits more than one exam.
+- Start a screen recording on the server laptop. It doubles as material for the backup video (#28).
+
+**Each round (one exam, 4 or 5 students)**
+1. On Exams, make the exam, seat the round's students and start it.
+2. Each student signs in on a laptop with their slip and codes as their scenario says.
+   - **Honest:** writes their own answer.
+   - **Planted:** types in the AI-written answer for their version, then takes the viva honestly, as someone who didn't write it.
+   - **Copy:** sits next to their source and copies the answer with small changes (names, spacing, order).
+3. Everyone hands in and takes the viva. Speak at least one answer per student, so voice is in the results.
+4. On Results, check every score. Fix any score the model got wrong (the reason is logged), then sign off. The copy check runs by itself once the exam is over.
+
+**Load test (once, after the rounds):** `docker compose exec api python -m app.seed load` prints a password; then run `LOADTEST_PASSWORD=<password> docker compose --profile loadtest run --rm loadtest` for 30 virtual students, and finally `docker compose exec api python -m app.seed remove`. The results go to `docs/results/`.
+
+## 5. After the trial
 
 - Copy the results out before anything else: `docker compose exec db pg_dump -U labexam labexam > trial-11-nov.sql`.
+- Export the trial's results for the report (#29):
+
+  ```sh
+  docker compose cp scenarios.csv api:/data/trial/scenarios.csv
+  docker compose exec api python -m app.trial export --scenarios /data/trial/scenarios.csv
+  docker compose cp api:/data/trial ./trial-results
+  ```
+
+  This writes three files to `trial-results/`. `sessions.csv` has one row per session: marks, each viva answer's score and how it was given, the detector's score, the closest copy match and the hints. `pairs.csv` lists every pair of answers the copy check matched. `summary.csv` counts, by scenario, the sessions with a low viva (under half the viva marks), an AI flag and a copy flag (50 % or more). To export only some exams, put their numbers after `export`.
 - Recordings are deleted once transcribed, and any left behind (a crash mid-upload) are cleared within ten minutes by the worker. Only transcripts are kept.
 - Stop with `docker compose -f docker-compose.yml --profile lan down` (without `-v`, which would delete the database).
 - Remove "LabExam AI local CA" from each student laptop: on Windows run `certmgr.msc` and delete it under Trusted Root Certification Authorities → Certificates; on macOS delete it in Keychain Access; in Firefox delete it under View Certificates → Authorities. To make a new authority on the Mac (every laptop must then install the new one), run `docker volume rm labexam_certs` while nginx is stopped.
