@@ -13,7 +13,7 @@ its own throwaway teacher, students and exam, and everything is deleted at the e
   worker    the worker is down past the deadline and when the exam ends: the late answer is
             handed in and the copy check runs once it is back
   ollama    Ollama is down: the viva starts with the fallback questions plus a predict
-            question, and a spoken answer that can't be heard leaves the box for typing
+            question, and a silent spoken answer leaves the box for typing
 
 Ollama runs on the laptop itself, outside Docker, so for that drill it asks you to quit it and
 start it again. The browser drills (a closed tab, Wi-Fi off, the microphone blocked, https
@@ -21,9 +21,11 @@ trust) need a person at a laptop; they are listed in docs/trial-setup.md.
 """
 
 import argparse
+import io
 import json
 import sys
 import time
+import wave
 from collections.abc import Callable
 from urllib.parse import quote
 
@@ -43,7 +45,6 @@ from app.exam_check import (
     ok,
     sign_in,
     step,
-    tone,
     wait_for,
 )
 from app.exams import GRACE
@@ -116,6 +117,17 @@ class Docker:
         self._post(service, "restart")
 
 
+def silence() -> bytes:
+    """Two seconds of silence as a WAV file: a spoken answer with no words in it."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"\0\0" * 32000)
+    return buffer.getvalue()
+
+
 def healthy() -> dict | None:
     try:
         response = httpx.get(f"{API_URL}/api/health", timeout=3, verify=TLS)
@@ -146,6 +158,15 @@ class Drill:
             self.rolls = [pupil.roll_no for pupil in pupils]
             self.password = password
             self.teacher_email = teacher.email
+        try:
+            self.open(name, students)
+        except BaseException:
+            self.clean_up()  # the people are saved already; don't leave them behind
+            raise
+
+    def open(self, name: str, students: int) -> None:
+        """Signs everyone in, sets up an A + B problem and starts an exam with them seated."""
+        password = self.password
         self.teacher = sign_in(self.teacher_email, password)
         self.students = [sign_in(roll, password) for roll in self.rolls]
         problem = ok(self.teacher.post("/api/problems", json=PROBLEM), 201)
@@ -347,7 +368,7 @@ def drill_ollama(docker: Docker, drill: Drill) -> None:
         ok(
             drill.students[0].post(
                 f"{drill.path}/viva/{spoken['id']}/audio",
-                files={"audio": ("answer.wav", tone(), "audio/wav")},
+                files={"audio": ("answer.wav", silence(), "audio/wav")},
             ),
             202,
         )
@@ -360,7 +381,9 @@ def drill_ollama(docker: Docker, drill: Drill) -> None:
             ),
             timeout=300,
         )
-        step(f"a spoken answer with no words came back as {heard['transcript']!r}")
+        if heard["transcript"] != "failed" or heard["answer"]:
+            raise CheckFailed(f"A silent recording should leave the answer for typing: {heard}")
+        step("a silent spoken answer came back as not heard, so the student types instead")
         for question in questions:
             answer = (
                 f"It prints {sum(map(int, question['input'].split()))}."
