@@ -114,6 +114,24 @@ services:
       interval: 5s
       retries: 20
 
+  # The fallback drills (app/drills.py): stop and start the sandbox, the worker and the whole
+  # server in the middle of practice exams and check nothing is lost. Only runs when asked for:
+  #   docker compose --profile drills run --rm drills
+  # It gets the Docker socket so it can stop and start the other containers.
+  drills:
+    build: ./backend
+    profiles: ["drills"]
+    command: ["python", "-m", "app.drills"]
+    environment:
+      <<: *backend-env
+      API_URL: http://api:8000
+    extra_hosts: *host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      api:
+        condition: service_healthy
+
   # The load test (loadtest/locustfile.py). Only runs when asked for:
   #   docker compose exec api python -m app.seed load
   #   LOADTEST_PASSWORD=<printed password> docker compose --profile loadtest run --rm loadtest

@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from app.sandbox import SandboxClient, SandboxError, java_names
+from app.sandbox import SandboxClient, SandboxDown, SandboxError, java_names
 
 
 def fake_go_judge(responses: list[dict], seen: list[dict], deleted: list[str]):
@@ -239,3 +239,22 @@ def test_sql_runs_the_runner_with_the_query_and_the_database_on_stdin():
     assert cmd["copyIn"]["main.sql"] == {"content": "SELECT a + b FROM t;"}
     assert "def run(setup: str, query: str)" in cmd["copyIn"]["run_sql.py"]["content"]
     assert cmd["files"][0] == {"content": "CREATE TABLE t (a, b);"}
+
+
+@pytest.mark.parametrize(
+    ("error", "down"),
+    [
+        (httpx.ConnectError("connection refused"), True),
+        (httpx.RemoteProtocolError("server disconnected"), True),
+        (httpx.ReadTimeout("no answer"), False),
+    ],
+)
+def test_an_unreachable_sandbox_is_told_apart_from_a_failing_one(error, down):
+    def handler(request):
+        error.request = request
+        raise error
+
+    client = SandboxClient("http://sandbox", transport=httpx.MockTransport(handler))
+    with pytest.raises(SandboxError) as raised:
+        client.run("python", "print(1)")
+    assert isinstance(raised.value, SandboxDown) is down

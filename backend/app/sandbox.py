@@ -178,6 +178,20 @@ class SandboxError(Exception):
     """The sandbox itself failed or could not be reached; the student's code is not to blame."""
 
 
+class SandboxDown(SandboxError):
+    """The sandbox can't be reached at all (stopped, or restarting): wait for it, however long
+    it takes, since nothing about the job itself is wrong."""
+
+
+# Errors that mean nobody answered, or the sandbox went away in the middle of an answer
+UNREACHABLE = (httpx.ConnectError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
+
+
+def failed(what: str, exc: httpx.HTTPError) -> SandboxError:
+    kind = SandboxDown if isinstance(exc, UNREACHABLE) else SandboxError
+    return kind(f"sandbox {what} failed: {exc}")
+
+
 class SandboxClient:
     def __init__(
         self,
@@ -280,7 +294,7 @@ class SandboxClient:
             response = self._http.post("/file", files={"file": (name, content.encode())})
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise SandboxError(f"sandbox upload failed: {exc}") from exc
+            raise failed("upload", exc) from exc
         return response.json()
 
     def _exec(
@@ -316,7 +330,7 @@ class SandboxClient:
             response = self._http.post("/run", json={"cmd": [cmd]})
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise SandboxError(f"sandbox request failed: {exc}") from exc
+            raise failed("request", exc) from exc
         result = response.json()[0]
         if result["status"] in ("Internal Error", "File Error"):
             raise SandboxError(f"{result['status']}: {result.get('error', '')}")
