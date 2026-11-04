@@ -3,7 +3,7 @@ report needs, and a summary by scenario.
 
     python -m app.trial export                         every exam
     python -m app.trial export 4 5                     only these exams
-    python -m app.trial export --scenarios /data/trial/scenarios.csv
+    python -m app.trial export --scenarios /data/scenarios.csv
 
 It writes, in /data/trial/ (or --out):
 
@@ -16,7 +16,7 @@ The scenario sheet (Sharanjit's, issue #18) says what each session was meant to 
 a `roll_no` column, a `scenario` column (honest, planted or copy) and, when the same roll
 number sat more than one exam, an `exam` column with the exam's number. Without it every
 session counts as "unlabelled". Copy the sheet in first with
-`docker compose cp scenarios.csv api:/data/trial/scenarios.csv`, and the results out after with
+`docker compose cp scenarios.csv api:/data/scenarios.csv`, and the results out after with
 `docker compose cp api:/data/trial ./trial-results`.
 
 A session is "low viva" when its viva earned less than half the viva marks, "AI flagged" when
