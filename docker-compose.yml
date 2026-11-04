@@ -53,6 +53,9 @@ services:
 
   api:
     build: ./backend
+    # Started before the database is ready (a restart of everything at once), alembic fails
+    # and the API exits; this starts it again until the database answers
+    restart: on-failure
     environment: *backend-env
     extra_hosts: *host
     volumes:
@@ -75,6 +78,7 @@ services:
   worker:
     build: ./backend
     command: ["python", "-m", "app.worker"]
+    restart: on-failure
     environment: *backend-env
     extra_hosts: *host
     volumes:
@@ -113,6 +117,24 @@ services:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
       interval: 5s
       retries: 20
+
+  # The fallback drills (app/drills.py): stop and start the sandbox, the worker and the whole
+  # server in the middle of practice exams and check nothing is lost. Only runs when asked for:
+  #   docker compose --profile drills run --rm drills
+  # It gets the Docker socket so it can stop and start the other containers.
+  drills:
+    build: ./backend
+    profiles: ["drills"]
+    command: ["python", "-m", "app.drills"]
+    environment:
+      <<: *backend-env
+      API_URL: http://api:8000
+    extra_hosts: *host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      api:
+        condition: service_healthy
 
   # The load test (loadtest/locustfile.py). Only runs when asked for:
   #   docker compose exec api python -m app.seed load

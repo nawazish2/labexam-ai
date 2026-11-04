@@ -76,10 +76,12 @@ def fail(db: Session, job: Job, error: str, *, retry: bool) -> bool:
     return False
 
 
-def postpone(db: Session, job: Job) -> None:
+def postpone(db: Session, job: Job, error: str | None = None) -> None:
+    """Puts the job back for a few seconds without counting the attempt."""
     job.status = JobStatus.pending
     job.attempts -= 1
     job.run_after = utcnow() + WAIT_DELAY
+    job.error = error
     db.commit()
 
 
