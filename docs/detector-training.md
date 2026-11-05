@@ -52,7 +52,7 @@ Data quality decides the result more than the model does. Run these steps in thi
 4. **Remove duplicates.** First exact duplicates on the normalised code, then near-duplicates with MinHash (the `datasketch` library, token 5-grams, similarity 0.8 or higher). Run it across all sources together, so the same program never lands in both train and test. Code that appears in both the human and AI sets is dropped: those are the trivial programs where nobody can tell, and they belong in the false-flag discussion, not in training.
 5. **Balance.** 50% human and 50% AI within each language and each length bucket (under 30, 30 to 60, over 60 lines). Otherwise the model learns "long code is AI" or "Java is human". Cap each problem at 20 samples per class so a few problems don't dominate.
 6. **Split by problem: 80% train, 10% validation, 10% test.** No problem appears in two splits.
-7. **Hold out one generator.** Put every GPT-4o sample (from CoDet-M4) in the test split only. That gives you a "never-seen AI model" score.
+7. **Hold out one generator.** Put every GPT-4o sample (from CoDet-M4) in the test split only, and the other solutions to GPT-4o's problems in the ordinary test split, so none of those problems is trained on. That gives you a "never-seen AI model" score.
 8. **Write a data card.** One page in `docs/results/data_card.md`: sources, licences, counts after each step, class balance, split sizes. It becomes a table in the report.
 
 ## Training recipe
@@ -99,7 +99,7 @@ One in-distribution score is not enough; examiners trust a detector that is test
 
 **Baselines on the same test split:**
 
-1. **MOSS-style similarity:** MOSS's own method (winnowing over token 5-grams, names replaced so renaming doesn't hide a match), comparing each program with the AI training programs for the same problem and calling it AI above a threshold tuned on validation. It runs inside the notebook, so no MOSS account is needed.
+1. **MOSS-style similarity:** MOSS's own method (winnowing over token 5-grams, names replaced so renaming doesn't hide a match), comparing each program with every training program (the splits share no problems) and calling it AI when its closest AI match is clearly closer than its closest human match, above a threshold tuned on validation. Fingerprints found in more than 5 % of programs are ignored, as MOSS ignores shared boilerplate. It runs inside the notebook, so no MOSS account is needed.
 2. **TF-IDF + logistic regression:** character 3 to 5-grams with scikit-learn. It trains in a minute and shows how much the neural model actually adds.
 
 **Breakdowns** for the main model: false-flag rate by length bucket (under 30, 30 to 60, over 60 lines), by language, and recall by generator. Expect short programs and AI-edited code to be the weak spots; [CoDet-M4](https://arxiv.org/html/2503.13733v1) found a binary detector caught only about a third of human-edited or rewritten code. Reporting this honestly is your argument for letting the viva decide.

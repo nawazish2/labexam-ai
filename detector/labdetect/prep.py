@@ -236,8 +236,10 @@ def build(
     rows = [r for r in rows if not (r["label"] == AI and HELD_OUT.search(r["generator"]))]
     counts.add("GPT-4o rows moved to their own test set", rows)
 
+    # The GPT-4o problems' other solutions may only be tested on, never trained on
+    held_problems = {r["problem"] for r in held if r["problem"]}
     df = frame(rows)
-    df["split"] = [split_of(r) for r in rows]
+    df["split"] = ["test" if r["problem"] in held_problems else split_of(r) for r in rows]
     sizes = {"train": round(target * 0.8), "val": round(target * 0.1), "test": round(target * 0.1)}
     splits = {}
     for split, limit in sizes.items():

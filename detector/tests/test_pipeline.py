@@ -57,6 +57,8 @@ def test_prep_splits_by_problem_and_balances(data):
         assert not df["code"].str.contains("Only even|// Compute", regex=True).any()
     held = pd.read_parquet(data / "test_gpt4o.parquet")
     assert len(held) and (held["generator"] == "gpt-4o").all()
+    # A GPT-4o problem's other solutions are never trained or validated on
+    assert not set(held["problem"]) & (problems[0] | problems[1])
     assert len(pd.read_parquet(data / "poj104.parquet")) <= 60
     card = (data / "data_card.md").read_text()
     assert "near duplicates removed" in card and "dataset gone" in card
@@ -97,6 +99,10 @@ def test_baselines_and_evaluation(work, data):
         assert run["metrics"]["val"]["false_flag_rate"] <= 0.05, name
     # TF-IDF separates the two synthetic styles perfectly
     assert results["runs"]["tfidf"]["metrics"]["test"]["macro_f1"] > 0.95
+    # Winnowing compares across problems, so it scores unseen problems too
+    winnowing = np.load(work / "runs" / "winnowing" / "preds.npz")["test__logits"][:, 1]
+    assert winnowing.std() > 0
+    assert results["runs"]["winnowing"]["metrics"]["test"]["auroc"] > 0.5
     text = (work / "results" / "results.md").read_text()
     assert "## Winner" in text and "MOSS-style winnowing" in text
     for chart in (
@@ -136,6 +142,8 @@ def test_export_scores_like_training(work, data, kind):
     assert check["largest_score_gap"] < 1e-3
     settings = json.loads((out / "detector.json").read_text())
     assert settings["normalize"] is True and settings["name"] == f"{kind}-test"
+    results = json.loads((work / "results" / "results.json").read_text())
+    assert settings["threshold"] == results["runs"][f"{kind}-s42"]["threshold"]
 
 
 def test_int8_export_stays_close(work, data):
