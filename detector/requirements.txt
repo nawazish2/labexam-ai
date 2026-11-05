@@ -1,0 +1,16 @@
+# The detector's training tools (Kaggle notebooks and detector/tests). The app itself needs none
+# of these: it runs the exported model with onnxruntime (backend/pyproject.toml).
+# Kaggle images already have torch with CUDA; elsewhere install torch first.
+transformers>=4.48,<6     # 4.48 is the first with ModernBERT
+peft>=0.13
+accelerate>=1.0
+datasets>=3.0
+datasketch>=1.6
+scikit-learn>=1.5
+pandas>=2.2
+pyarrow>=15
+matplotlib>=3.8
+onnx>=1.17
+onnxruntime>=1.20
+tokenizers>=0.20
+pytest>=8

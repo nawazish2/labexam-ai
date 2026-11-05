@@ -21,6 +21,23 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  # The detector's training pipeline end to end on synthetic programs and tiny models (CPU,
+  # no downloads): prepare, train all three architectures, baselines, calibrate, export
+  detector:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: detector
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv -p 3.12
+      - run: uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - run: uv pip install -r requirements.txt ruff
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/ruff format --check .
+      - run: .venv/bin/python -m pytest
+
   frontend:
     runs-on: ubuntu-24.04
     defaults:

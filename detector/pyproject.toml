@@ -1,0 +1,15 @@
+# The detector's training tools. Dependencies are in requirements.txt (Kaggle installs them
+# with pip on top of its own torch); this file only configures the checks.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# The notebooks only call the scripts; they are generated, plain and short
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
