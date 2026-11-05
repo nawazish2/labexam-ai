@@ -159,8 +159,9 @@ def main(argv=None) -> None:
         args.out / "detector.json",
         {
             "name": args.name,
-            "threshold": round(chosen["threshold"], 6),
-            "temperature": round(chosen["temperature"], 6),
+            # Full precision: the threshold sits just above a human score on purpose
+            "threshold": chosen["threshold"],
+            "temperature": chosen["temperature"],
             "max_length": info["max_length"],
             "ai_label": 1,
             "normalize": True,
@@ -176,7 +177,8 @@ def main(argv=None) -> None:
     want = probability(expected[:take], chosen["temperature"])
     got = app_score(args.out, val["code"][:take].tolist(), val["language"][:take].tolist())
     gap = float(np.max(np.abs(want - got)))
-    same_flags = float(np.mean((want >= chosen["threshold"]) == (got >= chosen["threshold"])))
+    shipped = json.loads((args.out / "detector.json").read_text())["threshold"]
+    same_flags = float(np.mean((want >= chosen["threshold"]) == (got >= shipped)))
     report = {
         "programs": take,
         "largest_score_gap": gap,

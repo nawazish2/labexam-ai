@@ -2,15 +2,16 @@
 same format as a training run, so evaluate.py treats them alike:
 
 - tfidf: character 3- to 5-grams and logistic regression (trains in about a minute)
-- winnowing: MOSS's method, fingerprints of token 5-grams; a program scores as high as its
-  closest match among the AI training programs for the same problem
+- winnowing: MOSS's method, fingerprints of token 5-grams. The splits share no problems, so
+  instead of the same problem's AI solutions a program is compared with every training
+  program: it scores high when its closest AI match is closer than its closest human match
 
     python -m labdetect.baselines --data DATA --out runs
 """
 
 import argparse
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -81,22 +82,28 @@ def fingerprints(code: str, k: int = 5, window: int = 4) -> set[int]:
 
 
 def winnowing(train: pd.DataFrame, frames: dict) -> dict[str, np.ndarray]:
-    references: dict[str, list[set[int]]] = defaultdict(list)
-    for code, problem in train[train["label"] == AI][["code", "problem"]].itertuples(index=False):
-        if problem:
-            references[problem].append(fingerprints(code))
+    prints = [fingerprints(code) for code in train["code"]]
+    labels = train["label"].to_numpy()
+    index: dict[int, list[int]] = defaultdict(list)
+    for i, found in enumerate(prints):
+        for value in found:
+            index[value].append(i)
+    # Like MOSS, ignore fingerprints that are in many programs (boilerplate everyone writes)
+    common = max(5, len(prints) // 20)
+    index = {k: v for k, v in index.items() if len(v) <= common}
 
-    def score(code: str, problem: str) -> float:
+    def score(code: str) -> float:
         mine = fingerprints(code)
-        best = 0.0
-        for other in references.get(problem, ()):
-            best = max(best, len(mine & other) / max(1, len(mine | other)))
-        return best
+        shared: Counter = Counter()
+        for value in mine:
+            shared.update(index.get(value, ()))
+        best = [0.0, 0.0]  # closest human, closest AI
+        for i, n in shared.items():
+            similarity = n / max(1, len(mine) + len(prints[i]) - n)
+            best[labels[i]] = max(best[labels[i]], similarity)
+        return (1 + best[AI] - best[0]) / 2
 
-    return {
-        name: np.array([score(c, p) for c, p in df[["code", "problem"]].itertuples(index=False)])
-        for name, df in frames.items()
-    }
+    return {name: np.array([score(code) for code in df["code"]]) for name, df in frames.items()}
 
 
 def main(argv=None) -> None:
