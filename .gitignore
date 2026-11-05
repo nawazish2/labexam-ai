@@ -25,6 +25,10 @@ data/*
 *.onnx
 detector/model/*
 !detector/model/README.md
+detector/runs/
+detector/results/
+detector/export*/
+*.parquet
 .ipynb_checkpoints/
 
 # Editors and OS (the shared VS Code settings are committed)
