@@ -65,10 +65,10 @@ function SeatPlan() {
 export function LandingPage() {
   return (
     <div className="lx">
-<header className="nav">
+<header className="nav on-black">
 <div className="wrap" style={{ height: '64px', display: 'flex', alignItems: 'center', gap: '36px' }}>
 <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'var(--tx)' }}>
-<Logo />
+<Logo onDark />
 <span style={{ fontWeight: '600', fontSize: '18px', letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>LabExam AI</span>
 </Link>
 <nav className="site-links"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a></nav>
@@ -76,7 +76,8 @@ export function LandingPage() {
 </div>
 </header>
 
-<section className="wrap" style={{ paddingTop: 'clamp(64px, 9vw, 120px)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<div className="top on-black">
+<section className="wrap hero" style={{ paddingTop: 'clamp(64px, 9vw, 120px)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 <a className="eyebrow" href="#how"><span className="eb-new">New</span>Voice viva on the student’s own code<span style={{ color: 'var(--tx3)' }}>›</span></a>
 <h1 className="h-hero">Lab exams that<br /><span className="grad">can’t be copied.</span></h1>
 <p style={{ marginTop: '26px', maxWidth: '660px', fontSize: 'clamp(18px, 1.7vw, 22px)', lineHeight: '1.55', color: 'var(--tx2)', letterSpacing: '-.014em' }}>Every student gets their own version of the question. Hidden tests check the code, then a short voice viva on that code shows who really understands it.</p>
@@ -144,6 +145,7 @@ export function LandingPage() {
 </div>
 </div>
 </section>
+</div>
 
 <section className="wrap" style={{ marginTop: 'var(--gap)' }}>
 <div className="stats">
@@ -155,7 +157,7 @@ export function LandingPage() {
 </section>
 
 <section id="how" className="wrap" style={{ marginTop: 'var(--gap)' }}>
-<div style={{ maxWidth: '760px' }}>
+<div className="head">
 <span className="kick">How it works</span>
 <h2 className="h2">Copying stops working when nobody has the same question.</h2>
 </div>
@@ -201,9 +203,9 @@ export function LandingPage() {
 
 <section id="fair" className="wrap" style={{ marginTop: 'var(--gap)' }}>
 <div className="dark">
-<div style={{ display: 'flex', flexDirection: 'column', gap: '22px', maxWidth: '470px' }}>
+<div className="dark-copy">
 <span className="kick" style={{ color: '#a1a1a6' }}>Fair marking</span>
-<h2 className="h2" style={{ color: '#f5f5f7' }}>Hints are never marks.</h2>
+<h2 className="h2" style={{ color: '#f5f5f7', marginTop: 0 }}>Hints are never marks.</h2>
 <p style={{ fontSize: '18px', lineHeight: '29px', color: '#a1a1a6' }}>Pasting, leaving the window and copy-check matches are shown to the teacher in grey, as things worth a look. They never add or take away a mark. Only the hidden tests and the viva give marks, and the teacher signs off every one.</p>
 </div>
 <div className="mcard">
@@ -219,7 +221,7 @@ export function LandingPage() {
 </section>
 
 <section id="teachers" className="wrap" style={{ marginTop: 'var(--gap)' }}>
-<div style={{ maxWidth: '760px' }}><span className="kick">For teachers</span><h2 className="h2">One practical, start to finish.</h2></div>
+<div className="head"><span className="kick">For teachers</span><h2 className="h2">One practical, start to finish.</h2></div>
 <ol className="steps">
 <li><span className="sn">1</span><h4>Write the problem</h4><p>One question and your solution.</p></li>
 <li><span className="sn">2</span><h4>Approve versions</h4><p>Keep the 10 to 15 that pass checks.</p></li>
