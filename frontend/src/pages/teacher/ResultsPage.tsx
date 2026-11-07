@@ -48,7 +48,9 @@ export function ResultsPage() {
       (seat.roll_no ?? '').toLowerCase().includes(needle) ||
       seat.seat.toLowerCase() === needle,
   )
-  const totals = seats
+  // A student who never sat the exam isn't part of the class average (nor of the Exams list's)
+  const sat = seats.filter((item) => item.look !== 'not_started')
+  const totals = sat
     .map(({ seat }) => seat.marks.final ?? seat.marks.total)
     .filter((total): total is number => total !== null)
   const average = (values: (number | null)[]) => {
@@ -95,7 +97,7 @@ export function ResultsPage() {
           out={`/ ${outOf}`}
           sub={
             classAverage !== null
-              ? `tests ${marks(Math.round((average(seats.map((s) => s.seat.marks.tests)) ?? 0) * 10) / 10)} · viva ${marks(Math.round((average(seats.map((s) => s.seat.marks.viva)) ?? 0) * 10) / 10)}`
+              ? `tests ${marks(Math.round((average(sat.map((s) => s.seat.marks.tests)) ?? 0) * 10) / 10)} · viva ${marks(Math.round((average(sat.map((s) => s.seat.marks.viva)) ?? 0) * 10) / 10)}`
               : 'once marks are in'
           }
         >
