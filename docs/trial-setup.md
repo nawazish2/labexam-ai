@@ -82,7 +82,7 @@ The detector drill comes with the detector (#19): with no model files, `/api/hea
 
 ## 4. Trial day (#27)
 
-About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on Sharanjit's scenario sheet (#18). Nawazish and Sharanjit each run 7 or 8 sessions back to back, acting as the students on the lab's laptops. Nobody looks at the flags until the export at the end.
+About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on the scenario sheet (#18). Nawazish runs all of them back to back, acting as the students on 2 or 3 laptops (extra browsers or incognito windows also count as sessions). Nobody looks at the flags until the export at the end.
 
 **Before the first session**
 - Sections 1 and 2 are done, and the drills in section 3 pass on this network.
