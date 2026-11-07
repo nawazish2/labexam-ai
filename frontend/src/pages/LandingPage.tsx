@@ -121,7 +121,7 @@ export function LandingPage() {
 </div>
 </div>
 
-<div className="float" style={{ left: '-64px', top: '440px', width: '250px' }}>
+<div className="float" style={{ left: '-28px', top: '470px', width: '250px' }}>
 <span className="cap">Seat plan · Lab 3</span>
 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px', marginTop: '10px' }}>
 <i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i>
@@ -131,14 +131,14 @@ export function LandingPage() {
 <p style={{ marginTop: '10px', fontSize: '12px', lineHeight: '17px', color: 'var(--tx2)' }}>All 8 neighbours of C4 have a different version.</p>
 </div>
 
-<div className="float" style={{ right: '-34px', top: '300px', width: '300px' }}>
+<div className="float" style={{ right: '-28px', top: '300px', width: '300px' }}>
 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span className="d" style={{ background: '#3d7a8a' }}></span><span className="cap" style={{ color: '#2d5f6b' }}>Viva · question 2 of 3</span></div>
 <p style={{ marginTop: '10px', fontSize: '14px', lineHeight: '21px', fontWeight: '500', letterSpacing: '-.01em' }}>“Why do you call <span className="m">unique</span> only after sorting?”</p>
 <div className="wave" aria-hidden="true"><i style={{ height: '30%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '80%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '95%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '70%' }}></i><i style={{ height: '100%' }}></i><i style={{ height: '50%' }}></i><i style={{ height: '75%' }}></i><i style={{ height: '40%' }}></i><i style={{ height: '85%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '30%' }}></i><i style={{ height: '65%' }}></i><i style={{ height: '90%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '25%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '20%' }}></i></div>
 <p style={{ fontSize: '12px', color: 'var(--tx3)' }}>Listening · 0:14</p>
 </div>
 
-<div className="float" style={{ right: '70px', top: '-26px', width: '210px', padding: '14px 16px' }}>
+<div className="float" style={{ right: '96px', top: '-28px', width: '210px', padding: '14px 16px' }}>
 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span className="cap">Hidden tests</span><span style={{ fontWeight: '600', fontSize: '16px', letterSpacing: '-.02em' }}>9 / 10</span></div>
 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: '3px', marginTop: '9px' }}><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb" style={{ background: '#e8e8ed' }}></i><i className="tb"></i><i className="tb"></i><i className="tb"></i></div>
 </div>
@@ -235,7 +235,7 @@ export function LandingPage() {
 </section>
 
 <footer className="wrap foot">
-<span className="foot-brand"><Logo className="size-6" /> LabExam AI</span>
+<span className="foot-brand"><Logo className="size-6" onDark /> LabExam AI</span>
 <nav className="foot-links" aria-label="Footer"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a><Link className="nl" to="/login">Sign in</Link></nav>
 <span className="foot-end">Hints never change marks. The teacher has the final say.</span>
 <span className="foot-note">7th semester project, 2026</span>
