@@ -1,7 +1,7 @@
 # detector/
 
 The AI-code detector: training notebooks and the code the backend uses to score a submission.
-Owner: Sharanjit. The full method is in [docs/detector-training.md](../docs/detector-training.md).
+Owner: Nawazish. The full method is in [docs/detector-training.md](../docs/detector-training.md).
 
 Planned notebooks, each run on Kaggle with a free T4 GPU:
 
