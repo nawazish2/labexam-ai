@@ -1,303 +1,229 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 
-import '@fontsource-variable/instrument-sans/wdth.css'
-
 import { Logo } from '@/components/Logo'
 
 import './landing.css'
 
-const ROWS = ['A', 'B', 'C', 'D', 'E']
-const COLUMNS = 12
-
-const QUESTIONS = [
-  'Longest balanced bracket run',
-  'Merge two sorted lists',
-  'Rotate a matrix in place',
-  'First repeated word',
-  'Count islands in a grid',
-  'Next greater element',
-  'Kth largest in a stream',
-  'Smallest missing number',
-  'Reverse every k nodes',
-  'Valid binary search tree',
-  'Shortest path in a maze',
-  'Second smallest distinct value',
+const SEATS = [
+  ['10', '11', '12', '01', '02', '03'],
+  ['01', '02', '03', '04', '05', '06'],
+  ['04', '05', '06', '07', '08', '09'],
+  ['07', '08', '09', '10', '11', '12'],
 ]
 
-const TESTS = [
-  { name: 'Single value', result: '2 ms', passed: true },
-  { name: 'All equal', result: '2 ms', passed: true },
-  { name: 'Negative numbers', result: '3 ms', passed: true },
-  { name: 'Values near 10¹⁸', result: 'Wrong answer', passed: false },
-  { name: '100,000 values', result: '41 ms', passed: true },
-]
-
-const CODE = [
-  'sort(a.begin(), a.end());',
-  'a.erase(unique(a.begin(), a.end()), a.end());',
-  'cout << (a.size() < 2 ? -1 : a[1]);',
-]
-
-const ROOM = 'ttctccccclltccctvcccccccvcccctccvfvv'.split('')
-
-const STATUS = [
-  { key: 'c', label: 'Coding', count: 22 },
-  { key: 't', label: 'Running tests', count: 6 },
-  { key: 'v', label: 'In viva', count: 5 },
-  { key: 'l', label: 'Needs you', count: 2 },
-  { key: 'f', label: 'Ready to sign off', count: 1 },
-]
-
-const STEPS = [
-  ['Write the problem', 'One question and your solution.'],
-  ['Approve versions', 'Keep the 10 to 15 that pass the checks.'],
-  ['Run the exam', 'Watch the whole room from one screen.'],
-  ['Let the viva run', 'Each student answers questions about their own code.'],
-  ['Sign off marks', 'Change any mark, then export.'],
-]
-
-/** Twelve versions laid out so that no seat matches any of the eight around it. */
-function versionAt(row: number, column: number) {
-  return (column + 4 * row) % QUESTIONS.length
-}
-
-function seatName(row: number, column: number) {
-  return `${ROWS[row]}${column + 1}`
-}
-
-function versionName(version: number) {
-  return String(version + 1).padStart(2, '0')
-}
-
-function Room() {
+/** Hover or tap a seat to see that the eight around it all have other versions. */
+function SeatPlan() {
   const [seat, setSeat] = useState({ row: 2, column: 3 })
-  const version = versionAt(seat.row, seat.column)
 
   return (
-    <div className="room">
-      <div className="room-readout" aria-live="polite">
-        <p>
-          Seat {seatName(seat.row, seat.column)} gets version {versionName(version)}
-        </p>
-        <p className="room-question">{QUESTIONS[version]}</p>
-      </div>
-      <p className="room-board">Front of the lab</p>
+    <>
       <div className="seats">
-        {ROWS.map((_, row) =>
-          Array.from({ length: COLUMNS }, (_, column) => {
+        {SEATS.flatMap((versions, row) =>
+          versions.flatMap((version, column) => {
             const near = Math.abs(row - seat.row) <= 1 && Math.abs(column - seat.column) <= 1
             const chosen = row === seat.row && column === seat.column
             const select = () => setSeat({ row, column })
-            return (
+            const button = (
               <button
-                key={seatName(row, column)}
+                key={`${row}-${column}`}
                 type="button"
-                className={[
-                  'seat',
-                  column > 5 && 'seat-far',
-                  near && 'seat-near',
-                  chosen && 'seat-chosen',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                style={{ animationDelay: `${row * 45 + column * 14}ms` }}
+                className={chosen ? 'me' : near ? 'near' : undefined}
                 aria-pressed={chosen}
-                aria-label={`Seat ${seatName(row, column)}, version ${versionName(versionAt(row, column))}`}
+                aria-label={`Version ${version}`}
                 onPointerEnter={select}
                 onFocus={select}
                 onClick={select}
               >
-                {versionName(versionAt(row, column))}
+                {version}
               </button>
             )
+            return column === 3 ? [<span key={`aisle-${row}`} />, button] : [button]
           }),
         )}
       </div>
-      <p className="room-note">Pick any seat. None of its neighbours share its question.</p>
-    </div>
+      <p className="seat-note">Version {SEATS[seat.row][seat.column]}. No seat around it has the same one.</p>
+    </>
   )
 }
 
+/** The public home page, built from the design in design-source/Landing.html. */
 export function LandingPage() {
   return (
     <div className="lx">
-      <div className="board">
-        <header className="shell nav">
-          <Link to="/" className="brand">
-            <Logo onDark /> LabExam AI
-          </Link>
-          <nav className="nav-links" aria-label="Main">
-            <a href="#how">How it works</a>
-            <a href="#fair">Fair marking</a>
-            <a href="#teachers">For teachers</a>
-          </nav>
-          <Link to="/login" className="nav-signin">
-            Sign in
-          </Link>
-        </header>
+<header className="nav">
+<div className="wrap" style={{ height: '64px', display: 'flex', alignItems: 'center', gap: '36px' }}>
+<Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'var(--tx)' }}>
+<Logo />
+<span style={{ fontWeight: '600', fontSize: '18px', letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>LabExam AI</span>
+</Link>
+<nav className="site-links"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a></nav>
+<div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '20px' }}><Link className="nl" to="/login" style={{ fontSize: '14px' }}>Sign in</Link><Link className="b b-dark" to="/login" >Start a practical</Link></div>
+</div>
+</header>
 
-        <section className="shell hero">
-          <h1>Lab exams that can’t be copied.</h1>
-          <div className="hero-foot">
-            <p>
-              Every student gets their own version of the question. Hidden tests check the code,
-              then a short spoken viva shows who really understands it.
-            </p>
-            <div className="hero-actions">
-              <Link to="/login" className="btn btn-marker">
-                Start a practical
-              </Link>
-              <a href="#how" className="btn-link">
-                See how it works
-              </a>
-            </div>
-          </div>
-          <Room />
-        </section>
-      </div>
+<section className="wrap" style={{ paddingTop: 'clamp(64px, 9vw, 120px)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<a className="eyebrow" href="#how"><span className="eb-new">New</span>Voice viva on the student’s own code<span style={{ color: 'var(--tx3)' }}>›</span></a>
+<h1 className="h-hero">Lab exams that<br /><span className="grad">can’t be copied.</span></h1>
+<p style={{ marginTop: '26px', maxWidth: '660px', fontSize: 'clamp(18px, 1.7vw, 22px)', lineHeight: '1.55', color: 'var(--tx2)', letterSpacing: '-.014em' }}>Every student gets their own version of the question. Hidden tests check the code, then a short voice viva on that code shows who really understands it.</p>
+<div style={{ marginTop: '36px', display: 'flex', alignItems: 'center', gap: '24px' }}>
+<Link className="b b-lg b-dark" to="/login" >Start a practical</Link>
+<a className="lnk" href="#how" style={{ fontSize: '16px' }}>See how it works <span aria-hidden="true">›</span></a>
+</div>
+<p style={{ marginTop: '20px', fontSize: '13px', color: 'var(--tx3)' }}>C++, Java and Python · runs on the lab’s own server · no student data leaves the college</p>
+</section>
 
-      <main>
-        <section id="how" className="shell tests">
-          <div className="copy">
-            <h2>Hidden tests mark the code.</h2>
-            <p>
-              Students only see the samples. When they hand in, their code runs in a locked sandbox
-              against tests they never saw. C++, Java and Python are all supported.
-            </p>
-          </div>
-          <div className="run">
-            <p className="run-head">
-              <span>Second smallest distinct value</span>
-              <strong>4 of 5 passed</strong>
-            </p>
-            <ul>
-              {TESTS.map((test) => (
-                <li key={test.name} className={test.passed ? undefined : 'run-failed'}>
-                  <span className="run-mark" aria-hidden="true" />
-                  {test.name}
-                  <span className="run-result">{test.result}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+<section className="wrap" style={{ marginTop: 'clamp(56px, 7vw, 88px)', position: 'relative' }}>
+<div className="stage">
+<div className="mesh" aria-hidden="true"></div>
+<div className="win">
+<div className="win-bar"><span className="tl" style={{ background: '#ff5f57' }}></span><span className="tl" style={{ background: '#febc2e' }}></span><span className="tl" style={{ background: '#28c840' }}></span>
+<span style={{ margin: '0 auto', fontSize: '12px', color: 'var(--tx3)', display: 'flex', alignItems: 'center', gap: '6px' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>labexam.local</span><span style={{ width: '52px' }}></span></div>
+<div className="app-top">
+<span className="ws-title">DS Lab · Practical Exam 1</span>
+<span className="sep"></span>
+<span className="ws-detail" style={{ fontSize: '13px', color: 'var(--tx2)' }}>Seat C4 · Version 07</span>
+<span className="ws-detail" style={{ marginLeft: 'auto', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--tx3)' }}><span className="d" style={{ background: '#16a34a' }}></span>Saved</span>
+<span className="timer">38:12</span>
+<span className="b b-sm b-dark" >Hand in</span>
+</div>
+<div className="ws-grid">
+<div className="ws-q" style={{ padding: '24px 26px', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'left' }}>
+<span className="cap">Question</span>
+<h3 style={{ fontSize: '20px', lineHeight: '26px', fontWeight: '600', letterSpacing: '-.02em' }}>Second smallest distinct value</h3>
+<p style={{ fontSize: '14px', lineHeight: '22px', color: 'var(--tx2)' }}>You are given <span className="m">n</span> integers. Print the second smallest <b style={{ color: 'var(--tx)', fontWeight: '600' }}>distinct</b> value. If there are fewer than two distinct values, print <span className="m">-1</span>.</p>
+<div className="smp"><div><span className="cap">Input</span><pre>{'5\n4 1 3 1 2'}</pre></div><div><span className="cap">Output</span><pre>{'2'}</pre></div></div>
+<div className="smp"><div><span className="cap">Input</span><pre>{'3\n7 7 7'}</pre></div><div><span className="cap">Output</span><pre>{'-1'}</pre></div></div>
+</div>
+<div className="ws-code">
+<div style={{ height: '38px', display: 'flex', alignItems: 'center', padding: '0 16px', borderBottom: '1px solid var(--line)', gap: '10px' }}><span style={{ fontSize: '13px', fontWeight: '500', padding: '5px 10px', borderRadius: '6px', background: 'var(--g1)' }}>main.cpp</span><span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--tx3)' }}>C++ 17</span></div>
+<div className="code" style={{ flexGrow: '1', padding: '14px 0' }}><span className="ln">1</span><span className="k">#include</span> <span className="s">&lt;bits/stdc++.h&gt;</span>{'\n'}<span className="ln">2</span><span className="k">using namespace</span>{' '}std;{'\n'}<span className="ln">3</span>{'\n'}<span className="ln">4</span><span className="t">int</span> <span className="f">main</span>() {'{'}{'\n'}<span className="ln">5</span>    <span className="t">int</span>{' '}n; cin &gt;&gt; n;{'\n'}<span className="ln">6</span>{'    '}vector&lt;<span className="t">long long</span>&gt; a(n);{'\n'}<span className="ln">7</span>    <span className="k">for</span>{' '}(<span className="t">auto</span>{' '}&amp;x : a) cin &gt;&gt; x;{'\n'}<span className="ln">8</span>{'\n'}<span className="ln">9</span>    <span className="c">{'// sort, then drop repeats'}</span>{'\n'}<span className="ln">10</span>    <span className="f">sort</span>(a.<span className="f">begin</span>(), a.<span className="f">end</span>());{'\n'}<span className="cl"><span className="ln">11</span>{'    '}a.<span className="f">erase</span>(<span className="f">unique</span>(a.<span className="f">begin</span>(), a.<span className="f">end</span>()), a.<span className="f">end</span>());</span><span className="ln">12</span>{'    '}cout &lt;&lt; (a.<span className="f">size</span>() &lt; <span className="n">2</span>{' '}? <span className="n">-1</span>{' '}: a[<span className="n">1</span>]);{'\n'}<span className="ln">13</span>{'}'}</div>
+<div className="run-bar">
+<span style={{ fontSize: '13px', fontWeight: '600' }}>Sample runs</span>
+<span className="ok">✓ Sample 1 · 3 ms</span><span className="ok">✓ Sample 2 · 2 ms</span>
+<span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--tx3)' }}>Hidden tests run when you hand in</span>
+</div>
+</div>
+</div>
+</div>
 
-        <section className="viva">
-          <div className="shell viva-grid">
-            <div className="copy">
-              <h2>Then a viva on their own code.</h2>
-              <p>
-                Three spoken questions about the lines the student wrote. It takes about four
-                minutes, and the teacher decides what the answers are worth.
-              </p>
-              <pre className="snippet" aria-label="The student's code">
-                {CODE.map((line, index) => (
-                  <code key={line} className={index === 1 ? 'snippet-line' : undefined}>
-                    <span aria-hidden="true">{10 + index}</span>
-                    {line}
-                  </code>
-                ))}
-              </pre>
-            </div>
-            <div className="talk">
-              <p className="talk-q">Line 11 calls unique. What would break if you removed the sort?</p>
-              <p className="talk-a">
-                Unique only removes repeats that are next to each other, so without sorting some
-                duplicates would stay.
-              </p>
-              <p className="talk-note">Suggested 2 of 2. The teacher has the final say.</p>
-            </div>
-          </div>
-        </section>
+<div className="float" style={{ left: '-64px', top: '440px', width: '250px' }}>
+<span className="cap">Seat plan · Lab 3</span>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px', marginTop: '10px' }}>
+<i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i>
+<i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i>
+<i className="sq"></i><i className="sq"></i><i className="sq sq-me">07</i><i className="sq"></i><i className="sq"></i>
+</div>
+<p style={{ marginTop: '10px', fontSize: '12px', lineHeight: '17px', color: 'var(--tx2)' }}>All 8 neighbours of C4 have a different version.</p>
+</div>
 
-        <section className="shell live">
-          <div className="copy">
-            <h2>The whole room on one screen.</h2>
-            <p>
-              See who is coding, who has handed in and who is in their viva. Add time for one
-              student or for everyone.
-            </p>
-            <ul className="legend">
-              {STATUS.map((status) => (
-                <li key={status.key}>
-                  <i className={`tile-${status.key}`} />
-                  {status.label}
-                  <b>{status.count}</b>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="live-grid" aria-hidden="true">
-            {ROOM.map((status, index) => (
-              <i key={index} className={`tile-${status}`} />
-            ))}
-          </div>
-        </section>
+<div className="float" style={{ right: '-34px', top: '300px', width: '300px' }}>
+<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span className="d" style={{ background: '#3d7a8a' }}></span><span className="cap" style={{ color: '#2d5f6b' }}>Viva · question 2 of 3</span></div>
+<p style={{ marginTop: '10px', fontSize: '14px', lineHeight: '21px', fontWeight: '500', letterSpacing: '-.01em' }}>“Why do you call <span className="m">unique</span> only after sorting?”</p>
+<div className="wave" aria-hidden="true"><i style={{ height: '30%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '80%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '95%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '70%' }}></i><i style={{ height: '100%' }}></i><i style={{ height: '50%' }}></i><i style={{ height: '75%' }}></i><i style={{ height: '40%' }}></i><i style={{ height: '85%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '30%' }}></i><i style={{ height: '65%' }}></i><i style={{ height: '90%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '25%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '20%' }}></i></div>
+<p style={{ fontSize: '12px', color: 'var(--tx3)' }}>Listening · 0:14</p>
+</div>
 
-        <section id="fair" className="fair">
-          <div className="shell fair-grid">
-            <div className="copy">
-              <h2>Hints are never marks.</h2>
-              <p>
-                Pasting, leaving the window and copy-check matches are shown to the teacher as
-                things worth a look. They never add or take away a mark. Only the hidden tests and
-                the viva give marks, and the teacher signs off every one.
-              </p>
-            </div>
-            <div className="sheet">
-              <p className="sheet-name">
-                Simran Kaur <span>Seat C4, version 12</span>
-              </p>
-              <dl>
-                <div>
-                  <dt>Hidden tests</dt>
-                  <dd>9 / 10</dd>
-                </div>
-                <div>
-                  <dt>Viva, 3 questions</dt>
-                  <dd>8.5 / 10</dd>
-                </div>
-                <div className="sheet-total">
-                  <dt>Total</dt>
-                  <dd>17.5 / 20</dd>
-                </div>
-              </dl>
-              <p className="sheet-hints">Not counted: pasted once, copy check 4%</p>
-              <p className="sheet-sign">Signed off by Prof. R. Mehta</p>
-            </div>
-          </div>
-        </section>
+<div className="float" style={{ right: '70px', top: '-26px', width: '210px', padding: '14px 16px' }}>
+<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span className="cap">Hidden tests</span><span style={{ fontWeight: '600', fontSize: '16px', letterSpacing: '-.02em' }}>9 / 10</span></div>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: '3px', marginTop: '9px' }}><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb" style={{ background: '#e8e8ed' }}></i><i className="tb"></i><i className="tb"></i><i className="tb"></i></div>
+</div>
+</div>
+</section>
 
-        <section id="teachers" className="shell flow">
-          <h2>One practical, start to finish.</h2>
-          <ol>
-            {STEPS.map(([title, text]) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </main>
+<section className="wrap" style={{ marginTop: 'var(--gap)' }}>
+<div className="stats">
+<div className="stat"><span className="num">12</span><span>versions of each question, one per seat group</span></div>
+<div className="stat"><span className="num">8 / 8</span><span>neighbours around every seat get a different version</span></div>
+<div className="stat"><span className="num">3</span><span>viva questions about the code the student wrote</span></div>
+<div className="stat"><span className="num">0</span><span>marks taken away because of a hint or a guess</span></div>
+</div>
+</section>
 
-      <footer className="close">
-        <div className="shell">
-          <h2>Run your next practical on LabExam AI.</h2>
-          <div className="hero-actions">
-            <Link to="/login" className="btn btn-marker">
-              Start a practical
-            </Link>
-            <Link to="/login" className="btn-link">
-              Sign in as a student
-            </Link>
-          </div>
-          <p className="close-note">
-            Runs on your lab’s own server, so no student data leaves the college.
-          </p>
-        </div>
-      </footer>
+<section id="how" className="wrap" style={{ marginTop: 'var(--gap)' }}>
+<div style={{ maxWidth: '760px' }}>
+<span className="kick">How it works</span>
+<h2 className="h2">Copying stops working when nobody has the same question.</h2>
+</div>
+<div className="bento" style={{ marginTop: 'clamp(48px, 6vw, 72px)' }}>
+<article className="card" style={{ gridColumn: 'span 7' }}>
+<div className="card-t"><h3>A different question at every seat.</h3><p>The teacher writes one problem. LabExam AI makes 10 to 15 versions with their own hidden tests, checks each against a solution, and spreads them so neighbours never match.</p></div>
+<div className="room">
+<span className="board">Front of the lab</span>
+<SeatPlan />
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 5' }}>
+<div className="card-t"><h3>Hidden tests mark the code.</h3><p>Students only see the samples. When they hand in, the code runs against tests they never saw, in a locked sandbox.</p></div>
+<div className="tests">
+<div><span className="tk">✓</span>Single value<span>2 ms</span></div>
+<div><span className="tk">✓</span>All equal<span>2 ms</span></div>
+<div><span className="tk">✓</span>Negative numbers<span>3 ms</span></div>
+<div className="miss"><span className="tk">–</span>Values near 10¹⁸<span>wrong</span></div>
+<div><span className="tk">✓</span>100 000 values<span>41 ms</span></div>
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 5' }}>
+<div className="card-t"><h3>A viva on their own code.</h3><p>Three spoken questions about the lines the student wrote. It takes about four minutes and shows real understanding.</p></div>
+<div className="chat">
+<div className="q">Line 11 calls <span className="m">unique</span>. What would break if you removed the sort?</div>
+<div className="a">unique only removes repeats that are next to each other, so without sorting some duplicates would stay.</div>
+<span style={{ fontSize: '12px', color: 'var(--tx3)', alignSelf: 'flex-end' }}>Suggested 2 / 2 · teacher decides</span>
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 7' }}>
+<div className="card-t"><h3>The whole room, live.</h3><p>See who is coding, who has handed in and who is in their viva. Add time for one student or for everyone.</p></div>
+<div className="live">
+<div className="legend"><span><i style={{ background: '#2563eb' }}></i>Coding 22</span><span><i style={{ background: '#d97706' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#ea580c' }}></i>Needs you 2</span></div>
+<div className="lgrid">
+<i className="c"></i><i className="c"></i><i className="c"></i><i className="v"></i><i className="t"></i><i className="c"></i><i className="t"></i><i className="t"></i><i className="c"></i><i className="c"></i><i className="c"></i><i className="c"></i>
+<i className="l"></i><i className="c"></i><i className="c"></i><i className="v sel"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="f"></i><i className="c"></i>
+<i className="c"></i><i className="t"></i><i className="c"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="l"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="c"></i><i className="v"></i>
+</div>
+</div>
+</article>
+</div>
+</section>
+
+<section id="fair" className="wrap" style={{ marginTop: 'var(--gap)' }}>
+<div className="dark">
+<div style={{ display: 'flex', flexDirection: 'column', gap: '22px', maxWidth: '470px' }}>
+<span className="kick" style={{ color: '#a1a1a6' }}>Fair marking</span>
+<h2 className="h2" style={{ color: '#f5f5f7' }}>Hints are never marks.</h2>
+<p style={{ fontSize: '18px', lineHeight: '29px', color: '#a1a1a6' }}>Pasting, leaving the window and copy-check matches are shown to the teacher in grey, as things worth a look. They never add or take away a mark. Only the hidden tests and the viva give marks, and the teacher signs off every one.</p>
+</div>
+<div className="mcard">
+<div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span className="av">SK</span><div style={{ display: 'flex', flexDirection: 'column', lineHeight: '19px' }}><span style={{ fontWeight: '600' }}>Simran Kaur</span><span style={{ fontSize: '13px', color: '#86868b' }}>Seat C4 · Version 07</span></div></div>
+<div className="mrow"><span>Hidden tests</span><span>9 / 10</span></div>
+<div className="mrow"><span>Viva, 3 questions</span><span>8.5 / 10</span></div>
+<div className="mrow" style={{ border: '0', fontWeight: '600', fontSize: '18px', color: '#f5f5f7' }}><span>Total</span><span>17.5 / 20</span></div>
+<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}><span className="hint">Pasted once</span><span className="hint">Left window 0×</span><span className="hint">Copy check 4 %</span></div>
+<p style={{ fontSize: '13px', color: '#86868b' }}>Grey hints · not counted in marks</p>
+<span className="b" style={{ background: '#f5f5f7', color: '#1d1d1f' }}>Sign off as Prof. R. Mehta</span>
+</div>
+</div>
+</section>
+
+<section id="teachers" className="wrap" style={{ marginTop: 'var(--gap)' }}>
+<div style={{ maxWidth: '760px' }}><span className="kick">For teachers</span><h2 className="h2">One practical, start to finish.</h2></div>
+<ol className="steps">
+<li><span className="sn">1</span><h4>Write the problem</h4><p>One question and your solution.</p></li>
+<li><span className="sn">2</span><h4>Approve versions</h4><p>Keep the 10 to 15 that pass checks.</p></li>
+<li><span className="sn">3</span><h4>Run the exam</h4><p>Watch the room live from one screen.</p></li>
+<li><span className="sn">4</span><h4>Viva runs itself</h4><p>Each student answers about their code.</p></li>
+<li><span className="sn">5</span><h4>Sign off marks</h4><p>Change any mark, then export.</p></li>
+</ol>
+</section>
+
+<section className="wrap" style={{ marginTop: 'var(--gap)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<h2 className="h-cta">Run your next practical<br />on <span className="grad">LabExam AI.</span></h2>
+<div style={{ marginTop: '34px', display: 'flex', gap: '24px', alignItems: 'center' }}><Link className="b b-lg b-dark" to="/login" >Start a practical</Link><Link className="lnk" to="/login" style={{ fontSize: '16px' }}>Sign in as a student <span aria-hidden="true">›</span></Link></div>
+</section>
+
+<footer className="wrap foot">
+<span>LabExam AI · 7th semester project, 2026</span>
+<span className="foot-end">Hints never change marks. The teacher has the final say.</span>
+</footer>
     </div>
   )
 }
