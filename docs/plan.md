@@ -1,12 +1,14 @@
 # LabExam AI Build Plan
 
-Last updated 24 Oct 2026 · Owner: Nawazish Khan
+Last updated 7 Nov 2026 · Owner: Nawazish Khan
+
+> **Solo build (7 Nov 2026).** Nawazish builds everything alone; Sharanjit and Shreya are not building. Every task below is owned by Nawazish. The due dates came from the two-person plan and are not binding; the real submission date is not set yet. Work goes in order of dependency, not by date. The exam core, variants, viva, copy checker and detector hook are already built; what is left is training the detector on Kaggle (PR #57), the fallback drills (#26), the trial, the backup video and the report.
 
 ## Summary
 
 Everything is done by 15 Nov 2026: three one-week sprints after a 3 day setup, feature freeze on 10 Nov, a team trial on 11 Nov, and the report by 14 Nov. That is tight for two people, so Claude writes most of the code while you review and test it, and each part is built at its simplest working version and the copy checker uses JPlag instead of custom code.
 
-- **Build order stays:** sandbox and grading, then problem variants, then detector, then viva. Sharanjit prepares detector data in sprint 1 so it is ready when the build reaches it.
+- **Build order stays:** sandbox and grading, then problem variants, then detector, then viva. Detector data is prepared in sprint 1 so it is ready when the build reaches it.
 - **Done means:** a live demo of the full flow, a detector with F1 against MOSS, a team trial (about 15 sessions on different laptops, including planted AI-code and copy cases), and the final report (Claude writes it from your collected material).
 - **Rule for every sprint:** something runs end to end by Sunday, even if rough. Never leave integration to the last days.
 
@@ -42,44 +44,39 @@ Three one-week sprints after a short setup. Each sprint ends in something you ca
 | Repo, folders, branch rules, collaborators added | Nawazish | 24 Oct | [#1](https://github.com/nawazish2/labexam-ai/issues/1) |
 | Docker Compose running the code sandbox and Postgres | Nawazish | 25 Oct | [#2](https://github.com/nawazish2/labexam-ai/issues/2) |
 | FastAPI and Vite skeletons talking through /health | Nawazish | 26 Oct | [#3](https://github.com/nawazish2/labexam-ai/issues/3) |
-| Laptops checked for Ollama and Whisper, Colab ready | Both | 26 Oct | [#4](https://github.com/nawazish2/labexam-ai/issues/4) |
-| Count laptops and browsers available for the trial (2 or 3 besides the server) | Sharanjit | 26 Oct | [#5](https://github.com/nawazish2/labexam-ai/issues/5) |
-| MOSS account registered for the baseline | Sharanjit | 26 Oct | [#6](https://github.com/nawazish2/labexam-ai/issues/6) |
-| Datasets downloaded, 10 to 15 lab problems picked | Sharanjit | 29 Oct | [#7](https://github.com/nawazish2/labexam-ai/issues/7) |
+| Laptops checked for Ollama and Whisper, Colab ready | Nawazish | 26 Oct | [#4](https://github.com/nawazish2/labexam-ai/issues/4) |
+| Count laptops and browsers available for the trial (2 or 3 besides the server) | Nawazish | 26 Oct | [#5](https://github.com/nawazish2/labexam-ai/issues/5) |
+| MOSS account registered for the baseline | Nawazish | 26 Oct | [#6](https://github.com/nawazish2/labexam-ai/issues/6) |
+| Datasets downloaded, 10 to 15 lab problems picked | Nawazish | 29 Oct | [#7](https://github.com/nawazish2/labexam-ai/issues/7) |
 | Hidden-test grading through the sandbox, marks stored, jobs table with status | Nawazish | 30 Oct | [#8](https://github.com/nawazish2/labexam-ai/issues/8) |
 | Teacher pages for problems and tests | Nawazish | 30 Oct | [#9](https://github.com/nawazish2/labexam-ai/issues/9) |
 | Login with teacher and student roles | Nawazish | 1 Nov | [#10](https://github.com/nawazish2/labexam-ai/issues/10) |
 | Student Monaco editor with integrity logging and 10 second autosave | Nawazish | 1 Nov | [#11](https://github.com/nawazish2/labexam-ai/issues/11) |
-| Own AI samples generated, full pipeline run, data card written | Sharanjit | 1 Nov | [#12](https://github.com/nawazish2/labexam-ai/issues/12) |
+| Own AI samples generated, full pipeline run, data card written | Nawazish | 1 Nov | [#12](https://github.com/nawazish2/labexam-ai/issues/12) |
 | Architecture and exam-flow diagrams | Nawazish | 1 Nov | [#13](https://github.com/nawazish2/labexam-ai/issues/13) |
 | Variant generation with auto-checks | Nawazish | 4 Nov | [#14](https://github.com/nawazish2/labexam-ai/issues/14) |
-| Viva prompts and scoring rubric | Sharanjit | 4 Nov | [#15](https://github.com/nawazish2/labexam-ai/issues/15) |
+| Viva prompts and scoring rubric | Nawazish | 4 Nov | [#15](https://github.com/nawazish2/labexam-ai/issues/15) |
 | Variant review screen and seat assignment | Nawazish | 5 Nov | [#16](https://github.com/nawazish2/labexam-ai/issues/16) |
 | Load test: 30 simultaneous submissions | Nawazish | 5 Nov | [#17](https://github.com/nawazish2/labexam-ai/issues/17) |
-| Trial scenarios and results sheet | Sharanjit | 6 Nov | [#18](https://github.com/nawazish2/labexam-ai/issues/18) |
-| UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B trained, winner calibrated | Sharanjit | 7 Nov | [#19](https://github.com/nawazish2/labexam-ai/issues/19) |
+| Trial scenarios and results sheet | Nawazish | 6 Nov | [#18](https://github.com/nawazish2/labexam-ai/issues/18) |
+| UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B trained, winner calibrated | Nawazish | 7 Nov | [#19](https://github.com/nawazish2/labexam-ai/issues/19) |
 | Viva backend: questions, sandbox output check, Whisper, scoring, teacher override, fallback questions, audit log | Nawazish | 8 Nov | [#20](https://github.com/nawazish2/labexam-ai/issues/20) |
 | Viva page with typed-answer fallback, teacher result view | Nawazish | 8 Nov | [#21](https://github.com/nawazish2/labexam-ai/issues/21) |
 | Server-side deadline, WebSocket timer, auto-submit, resume after refresh | Nawazish | 9 Nov | [#22](https://github.com/nawazish2/labexam-ai/issues/22) |
-| Six test sets and baselines evaluated, detector API endpoint | Sharanjit | 9 Nov | [#23](https://github.com/nawazish2/labexam-ai/issues/23) |
-| Copy checker using JPlag | Sharanjit | 10 Nov | [#24](https://github.com/nawazish2/labexam-ai/issues/24) |
-| AI-written solutions for the 5 planted sessions | Sharanjit | 10 Nov | [#25](https://github.com/nawazish2/labexam-ai/issues/25) |
+| Six test sets and baselines evaluated, detector API endpoint | Nawazish | 9 Nov | [#23](https://github.com/nawazish2/labexam-ai/issues/23) |
+| Copy checker using JPlag | Nawazish | 10 Nov | [#24](https://github.com/nawazish2/labexam-ai/issues/24) |
+| AI-written solutions for the 5 planted sessions | Nawazish | 10 Nov | [#25](https://github.com/nawazish2/labexam-ai/issues/25) |
 | Feature freeze, deploy on Nawazish's laptop as the server, audio auto-delete, seed script, test every fallback | Nawazish | 10 Nov | [#26](https://github.com/nawazish2/labexam-ai/issues/26) |
-| Team trial: about 15 sessions across 2 or 3 laptops | Both | 11 Nov | [#27](https://github.com/nawazish2/labexam-ai/issues/27) |
+| Team trial: about 15 sessions across 2 or 3 laptops | Nawazish | 11 Nov | [#27](https://github.com/nawazish2/labexam-ai/issues/27) |
 | Backup demo video | Nawazish | 12 Nov | [#28](https://github.com/nawazish2/labexam-ai/issues/28) |
-| Results: viva catch rate, F1 vs MOSS, variant fairness, load test, feedback | Sharanjit | 12 Nov | [#29](https://github.com/nawazish2/labexam-ai/issues/29) |
-| Screenshots, trial results sheet, all material in docs/ | Sharanjit | 12 Nov | [#30](https://github.com/nawazish2/labexam-ai/issues/30) |
-| Final report written by Claude from docs/ | Nawazish hands over | 14 Nov | [#31](https://github.com/nawazish2/labexam-ai/issues/31) |
-| Report review, slides, demo rehearsal | Both | 15 Nov | [#32](https://github.com/nawazish2/labexam-ai/issues/32) |
+| Results: viva catch rate, F1 vs MOSS, variant fairness, load test, feedback | Nawazish | 12 Nov | [#29](https://github.com/nawazish2/labexam-ai/issues/29) |
+| Screenshots, trial results sheet, all material in docs/ | Nawazish | 12 Nov | [#30](https://github.com/nawazish2/labexam-ai/issues/30) |
+| Final report written by Claude from docs/ | Nawazish | 14 Nov | [#31](https://github.com/nawazish2/labexam-ai/issues/31) |
+| Report review, slides, demo rehearsal | Nawazish | 15 Nov | [#32](https://github.com/nawazish2/labexam-ai/issues/32) |
 
 ## Who owns what
 
-Each person owns one part end to end and reviews the report sections on it, so every member can answer viva questions on their own work. Shreya Gupta stays on the report as a team member without build tasks, and should read the full report and see the demo before the final viva, because examiners usually question every member listed.
-
-| Member | Owns | Report sections they review | Shows in the demo |
-| --- | --- | --- | --- |
-| Nawazish Khan (leader) | Architecture, code sandbox, grading, variant generation, viva backend, all frontend screens, integration and deployment | System design, implementation, testing | Full exam flow from teacher to result |
-| Sharanjit Kaur | Dataset, AI-code detector, baselines, false-flag study, copy checker, viva prompts and rubric, team trial scenarios, results charts and screenshots | Literature survey, detector and results, team trial | Detector numbers and why the viva decides |
+Nawazish Khan owns every part end to end: architecture, code sandbox, grading, variants, viva, all frontend screens, the dataset, the AI-code detector and baselines, the copy checker, the team trial and the results. Nawazish reviews every report section. Sharanjit Kaur and Shreya Gupta are listed as team members on the report. Both should read the full report and see the demo before the final viva, because examiners usually question every member listed.
 
 ## Docs and the final report
 
@@ -87,12 +84,12 @@ Claude writes the final report at the end from what you collect, so during the b
 
 | What | Where | Owner | Keep up |
 | --- | --- | --- | --- |
-| Weekly log, 3 lines per person | `docs/weekly-log.md` | Both | Every Sunday |
+| Weekly log, 3 lines per person | `docs/weekly-log.md` | Nawazish | Every Sunday |
 | Diagrams: architecture, exam flow, ER, detector pipeline | HTML sources and PNG exports in `docs/diagrams/`, shown in `docs/architecture.md` | Nawazish | First version 1 Nov, final 10 Nov |
-| Papers for the literature survey, 15 to 20 | `docs/references.bib` | Sharanjit | By 8 Nov |
-| Results: metrics, charts, load test, trial data | `docs/results/` (CSV + PNG) | Sharanjit | 5 to 12 Nov |
-| Screenshots of every screen | `docs/screenshots/` | Sharanjit | 12 Nov |
-| Trial scenarios and session results | `docs/trial/` | Sharanjit | 11 Nov |
+| Papers for the literature survey, 15 to 20 | `docs/references.bib` | Nawazish | By 8 Nov |
+| Results: metrics, charts, load test, trial data | `docs/results/` (CSV + PNG) | Nawazish | 5 to 12 Nov |
+| Screenshots of every screen | `docs/screenshots/` | Nawazish | 12 Nov |
+| Trial scenarios and session results | `docs/trial/` | Nawazish | 11 Nov |
 
 **Review milestones:**
 
