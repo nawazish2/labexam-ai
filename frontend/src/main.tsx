@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 
 import './index.css'
 import { RequireRole } from '@/components/RequireRole'
+import { ApiError } from '@/lib/api'
 import { LoginPage } from '@/pages/LoginPage'
 import { StudentDashboard } from '@/pages/StudentDashboard'
 import { TeacherDashboard } from '@/pages/TeacherDashboard'
@@ -29,7 +30,15 @@ const router = createBrowserRouter([
   },
 ])
 
-const queryClient = new QueryClient()
+// An expired session makes any call return 401; clearing the user sends RequireRole to sign-in
+function signOutOnUnauthorized(error: Error) {
+  if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(['me'], null)
+}
+
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: signOutOnUnauthorized }),
+  mutationCache: new MutationCache({ onError: signOutOnUnauthorized }),
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

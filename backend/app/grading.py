@@ -73,6 +73,26 @@ def grade(db: Session, sandbox: SandboxClient, job_id: int) -> None:
     db.commit()
 
 
+def resume_unfinished(db: Session, sandbox: SandboxClient) -> None:
+    """Grade jobs that an API restart cut off. A `running` job has no grader any more, so it
+    goes back to `pending` first."""
+    jobs = db.scalars(
+        select(Job).where(
+            Job.kind == "grade", Job.status.in_([JobStatus.pending, JobStatus.running])
+        )
+    ).all()
+    for job in jobs:
+        job.status = JobStatus.pending
+    db.commit()
+    for job in jobs:
+        grade(db, sandbox, job.id)
+
+
+def resume_grade_jobs() -> None:
+    with SessionLocal() as db:
+        resume_unfinished(db, SandboxClient())
+
+
 def run_grade_job(job_id: int) -> None:
     """The background task: its own database session, because the request's session is closed."""
     with SessionLocal() as db:
