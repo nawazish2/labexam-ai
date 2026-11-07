@@ -1,5 +1,6 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -12,14 +13,25 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { apiPost } from '@/lib/api'
+import { homeFor, type User } from '@/lib/auth'
 
 export function LoginPage() {
-  const [notice, setNotice] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const signIn = useMutation({
+    mutationFn: () => apiPost<User>('/auth/login', { email, password }),
+    onSuccess: (user) => {
+      queryClient.setQueryData(['me'], user)
+      navigate(homeFor(user))
+    },
+  })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // Real sign-in (JWT, teacher and student roles) is tracked in issue #10
-    setNotice('Sign-in is not built yet. Use the dashboard links below for now.')
+    signIn.mutate()
   }
 
   return (
@@ -33,30 +45,36 @@ export function LoginPage() {
           <CardContent className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" autoComplete="username" required />
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" autoComplete="current-password" required />
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
             </div>
-            {notice && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {notice}
+            {signIn.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {signIn.error.message}
               </p>
             )}
           </CardContent>
           <CardFooter className="mt-6 flex-col gap-3">
-            <Button type="submit" className="w-full">
+            <Button type="submit" className="w-full" disabled={signIn.isPending}>
               Sign in
             </Button>
-            <div className="flex w-full gap-2 text-sm">
-              <Button variant="outline" size="sm" className="flex-1" asChild>
-                <Link to="/teacher">Teacher view</Link>
-              </Button>
-              <Button variant="outline" size="sm" className="flex-1" asChild>
-                <Link to="/student">Student view</Link>
-              </Button>
-            </div>
           </CardFooter>
         </form>
       </Card>

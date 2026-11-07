@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://labexam:labexam@localhost:5432/labexam"
     sandbox_url: str = "http://localhost:5050"
+    # Signs the session cookie. Set a long random value in .env for the team trial.
+    secret_key: str = "dev-only-change-me"
 
 
 @lru_cache
