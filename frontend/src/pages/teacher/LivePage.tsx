@@ -381,12 +381,13 @@ function SeatCard({
         <Hints seat={seat} />
       </span>
       <span className="truncate text-13 font-semibold tracking-snug">{seat.name}</span>
-      <span className="mt-[3px] flex min-w-0 items-center gap-1.5">
+      {/* The marks drop under the state when a full row leaves the seat too narrow for both */}
+      <span className="mt-[3px] flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
         <span className={cn('inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-cap font-medium whitespace-nowrap', TINTS[look])}>
           <span className={cn('size-[5px] rounded-full', DOTS[look], (look === 'coding' || look === 'tests' || look === 'viva') && 'animate-breathe')} />
           {look === 'tests' ? 'Tests' : look === 'ready' ? 'Ready' : look === 'needs_you' ? 'Needs you' : LOOKS[look].name}
         </span>
-        <span className="mono ml-auto truncate text-cap text-tx3">
+        <span className="mono ml-auto text-cap whitespace-nowrap text-tx3">
           <SeatMeta seat={seat} look={look} testMarks={testMarks} />
         </span>
       </span>
@@ -418,8 +419,9 @@ function SeatMeta({ seat, look, testMarks }: { seat: Seat; look: SeatLook; testM
   if (look === 'ready' || look === 'signed_off') {
     const total = seat.marks.final ?? seat.marks.total
     return total !== null ? (
-      <b className="font-semibold text-ink">
-        {marks(total)}/{seat.marks.out_of}
+      // One decimal, so 16.67/20 fits a seat in a full row; the Results tab has the exact marks
+      <b className="font-semibold text-ink" title={`${marks(total)} of ${seat.marks.out_of}`}>
+        {marks(Math.round(total * 10) / 10)}/{seat.marks.out_of}
       </b>
     ) : null
   }

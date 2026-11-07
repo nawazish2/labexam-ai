@@ -24,6 +24,8 @@ const router = createBrowserRouter([
   { path: '/', element: <LoginPage /> },
   {
     element: <RequireRole role="teacher" />,
+    // Nothing while a lazy page's code loads on the first visit; each page draws its own loading
+    hydrateFallbackElement: <></>,
     children: [
       { path: '/teacher', lazy: teacher('HomePage') },
       { path: '/teacher/exams', lazy: teacher('ExamsPage') },
@@ -49,6 +51,7 @@ const router = createBrowserRouter([
   },
   {
     element: <RequireRole role="student" />,
+    hydrateFallbackElement: <></>,
     children: [
       { path: '/student', element: <MyExamsPage /> },
       {
