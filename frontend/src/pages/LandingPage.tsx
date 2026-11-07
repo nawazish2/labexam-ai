@@ -1,63 +1,186 @@
-import { ArrowDown, ArrowRight, Check, Code2, FileCheck2, Mic, ShieldCheck, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Logo } from '@/components/Logo'
 
-const steps = [
-  { number: '01', icon: Sparkles, title: 'A different question at every seat', text: 'Create a problem once and generate variants for your lab. Teachers review and approve questions before the exam.' },
-  { number: '02', icon: Code2, title: 'Real code, fairly assessed', text: 'Students write and run code in the browser. Hidden tests check their submission consistently against the same criteria.' },
-  { number: '03', icon: Mic, title: 'Understanding has a voice', text: 'A short viva asks students about their own code, giving them a chance to explain the thinking behind their solution.' },
-]
+import './landing.css'
 
+/** The public home page, built from the design in design-source/Landing.html. */
 export function LandingPage() {
   return (
-    <div className="min-h-svh bg-white text-ink">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 sm:px-10">
-        <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight"><Logo /> LabExam AI</Link>
-        <nav aria-label="Main navigation" className="flex items-center gap-6 text-sm font-medium">
-          <a href="#how-it-works" className="hidden text-tx2 hover:text-ink sm:block">How it works</a>
-          <a href="#for-teachers" className="hidden text-tx2 hover:text-ink sm:block">For teachers</a>
-          <Link to="/login" className="rounded-full bg-ink px-5 py-2.5 text-white transition hover:bg-ink-2">Sign in <span aria-hidden="true">↗</span></Link>
-        </nav>
-      </header>
+    <div className="lx">
+<header className="nav">
+<div className="wrap" style={{ height: '64px', display: 'flex', alignItems: 'center', gap: '36px' }}>
+<Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'var(--tx)' }}>
+<Logo />
+<span style={{ fontWeight: '600', fontSize: '18px', letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>LabExam AI</span>
+</Link>
+<nav className="site-links"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a></nav>
+<div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '20px' }}><Link className="nl" to="/login" style={{ fontSize: '14px' }}>Sign in</Link><Link className="b b-dark" to="/login" >Start a practical</Link></div>
+</div>
+</header>
 
-      <main>
-        <section className="mx-auto grid max-w-7xl items-center gap-14 px-6 pb-20 pt-16 sm:px-10 lg:grid-cols-[1fr_1fr] lg:pb-28 lg:pt-24">
-          <div>
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-tx2"><span className="size-2 rounded-full bg-pass" /> BUILT FOR THE LAB</div>
-            <h1 className="max-w-[650px] text-5xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[64px] lg:text-[72px]">A clearer picture of <span className="text-viva">what students know.</span></h1>
-            <p className="mt-7 max-w-[510px] text-lg leading-8 text-tx2">Practical exams that go beyond the final answer. Give every student their own question, assess their code, and hear their understanding in a short viva.</p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
-              <Link to="/login" className="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-4 text-sm font-semibold text-white transition hover:bg-ink-2">Get started <ArrowRight className="size-4" /></Link>
-              <a href="#how-it-works" className="inline-flex items-center gap-2 px-3 py-4 text-sm font-semibold">Explore how it works <ArrowDown className="size-4" /></a>
-            </div>
-            <p className="mt-10 text-13 text-tx3">For teachers and students · Runs on your college’s own server</p>
-          </div>
+<section className="wrap" style={{ paddingTop: '96px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<a className="eyebrow" href="#how"><span className="eb-new">New</span>Voice viva on the student’s own code<span style={{ color: 'var(--tx3)' }}>›</span></a>
+<h1 className="h-hero">Lab exams that<br /><span className="grad">can’t be copied.</span></h1>
+<p style={{ marginTop: '26px', maxWidth: '660px', fontSize: '20px', lineHeight: '32px', color: 'var(--tx2)', letterSpacing: '-.01em' }}>Every student gets their own version of the question. Hidden tests check the code, then a short voice viva on that code shows who really understands it.</p>
+<div style={{ marginTop: '36px', display: 'flex', alignItems: 'center', gap: '24px' }}>
+<Link className="b b-lg b-dark" to="/login" >Start a practical</Link>
+<a className="lnk" href="#how" style={{ fontSize: '16px' }}>See how it works <span aria-hidden="true">›</span></a>
+</div>
+<p style={{ marginTop: '20px', fontSize: '13px', color: 'var(--tx3)' }}>C++, Java and Python · runs on the lab’s own server · no student data leaves the college</p>
+</section>
 
-          <div className="relative overflow-hidden rounded-2xl bg-g1 p-5 sm:p-8" aria-label="Illustration of a lab exam workflow">
-            <div className="mb-8 flex items-center justify-between text-xs font-semibold text-tx3"><span>THE PRACTICAL EXAM, REIMAGINED</span><span>✳</span></div>
-            <div className="rounded-xl bg-white p-5 shadow-hero sm:p-7">
-              <div className="flex items-center justify-between border-b border-line pb-5"><div><p className="cap">Your workspace</p><p className="mt-1 font-semibold">Programming lab</p></div><span className="rounded-full bg-pass-tint px-3 py-1 text-xs font-semibold text-pass">In progress</span></div>
-              <div className="grid gap-5 pt-6 sm:grid-cols-[1fr_1.1fr]">
-                <div><p className="cap">Your question</p><h2 className="mt-3 text-xl font-semibold tracking-tight">Find the missing number</h2><p className="mt-2 text-13 leading-6 text-tx2">Write a program to find the missing value in a sequence.</p><span className="mt-5 inline-block rounded-md bg-coding-tint px-2.5 py-1 text-xs font-semibold text-coding">Python</span></div>
-                <div className="mono rounded-lg bg-ink p-4 text-xs leading-7 text-white/80"><div className="mb-2 flex gap-1.5"><span className="size-2 rounded-full bg-white/30" /><span className="size-2 rounded-full bg-white/30" /><span className="size-2 rounded-full bg-white/30" /></div><p><span className="text-white/35">01</span> &nbsp;def find_missing(nums):</p><p><span className="text-white/35">02</span> &nbsp;&nbsp;&nbsp; n = len(nums) + 1</p><p><span className="text-white/35">03</span> &nbsp;&nbsp;&nbsp; total = n * (n + 1) // 2</p><p><span className="text-white/35">04</span> &nbsp;&nbsp;&nbsp; return total - sum(nums)</p></div>
-              </div>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-white p-5 shadow-card"><div className="flex items-center gap-2 text-xs font-semibold text-viva"><Mic className="size-4" /> VIVA QUESTION</div><p className="mt-3 text-sm font-semibold leading-6">“Why did you choose this approach?”</p></div><div className="rounded-xl bg-white p-5 shadow-card"><div className="flex items-center justify-between text-xs font-semibold text-tx3"><span>HIDDEN TESTS</span><span className="text-pass">9 / 10</span></div><div className="mt-5 grid grid-cols-10 gap-1">{Array.from({ length: 10 }, (_, i) => <span key={i} className={`h-2 rounded-sm ${i === 9 ? 'bg-line' : 'bg-pass'}`} />)}</div><p className="mt-3 text-xs text-tx3">Illustrative example</p></div></div>
-          </div>
-        </section>
+<section className="wrap" style={{ marginTop: '72px', position: 'relative' }}>
+<div className="stage">
+<div className="mesh" aria-hidden="true"></div>
+<div className="win">
+<div className="win-bar"><span className="tl" style={{ background: '#ff5f57' }}></span><span className="tl" style={{ background: '#febc2e' }}></span><span className="tl" style={{ background: '#28c840' }}></span>
+<span style={{ margin: '0 auto', fontSize: '12px', color: 'var(--tx3)', display: 'flex', alignItems: 'center', gap: '6px' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>labexam.local</span><span style={{ width: '52px' }}></span></div>
+<div className="app-top">
+<span className="ws-title">DS Lab · Practical Exam 1</span>
+<span className="sep"></span>
+<span className="ws-detail" style={{ fontSize: '13px', color: 'var(--tx2)' }}>Seat C4 · Version 07</span>
+<span className="ws-detail" style={{ marginLeft: 'auto', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--tx3)' }}><span className="d" style={{ background: '#16a34a' }}></span>Saved</span>
+<span className="timer">38:12</span>
+<span className="b b-sm b-dark" >Hand in</span>
+</div>
+<div className="ws-grid">
+<div className="ws-q" style={{ padding: '24px 26px', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'left' }}>
+<span className="cap">Question</span>
+<h3 style={{ fontSize: '20px', lineHeight: '26px', fontWeight: '600', letterSpacing: '-.02em' }}>Second smallest distinct value</h3>
+<p style={{ fontSize: '14px', lineHeight: '22px', color: 'var(--tx2)' }}>You are given <span className="m">n</span> integers. Print the second smallest <b style={{ color: 'var(--tx)', fontWeight: '600' }}>distinct</b> value. If there are fewer than two distinct values, print <span className="m">-1</span>.</p>
+<div className="smp"><div><span className="cap">Input</span><pre>{'5\n4 1 3 1 2'}</pre></div><div><span className="cap">Output</span><pre>{'2'}</pre></div></div>
+<div className="smp"><div><span className="cap">Input</span><pre>{'3\n7 7 7'}</pre></div><div><span className="cap">Output</span><pre>{'-1'}</pre></div></div>
+</div>
+<div className="ws-code">
+<div style={{ height: '38px', display: 'flex', alignItems: 'center', padding: '0 16px', borderBottom: '1px solid var(--line)', gap: '10px' }}><span style={{ fontSize: '13px', fontWeight: '500', padding: '5px 10px', borderRadius: '6px', background: 'var(--g1)' }}>main.cpp</span><span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--tx3)' }}>C++ 17</span></div>
+<div className="code" style={{ flexGrow: '1', padding: '14px 0' }}><span className="ln">1</span><span className="k">#include</span> <span className="s">&lt;bits/stdc++.h&gt;</span>{'\n'}<span className="ln">2</span><span className="k">using namespace</span>{' '}std;{'\n'}<span className="ln">3</span>{'\n'}<span className="ln">4</span><span className="t">int</span> <span className="f">main</span>() {'{'}{'\n'}<span className="ln">5</span>    <span className="t">int</span>{' '}n; cin &gt;&gt; n;{'\n'}<span className="ln">6</span>{'    '}vector&lt;<span className="t">long long</span>&gt; a(n);{'\n'}<span className="ln">7</span>    <span className="k">for</span>{' '}(<span className="t">auto</span>{' '}&amp;x : a) cin &gt;&gt; x;{'\n'}<span className="ln">8</span>{'\n'}<span className="ln">9</span>    <span className="c">{'// sort, then drop repeats'}</span>{'\n'}<span className="ln">10</span>    <span className="f">sort</span>(a.<span className="f">begin</span>(), a.<span className="f">end</span>());{'\n'}<span className="cl"><span className="ln">11</span>{'    '}a.<span className="f">erase</span>(<span className="f">unique</span>(a.<span className="f">begin</span>(), a.<span className="f">end</span>()), a.<span className="f">end</span>());</span><span className="ln">12</span>{'    '}cout &lt;&lt; (a.<span className="f">size</span>() &lt; <span className="n">2</span>{' '}? <span className="n">-1</span>{' '}: a[<span className="n">1</span>]);{'\n'}<span className="ln">13</span>{'}'}</div>
+<div className="run-bar">
+<span style={{ fontSize: '13px', fontWeight: '600' }}>Sample runs</span>
+<span className="ok">✓ Sample 1 · 3 ms</span><span className="ok">✓ Sample 2 · 2 ms</span>
+<span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--tx3)' }}>Hidden tests run when you hand in</span>
+</div>
+</div>
+</div>
+</div>
 
-        <section id="how-it-works" className="scroll-mt-8 bg-g1 px-6 py-20 sm:px-10 sm:py-28">
-          <div className="mx-auto max-w-7xl"><div className="grid gap-5 md:grid-cols-2"><p className="cap">A BETTER WAY TO ASSESS</p><div><h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">From question to confidence.</h2><p className="mt-5 max-w-lg text-lg leading-8 text-tx2">A thoughtful workflow for the whole practical exam, from preparation to the final review.</p></div></div>
-            <div className="mt-16 grid gap-4 md:grid-cols-3">{steps.map(({ number, icon: Icon, title, text }) => <article key={number} className="flex min-h-[285px] flex-col rounded-xl bg-white p-7"><div className="flex items-center justify-between"><Icon className="size-6 text-viva" /><span className="mono text-xs text-tx3">{number} / 03</span></div><h3 className="mt-auto pt-12 text-xl font-semibold tracking-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-tx2">{text}</p></article>)}</div>
-          </div>
-        </section>
+<div className="float" style={{ left: '-64px', top: '360px', width: '250px' }}>
+<span className="cap">Seat plan · Lab 3</span>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px', marginTop: '10px' }}>
+<i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i>
+<i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i><i className="sq"></i>
+<i className="sq"></i><i className="sq"></i><i className="sq sq-me">07</i><i className="sq"></i><i className="sq"></i>
+</div>
+<p style={{ marginTop: '10px', fontSize: '12px', lineHeight: '17px', color: 'var(--tx2)' }}>All 8 neighbours of C4 have a different version.</p>
+</div>
 
-        <section id="for-teachers" className="mx-auto grid max-w-7xl scroll-mt-8 gap-12 px-6 py-20 sm:px-10 sm:py-28 lg:grid-cols-2 lg:gap-24"><div><p className="cap">TEACHERS STAY IN CONTROL</p><h2 className="mt-5 max-w-lg text-4xl font-semibold tracking-tight sm:text-5xl">Better evidence. Human judgment.</h2><p className="mt-6 max-w-lg text-lg leading-8 text-tx2">See the full picture of each student’s work and make the final call with confidence.</p></div><div className="divide-y divide-line border-y border-line">{[{ icon: FileCheck2, title: 'Marks that reflect the work', text: 'Marks come from hidden tests and the viva. Teachers review and sign off every final mark.' }, { icon: ShieldCheck, title: 'Integrity signals, not penalties', text: 'Copy checks, AI-code detection and activity logs are hints for teacher review. They never deduct marks on their own.' }, { icon: Check, title: 'Designed for your lab', text: 'Run exams on your college’s own server, with support for C++, Java and Python.' }].map(({icon: Icon, title, text}) => <div key={title} className="flex gap-5 py-6"><div className="grid size-10 shrink-0 place-items-center rounded-lg bg-g1"><Icon className="size-5 text-viva" /></div><div><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-tx2">{text}</p></div></div>)}</div></section>
+<div className="float" style={{ right: '-34px', top: '300px', width: '300px' }}>
+<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span className="d" style={{ background: '#3d7a8a' }}></span><span className="cap" style={{ color: '#2d5f6b' }}>Viva · question 2 of 3</span></div>
+<p style={{ marginTop: '10px', fontSize: '14px', lineHeight: '21px', fontWeight: '500', letterSpacing: '-.01em' }}>“Why do you call <span className="m">unique</span> only after sorting?”</p>
+<div className="wave" aria-hidden="true"><i style={{ height: '30%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '80%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '95%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '70%' }}></i><i style={{ height: '100%' }}></i><i style={{ height: '50%' }}></i><i style={{ height: '75%' }}></i><i style={{ height: '40%' }}></i><i style={{ height: '85%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '30%' }}></i><i style={{ height: '65%' }}></i><i style={{ height: '90%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '25%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '20%' }}></i></div>
+<p style={{ fontSize: '12px', color: 'var(--tx3)' }}>Listening · 0:14</p>
+</div>
 
-        <section className="px-6 pb-6 sm:px-10 sm:pb-10"><div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-2xl bg-ink px-8 py-12 text-white sm:px-14 sm:py-16 md:flex-row md:items-end"><div><p className="cap !text-white/50">READY WHEN YOU ARE</p><h2 className="mt-4 max-w-xl text-4xl font-semibold tracking-tight sm:text-5xl">Make room for real understanding.</h2><p className="mt-5 text-white/65">Sign in to your college’s LabExam AI workspace.</p></div><Link to="/login" className="inline-flex shrink-0 items-center gap-3 rounded-full bg-white px-6 py-4 text-sm font-semibold text-ink transition hover:bg-g1">Sign in <ArrowRight className="size-4" /></Link></div></section>
-      </main>
-      <footer className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8 text-13 text-tx3 sm:flex-row sm:items-center sm:justify-between sm:px-10"><div className="flex items-center gap-2 font-semibold text-ink"><Logo className="size-6" /> LabExam AI</div><p>Made for more meaningful practical exams.</p><a href="#how-it-works" className="hover:text-ink">Back to the top ↑</a></footer>
+<div className="float" style={{ right: '70px', top: '-26px', width: '210px', padding: '14px 16px' }}>
+<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span className="cap">Hidden tests</span><span style={{ fontWeight: '600', fontSize: '16px', letterSpacing: '-.02em' }}>9 / 10</span></div>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: '3px', marginTop: '9px' }}><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb"></i><i className="tb" style={{ background: '#e8e8ed' }}></i><i className="tb"></i><i className="tb"></i><i className="tb"></i></div>
+</div>
+</div>
+</section>
+
+<section className="wrap" style={{ marginTop: '120px' }}>
+<div className="stats">
+<div className="stat"><span className="num">12</span><span>versions of each question, one per seat group</span></div>
+<div className="stat"><span className="num">8 / 8</span><span>neighbours around every seat get a different version</span></div>
+<div className="stat"><span className="num">3</span><span>viva questions about the code the student wrote</span></div>
+<div className="stat"><span className="num">0</span><span>marks taken away because of a hint or a guess</span></div>
+</div>
+</section>
+
+<section id="how" className="wrap" style={{ marginTop: '140px' }}>
+<div style={{ maxWidth: '760px' }}>
+<span className="kick">How it works</span>
+<h2 className="h2">Copying stops working when nobody has the same question.</h2>
+</div>
+<div className="bento" style={{ marginTop: '56px' }}>
+<article className="card" style={{ gridColumn: 'span 7' }}>
+<div className="card-t"><h3>A different question at every seat.</h3><p>The teacher writes one problem. LabExam AI makes 10 to 15 versions with their own hidden tests, checks each against a solution, and spreads them so neighbours never match.</p></div>
+<div className="room">
+<span className="board">Front of the lab</span>
+<div className="seats"><i>10</i><i>11</i><i>12</i><i className="gap"></i><i>01</i><i>02</i><i>03</i><i>01</i><i>02</i><i>03</i><i className="gap"></i><i>04</i><i>05</i><i>06</i><i>04</i><i>05</i><i>06</i><i className="gap"></i><i className="me">07</i><i>08</i><i>09</i><i>07</i><i>08</i><i>09</i><i className="gap"></i><i>10</i><i>11</i><i>12</i></div>
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 5' }}>
+<div className="card-t"><h3>Hidden tests mark the code.</h3><p>Students only see the samples. When they hand in, the code runs against tests they never saw, in a locked sandbox.</p></div>
+<div className="tests">
+<div><span className="tk">✓</span>Single value<span>2 ms</span></div>
+<div><span className="tk">✓</span>All equal<span>2 ms</span></div>
+<div><span className="tk">✓</span>Negative numbers<span>3 ms</span></div>
+<div className="miss"><span className="tk">–</span>Values near 10¹⁸<span>wrong</span></div>
+<div><span className="tk">✓</span>100 000 values<span>41 ms</span></div>
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 5' }}>
+<div className="card-t"><h3>A viva on their own code.</h3><p>Three spoken questions about the lines the student wrote. It takes about four minutes and shows real understanding.</p></div>
+<div className="chat">
+<div className="q">Line 11 calls <span className="m">unique</span>. What would break if you removed the sort?</div>
+<div className="a">unique only removes repeats that are next to each other, so without sorting some duplicates would stay.</div>
+<span style={{ fontSize: '12px', color: 'var(--tx3)', alignSelf: 'flex-end' }}>Suggested 2 / 2 · teacher decides</span>
+</div>
+</article>
+<article className="card" style={{ gridColumn: 'span 7' }}>
+<div className="card-t"><h3>The whole room, live.</h3><p>See who is coding, who has handed in and who is in their viva. Add time for one student or for everyone.</p></div>
+<div className="live">
+<div className="legend"><span><i style={{ background: '#2563eb' }}></i>Coding 22</span><span><i style={{ background: '#d97706' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#ea580c' }}></i>Needs you 2</span></div>
+<div className="lgrid">
+<i className="c"></i><i className="c"></i><i className="c"></i><i className="v"></i><i className="t"></i><i className="c"></i><i className="t"></i><i className="t"></i><i className="c"></i><i className="c"></i><i className="c"></i><i className="c"></i>
+<i className="l"></i><i className="c"></i><i className="c"></i><i className="v sel"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="f"></i><i className="c"></i>
+<i className="c"></i><i className="t"></i><i className="c"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="l"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="c"></i><i className="v"></i>
+</div>
+</div>
+</article>
+</div>
+</section>
+
+<section id="fair" className="wrap" style={{ marginTop: '140px' }}>
+<div className="dark">
+<div style={{ display: 'flex', flexDirection: 'column', gap: '22px', maxWidth: '470px' }}>
+<span className="kick" style={{ color: '#a1a1a6' }}>Fair marking</span>
+<h2 className="h2" style={{ color: '#f5f5f7' }}>Hints are never marks.</h2>
+<p style={{ fontSize: '18px', lineHeight: '29px', color: '#a1a1a6' }}>Pasting, leaving the window and copy-check matches are shown to the teacher in grey, as things worth a look. They never add or take away a mark. Only the hidden tests and the viva give marks, and the teacher signs off every one.</p>
+</div>
+<div className="mcard">
+<div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span className="av">SK</span><div style={{ display: 'flex', flexDirection: 'column', lineHeight: '19px' }}><span style={{ fontWeight: '600' }}>Simran Kaur</span><span style={{ fontSize: '13px', color: '#86868b' }}>Seat C4 · Version 07</span></div></div>
+<div className="mrow"><span>Hidden tests</span><span>9 / 10</span></div>
+<div className="mrow"><span>Viva, 3 questions</span><span>8.5 / 10</span></div>
+<div className="mrow" style={{ border: '0', fontWeight: '600', fontSize: '18px', color: '#f5f5f7' }}><span>Total</span><span>17.5 / 20</span></div>
+<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}><span className="hint">Pasted once</span><span className="hint">Left window 0×</span><span className="hint">Copy check 4 %</span></div>
+<p style={{ fontSize: '13px', color: '#86868b' }}>Grey hints · not counted in marks</p>
+<span className="b" style={{ background: '#f5f5f7', color: '#1d1d1f' }}>Sign off as Prof. R. Mehta</span>
+</div>
+</div>
+</section>
+
+<section id="teachers" className="wrap" style={{ marginTop: '140px' }}>
+<div style={{ maxWidth: '760px' }}><span className="kick">For teachers</span><h2 className="h2">One practical, start to finish.</h2></div>
+<ol className="steps">
+<li><span className="sn">1</span><h4>Write the problem</h4><p>One question and your solution.</p></li>
+<li><span className="sn">2</span><h4>Approve versions</h4><p>Keep the 10 to 15 that pass checks.</p></li>
+<li><span className="sn">3</span><h4>Run the exam</h4><p>Watch the room live from one screen.</p></li>
+<li><span className="sn">4</span><h4>Viva runs itself</h4><p>Each student answers about their code.</p></li>
+<li><span className="sn">5</span><h4>Sign off marks</h4><p>Change any mark, then export.</p></li>
+</ol>
+</section>
+
+<section className="wrap" style={{ marginTop: '150px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<h2 className="h-cta">Run your next practical<br />on <span className="grad">LabExam AI.</span></h2>
+<div style={{ marginTop: '34px', display: 'flex', gap: '24px', alignItems: 'center' }}><Link className="b b-lg b-dark" to="/login" >Start a practical</Link><Link className="lnk" to="/login" style={{ fontSize: '16px' }}>Sign in as a student <span aria-hidden="true">›</span></Link></div>
+</section>
+
+<footer className="wrap foot">
+<span>LabExam AI · 7th semester project, 2026</span>
+<span className="foot-end">Hints never change marks. The teacher has the final say.</span>
+</footer>
     </div>
   )
 }
