@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { Tone } from '@/components/Pill'
 import { apiDelete, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
-import { ME_KEY } from '@/lib/auth'
+import { setSession } from '@/lib/auth'
 import type { ExamStatus, Language, SessionState, SubmissionStatus, Verdict, VivaKind } from '@/lib/student'
 
 export interface Answer {
@@ -577,7 +577,7 @@ export function useLiveExam(examId: number) {
       current.onclose = (event) => {
         if (stopped || socket !== current) return
         if (event.code === 4401) {
-          queryClient.setQueryData(ME_KEY, null)
+          void setSession(queryClient, null)
           return
         }
         setConnected(false)
