@@ -80,7 +80,7 @@ export function LandingPage() {
 <a className="eyebrow" href="#how"><span className="eb-new">New</span>Voice viva on the student’s own code<span style={{ color: 'var(--tx3)' }}>›</span></a>
 <h1 className="h-hero">Lab exams that<br /><span className="grad">can’t be copied.</span></h1>
 <p style={{ marginTop: '26px', maxWidth: '660px', fontSize: 'clamp(18px, 1.7vw, 22px)', lineHeight: '1.55', color: 'var(--tx2)', letterSpacing: '-.014em' }}>Every student gets their own version of the question. Hidden tests check the code, then a short voice viva on that code shows who really understands it.</p>
-<div style={{ marginTop: '36px', display: 'flex', alignItems: 'center', gap: '24px' }}>
+<div style={{ marginTop: '36px', display: 'flex', alignItems: 'center', gap: '16px 24px', flexWrap: 'wrap', justifyContent: 'center' }}>
 <Link className="b b-lg b-dark" to="/login" >Start a practical</Link>
 <a className="lnk" href="#how" style={{ fontSize: '16px' }}>See how it works <span aria-hidden="true">›</span></a>
 </div>
@@ -231,7 +231,7 @@ export function LandingPage() {
 
 <section className="wrap cta" style={{ marginTop: 'var(--gap)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 <h2 className="h-cta">Run your next practical<br />on <span className="grad">LabExam AI.</span></h2>
-<div style={{ marginTop: '34px', display: 'flex', gap: '24px', alignItems: 'center' }}><Link className="b b-lg b-dark" to="/login" >Start a practical</Link><Link className="lnk" to="/login" style={{ fontSize: '16px' }}>Sign in as a student <span aria-hidden="true">›</span></Link></div>
+<div style={{ marginTop: '34px', display: 'flex', gap: '16px 24px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}><Link className="b b-lg b-dark" to="/login" >Start a practical</Link><Link className="lnk" to="/login" style={{ fontSize: '16px' }}>Sign in as a student <span aria-hidden="true">›</span></Link></div>
 </section>
 
 <footer className="wrap foot">
