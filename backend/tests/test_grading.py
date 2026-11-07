@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.submissions import get_grader
 from app.db import Base, get_db
-from app.grading import grade, marks, same_output
+from app.grading import grade, marks, resume_unfinished, same_output
 from app.main import app
 from app.models import Job, JobStatus, Submission, User
 from app.sandbox import RunResult, SandboxError
@@ -230,3 +230,23 @@ def test_seed_is_safe_to_run_twice(db):
     seed(db)
 
     assert len(db.scalars(select(User)).all()) == 3
+
+
+def test_restart_resumes_a_job_that_was_running(db):
+    running = Job(kind="grade", ref_id=1, status=JobStatus.running)
+    finished = Job(kind="grade", ref_id=2, status=JobStatus.done)
+    db.add_all(
+        [
+            Submission(user_id=2, problem_id=1, language="python", source="x"),
+            Submission(user_id=2, problem_id=1, language="python", source="x", marks=100),
+            running,
+            finished,
+        ]
+    )
+    db.commit()
+
+    resume_unfinished(db, FakeSandbox([run_result(out) for out in RIGHT]))
+
+    assert running.status == JobStatus.done
+    assert db.get(Submission, 1).marks == 100
+    assert finished.status == JobStatus.done

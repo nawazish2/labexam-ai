@@ -11,3 +11,5 @@ Plan: scratchpad `auth-grading/plan.html`. All five decisions kept as proposed.
 - [x] Backend tests (auth, grading, access rules)
 - [x] Frontend: api client, sign-in, route guard, student submit and result
 - [x] Run: pytest, ruff, `bun run build`, `bun run lint`, then sign in and grade in the running stack
+- [x] Resume grading jobs cut off by an API restart
+- [x] Sign out on any 401 from the API
