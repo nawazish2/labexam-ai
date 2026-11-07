@@ -13,3 +13,13 @@ Plan: scratchpad `auth-grading/plan.html`. All five decisions kept as proposed.
 - [x] Run: pytest, ruff, `bun run build`, `bun run lint`, then sign in and grade in the running stack
 - [x] Resume grading jobs cut off by an API restart
 - [x] Sign out on any 401 from the API
+
+# Teacher problems and tests (issue #9)
+
+Plan: scratchpad `problems-9/plan.html`. All four decisions kept as proposed.
+
+- [x] `api/problem_admin.py`: list, create, read, change, delete problems; add, change, delete tests; lock after first submission
+- [x] Register the router in `main.py`
+- [x] Backend tests (guard, ranges, lock, hidden-test privacy)
+- [x] Frontend: `apiPatch`/`apiDelete`, problem list on the teacher dashboard, `ProblemEditor` page and route
+- [x] Run: pytest, ruff, `bun run build`, `bun run lint`, then add a problem and tests in the browser

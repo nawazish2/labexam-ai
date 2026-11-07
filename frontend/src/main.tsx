@@ -7,6 +7,7 @@ import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { LoginPage } from '@/pages/LoginPage'
+import { ProblemEditor } from '@/pages/ProblemEditor'
 import { StudentDashboard } from '@/pages/StudentDashboard'
 import { TeacherDashboard } from '@/pages/TeacherDashboard'
 
@@ -17,6 +18,14 @@ const router = createBrowserRouter([
     element: (
       <RequireRole role="teacher">
         <TeacherDashboard />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/teacher/problems/:id',
+    element: (
+      <RequireRole role="teacher">
+        <ProblemEditor />
       </RequireRole>
     ),
   },
