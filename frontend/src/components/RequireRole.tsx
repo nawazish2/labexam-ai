@@ -15,7 +15,7 @@ export function RequireRole({ role }: { role: Role }) {
 
   if (me.isPending) return null
   if (me.isError) return <ServerUnreachable onRetry={() => me.refetch()} />
-  if (!me.data) return <Navigate to="/" replace state={{ from: location.pathname }} />
+  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (me.data.role !== role) return <Navigate to={HOME[me.data.role]} replace />
   return <Outlet />
 }
@@ -32,3 +32,4 @@ function ServerUnreachable({ onRetry }: { onRetry: () => void }) {
     </main>
   )
 }
+
