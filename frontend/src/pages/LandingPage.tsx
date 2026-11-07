@@ -1,9 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Logo } from '@/components/Logo'
 
 import './landing.css'
+
+/** The mock exam's clock, counting down from 38:12 so the window feels live. */
+function ExamClock() {
+  const [left, setLeft] = useState(38 * 60 + 12)
+
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((seconds) => Math.max(seconds - 1, 0)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const minutes = String(Math.floor(left / 60)).padStart(2, '0')
+  const seconds = String(left % 60).padStart(2, '0')
+  return <span className="timer">{`${minutes}:${seconds}`}</span>
+}
 
 const SEATS = [
   ['10', '11', '12', '01', '02', '03'],
@@ -84,7 +98,7 @@ export function LandingPage() {
 <span className="sep"></span>
 <span className="ws-detail" style={{ fontSize: '13px', color: 'var(--tx2)' }}>Seat C4 · Version 07</span>
 <span className="ws-detail" style={{ marginLeft: 'auto', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--tx3)' }}><span className="d" style={{ background: '#16a34a' }}></span>Saved</span>
-<span className="timer">38:12</span>
+<ExamClock />
 <span className="b b-sm b-dark" >Hand in</span>
 </div>
 <div className="ws-grid">
@@ -174,7 +188,7 @@ export function LandingPage() {
 <article className="card" style={{ gridColumn: 'span 7' }}>
 <div className="card-t"><h3>The whole room, live.</h3><p>See who is coding, who has handed in and who is in their viva. Add time for one student or for everyone.</p></div>
 <div className="live">
-<div className="legend"><span><i style={{ background: '#2563eb' }}></i>Coding 22</span><span><i style={{ background: '#d97706' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#ea580c' }}></i>Needs you 2</span></div>
+<div className="legend"><span><i style={{ background: '#dcdce1' }}></i>Coding 22</span><span><i style={{ background: '#a1a1a6' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#2563eb' }}></i>Needs you 2</span></div>
 <div className="lgrid">
 <i className="c"></i><i className="c"></i><i className="c"></i><i className="v"></i><i className="t"></i><i className="c"></i><i className="t"></i><i className="t"></i><i className="c"></i><i className="c"></i><i className="c"></i><i className="c"></i>
 <i className="l"></i><i className="c"></i><i className="c"></i><i className="v sel"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="f"></i><i className="c"></i>
@@ -215,14 +229,16 @@ export function LandingPage() {
 </ol>
 </section>
 
-<section className="wrap" style={{ marginTop: 'var(--gap)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<section className="wrap cta" style={{ marginTop: 'var(--gap)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 <h2 className="h-cta">Run your next practical<br />on <span className="grad">LabExam AI.</span></h2>
 <div style={{ marginTop: '34px', display: 'flex', gap: '24px', alignItems: 'center' }}><Link className="b b-lg b-dark" to="/login" >Start a practical</Link><Link className="lnk" to="/login" style={{ fontSize: '16px' }}>Sign in as a student <span aria-hidden="true">›</span></Link></div>
 </section>
 
 <footer className="wrap foot">
-<span>LabExam AI · 7th semester project, 2026</span>
+<span className="foot-brand"><Logo className="size-6" /> LabExam AI</span>
+<nav className="foot-links" aria-label="Footer"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a><Link className="nl" to="/login">Sign in</Link></nav>
 <span className="foot-end">Hints never change marks. The teacher has the final say.</span>
+<span className="foot-note">7th semester project, 2026</span>
 </footer>
     </div>
   )
