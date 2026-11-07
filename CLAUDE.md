@@ -1,6 +1,6 @@
 # LabExam AI: notes for Claude
 
-B.Tech 7th-semester project (200 marks): "LabExam AI: An AI-Powered Platform for Fair and Cheat-Resistant Lab Practical Exams". Target: everything done before 15 Nov 2026. Nawazish wants top quality, no shortcuts.
+B.Tech 7th-semester project (200 marks): "LabExam AI: An AI-Powered Platform for Fair and Cheat-Resistant Lab Practical Exams". Target was 15 Nov 2026; since the solo switch (7 Nov) the dates are not binding and the real submission date is not set. Nawazish wants top quality, no shortcuts.
 
 Read these when the task touches them: [README.md](README.md) (setup and every command), [docs/plan.md](docs/plan.md) (schedule, owners, risks), [docs/architecture.md](docs/architecture.md) (stack, design rules, data model), [docs/trial-setup.md](docs/trial-setup.md) (trial day), [docs/detector-training.md](docs/detector-training.md), [docs/future-scope.md](docs/future-scope.md).
 
@@ -14,10 +14,8 @@ Every student gets a unique question, their code is graded on hidden tests, then
 
 ## Team
 
-- **Nawazish Khan** (leader, `nawazish2`): architecture, sandbox, grading, variants, viva backend, all frontend, integration. Mac + OrbStack.
-- **Sharanjit Kaur** (`sharanmlait`, repo collaborator): dataset, detector, baselines, JPlag, viva prompts and rubric, trial scenarios, results and screenshots. Windows + Docker Desktop (WSL2).
-- **Shreya Gupta**: report and title page only, no code.
-- Claude writes most of the code; the two of them review and test it. Lab languages: C++, Java, Python (C and SQL also work).
+**Solo build since 7 Nov 2026:** Nawazish (leader, `nawazish2`, Mac + OrbStack) owns every task, including the dataset, detector, baselines, JPlag, viva rubric, trial and results. Sharanjit Kaur (`sharanmlait`, still a repo collaborator, Windows + WSL2) and Shreya Gupta stay on the report as team members but don't build; both must read the report and see the demo before the viva. Setup still has to work on Windows.
+- Claude writes most of the code; Nawazish reviews and tests it. Lab languages: C++, Java, Python (C and SQL also work).
 
 ## Stack
 
@@ -70,8 +68,8 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 
 ## Timeline and open work (as of 7 Nov 2026)
 
-- **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, the team acts as students on 2 or 3 laptops, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
-- **PR #57** (open): detector training. Someone must run both Kaggle notebooks (01 about 2 h, 02 about 6 to 9 h, T4 + internet) before 9 Nov, unzip the model into `detector/model/` and copy results to `docs/results/`.
+- **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
+- **PR #57** (open): detector training. Nawazish must run both Kaggle notebooks (01 about 2 h, 02 about 6 to 9 h, T4 + internet) before 9 Nov, unzip the model into `detector/model/` and copy results to `docs/results/`.
 - **#26**: Nawazish runs the fallback drills on the Mac with real Ollama and Whisper before 10 Nov (`docker compose --profile drills run --rm drills`).
 - **#28**: backup demo video, next to build.
 - Report issues: #29 results, #30 screenshots, #31 report, #32 review and rehearsal.
@@ -89,6 +87,6 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 
 ## How we work
 
-- `main` always runs. Branch, open a PR with `Closes #N`, and the other person reviews before merging.
+- `main` always runs. Branch from an up-to-date `main` (`git pull` first), open a PR with `Closes #N`, and Nawazish reviews before merging.
 - Tracker: one GitHub issue per task in 4 sprint milestones, also on the [project board](https://github.com/users/nawazish2/projects/2).
 - Keep this file short and current: update the timeline and open work when they change.
