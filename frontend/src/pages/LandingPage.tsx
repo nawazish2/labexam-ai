@@ -65,10 +65,10 @@ function SeatPlan() {
 export function LandingPage() {
   return (
     <div className="lx">
-<header className="nav on-black">
+<header className="nav">
 <div className="wrap" style={{ height: '64px', display: 'flex', alignItems: 'center', gap: '36px' }}>
 <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'var(--tx)' }}>
-<Logo onDark />
+<Logo />
 <span style={{ fontWeight: '600', fontSize: '18px', letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>LabExam AI</span>
 </Link>
 <nav className="site-links"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a></nav>
@@ -76,7 +76,6 @@ export function LandingPage() {
 </div>
 </header>
 
-<div className="top on-black">
 <section className="wrap hero" style={{ paddingTop: 'clamp(64px, 9vw, 120px)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 <a className="eyebrow" href="#how"><span className="eb-new">New</span>Voice viva on the student’s own code<span style={{ color: 'var(--tx3)' }}>›</span></a>
 <h1 className="h-hero">Lab exams that<br /><span className="grad">can’t be copied.</span></h1>
@@ -90,7 +89,6 @@ export function LandingPage() {
 
 <section className="wrap" style={{ marginTop: 'clamp(56px, 7vw, 88px)', position: 'relative' }}>
 <div className="stage">
-<div className="mesh" aria-hidden="true"></div>
 <div className="win">
 <div className="win-bar"><span className="tl" style={{ background: '#ff5f57' }}></span><span className="tl" style={{ background: '#febc2e' }}></span><span className="tl" style={{ background: '#28c840' }}></span>
 <span style={{ margin: '0 auto', fontSize: '12px', color: 'var(--tx3)', display: 'flex', alignItems: 'center', gap: '6px' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>labexam.local</span><span style={{ width: '52px' }}></span></div>
@@ -145,7 +143,6 @@ export function LandingPage() {
 </div>
 </div>
 </section>
-</div>
 
 <section className="wrap" style={{ marginTop: 'var(--gap)' }}>
 <div className="stats">
@@ -190,7 +187,7 @@ export function LandingPage() {
 <article className="card" style={{ gridColumn: 'span 7' }}>
 <div className="card-t"><h3>The whole room, live.</h3><p>See who is coding, who has handed in and who is in their viva. Add time for one student or for everyone.</p></div>
 <div className="live">
-<div className="legend"><span><i style={{ background: '#dcdce1' }}></i>Coding 22</span><span><i style={{ background: '#a1a1a6' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#2563eb' }}></i>Needs you 2</span></div>
+<div className="legend"><span><i style={{ background: '#2563eb' }}></i>Coding 22</span><span><i style={{ background: '#d97706' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#ea580c' }}></i>Needs you 2</span></div>
 <div className="lgrid">
 <i className="c"></i><i className="c"></i><i className="c"></i><i className="v"></i><i className="t"></i><i className="c"></i><i className="t"></i><i className="t"></i><i className="c"></i><i className="c"></i><i className="c"></i><i className="c"></i>
 <i className="l"></i><i className="c"></i><i className="c"></i><i className="v sel"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="f"></i><i className="c"></i>
@@ -204,18 +201,18 @@ export function LandingPage() {
 <section id="fair" className="wrap" style={{ marginTop: 'var(--gap)' }}>
 <div className="dark">
 <div className="dark-copy">
-<span className="kick" style={{ color: '#a1a1a6' }}>Fair marking</span>
-<h2 className="h2" style={{ color: '#f5f5f7', marginTop: 0 }}>Hints are never marks.</h2>
-<p style={{ fontSize: '18px', lineHeight: '29px', color: '#a1a1a6' }}>Pasting, leaving the window and copy-check matches are shown to the teacher in grey, as things worth a look. They never add or take away a mark. Only the hidden tests and the viva give marks, and the teacher signs off every one.</p>
+<span className="kick">Fair marking</span>
+<h2 className="h2" style={{ marginTop: 0 }}>Hints are never marks.</h2>
+<p style={{ fontSize: '17px', lineHeight: '28px', color: 'var(--tx2)' }}>Pasting, leaving the window and copy-check matches are shown to the teacher in grey, as things worth a look. They never add or take away a mark. Only the hidden tests and the viva give marks, and the teacher signs off every one.</p>
 </div>
 <div className="mcard">
-<div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span className="av">SK</span><div style={{ display: 'flex', flexDirection: 'column', lineHeight: '19px' }}><span style={{ fontWeight: '600' }}>Simran Kaur</span><span style={{ fontSize: '13px', color: '#86868b' }}>Seat C4 · Version 07</span></div></div>
+<div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><span className="av">SK</span><div style={{ display: 'flex', flexDirection: 'column', lineHeight: '19px' }}><span style={{ fontWeight: '600' }}>Simran Kaur</span><span style={{ fontSize: '13px', color: 'var(--tx3)' }}>Seat C4 · Version 07</span></div></div>
 <div className="mrow"><span>Hidden tests</span><span>9 / 10</span></div>
 <div className="mrow"><span>Viva, 3 questions</span><span>8.5 / 10</span></div>
-<div className="mrow" style={{ border: '0', fontWeight: '600', fontSize: '18px', color: '#f5f5f7' }}><span>Total</span><span>17.5 / 20</span></div>
+<div className="mrow" style={{ border: '0', fontWeight: '600', fontSize: '18px', color: 'var(--tx)' }}><span>Total</span><span>17.5 / 20</span></div>
 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}><span className="hint">Pasted once</span><span className="hint">Left window 0×</span><span className="hint">Copy check 4 %</span></div>
-<p style={{ fontSize: '13px', color: '#86868b' }}>Grey hints · not counted in marks</p>
-<span className="b" style={{ background: '#f5f5f7', color: '#1d1d1f' }}>Sign off as Prof. R. Mehta</span>
+<p style={{ fontSize: '13px', color: 'var(--tx3)' }}>Grey hints · not counted in marks</p>
+<span className="b b-dark">Sign off as Prof. R. Mehta</span>
 </div>
 </div>
 </section>
@@ -237,7 +234,7 @@ export function LandingPage() {
 </section>
 
 <footer className="wrap foot">
-<span className="foot-brand"><Logo className="size-6" onDark /> LabExam AI</span>
+<span className="foot-brand"><Logo className="size-6" /> LabExam AI</span>
 <nav className="foot-links" aria-label="Footer"><a className="nl" href="#how">How it works</a><a className="nl" href="#fair">Fair marking</a><a className="nl" href="#teachers">For teachers</a><Link className="nl" to="/login">Sign in</Link></nav>
 <span className="foot-end">Hints never change marks. The teacher has the final say.</span>
 <span className="foot-note">7th semester project, 2026</span>
