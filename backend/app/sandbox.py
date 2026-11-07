@@ -173,6 +173,25 @@ class SandboxClient:
         time_limit_ms: int = 2000,
         memory_limit_mb: int = 256,
     ) -> RunResult:
+        return self.run_tests(
+            language,
+            source,
+            [stdin],
+            time_limit_ms=time_limit_ms,
+            memory_limit_mb=memory_limit_mb,
+        )[0]
+
+    def run_tests(
+        self,
+        language: str,
+        source: str,
+        stdins: list[str],
+        *,
+        time_limit_ms: int = 2000,
+        memory_limit_mb: int = 256,
+    ) -> list[RunResult]:
+        """Compile once, then run the program on each input. If the code does not compile,
+        every result is the same "Compile Error"."""
         lang = _prepare(LANGUAGES[language], source, memory_limit_mb)
         copy_in: dict[str, dict[str, str]] = {lang.source_file: {"content": source}}
         cached: list[str] = []
@@ -188,21 +207,27 @@ class SandboxClient:
                     copy_out_cached=[lang.binary],
                 )
                 if compiled["status"] != "Accepted":
-                    return _result(compiled, status="Compile Error")
+                    return [_result(compiled, status="Compile Error")] * len(stdins)
                 file_id = compiled["fileIds"][lang.binary]
                 cached.append(file_id)
                 copy_in = {lang.binary: {"fileId": file_id}}
-            ran = self._exec(
-                lang.run_args,
-                stdin=stdin,
-                copy_in=copy_in,
-                time_limit_ms=round(time_limit_ms * lang.time_factor),
-                memory_limit_mb=memory_limit_mb + lang.extra_memory_mb,
-                process_limit=lang.process_limit,
-            )
-            if lang.out_of_memory and lang.out_of_memory in ran.get("files", {}).get("stderr", ""):
-                return _result(ran, status="Memory Limit Exceeded")
-            return _result(ran)
+            results = []
+            for stdin in stdins:
+                ran = self._exec(
+                    lang.run_args,
+                    stdin=stdin,
+                    copy_in=copy_in,
+                    time_limit_ms=round(time_limit_ms * lang.time_factor),
+                    memory_limit_mb=memory_limit_mb + lang.extra_memory_mb,
+                    process_limit=lang.process_limit,
+                )
+                if lang.out_of_memory and lang.out_of_memory in ran.get("files", {}).get(
+                    "stderr", ""
+                ):
+                    results.append(_result(ran, status="Memory Limit Exceeded"))
+                else:
+                    results.append(_result(ran))
+            return results
         finally:
             for file_id in cached:
                 self._http.delete(f"/file/{file_id}")

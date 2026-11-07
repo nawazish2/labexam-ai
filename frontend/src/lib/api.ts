@@ -11,10 +11,30 @@ export interface Health {
   sandbox_version: string | null
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api${path}`)
-  if (!response.ok) {
-    throw new Error(`GET /api${path} failed with ${response.status}`)
+export class ApiError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
   }
-  return response.json() as Promise<T>
 }
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    const detail = await response.json().then((data) => data.detail, () => null)
+    throw new ApiError(
+      response.status,
+      typeof detail === 'string' ? detail : `${method} /api${path} failed with ${response.status}`,
+    )
+  }
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+}
+
+export const apiGet = <T>(path: string) => request<T>('GET', path)
+export const apiPost = <T>(path: string, body?: unknown) => request<T>('POST', path, body)

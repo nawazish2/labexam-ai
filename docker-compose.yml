@@ -35,6 +35,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labexam}:${POSTGRES_PASSWORD:-labexam}@db:5432/${POSTGRES_DB:-labexam}
       SANDBOX_URL: http://sandbox:5050
+      # Set a long random value in .env: `openssl rand -hex 32`. The default only suits CI.
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
