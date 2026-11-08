@@ -9,6 +9,7 @@ import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { setSession } from '@/lib/auth'
+import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
 import { YourMarksPage } from '@/pages/student/YourMarksPage'
@@ -21,7 +22,8 @@ function teacher(name: keyof TeacherPages) {
 }
 
 const router = createBrowserRouter([
-  { path: '/', element: <LoginPage /> },
+  { path: '/', element: <LandingPage /> },
+  { path: '/login', element: <LoginPage /> },
   {
     element: <RequireRole role="teacher" />,
     // Nothing while a lazy page's code loads on the first visit; each page draws its own loading
@@ -84,3 +86,4 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
