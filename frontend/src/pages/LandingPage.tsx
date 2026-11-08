@@ -90,13 +90,13 @@ export function LandingPage() {
 <section className="wrap" style={{ marginTop: 'clamp(56px, 7vw, 88px)', position: 'relative' }}>
 <div className="stage">
 <div className="win">
-<div className="win-bar"><span className="tl" style={{ background: '#ff5f57' }}></span><span className="tl" style={{ background: '#febc2e' }}></span><span className="tl" style={{ background: '#28c840' }}></span>
+<div className="win-bar"><span className="tl" style={{ background: '#d2d2d7' }}></span><span className="tl" style={{ background: '#d2d2d7' }}></span><span className="tl" style={{ background: '#d2d2d7' }}></span>
 <span style={{ margin: '0 auto', fontSize: '12px', color: 'var(--tx3)', display: 'flex', alignItems: 'center', gap: '6px' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>labexam.local</span><span style={{ width: '52px' }}></span></div>
 <div className="app-top">
 <span className="ws-title">DS Lab · Practical Exam 1</span>
 <span className="sep"></span>
 <span className="ws-detail" style={{ fontSize: '13px', color: 'var(--tx2)' }}>Seat C4 · Version 07</span>
-<span className="ws-detail" style={{ marginLeft: 'auto', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--tx3)' }}><span className="d" style={{ background: '#16a34a' }}></span>Saved</span>
+<span className="ws-detail" style={{ marginLeft: 'auto', alignItems: 'center', gap: '7px', fontSize: '12px', color: 'var(--tx3)' }}><span className="d" style={{ background: '#1d1d1f' }}></span>Saved</span>
 <ExamClock />
 <span className="b b-sm b-dark" >Hand in</span>
 </div>
@@ -131,7 +131,7 @@ export function LandingPage() {
 </div>
 
 <div className="float" style={{ right: '-28px', top: '300px', width: '300px' }}>
-<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span className="d" style={{ background: '#3d7a8a' }}></span><span className="cap" style={{ color: '#2d5f6b' }}>Viva · question 2 of 3</span></div>
+<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span className="d" style={{ background: '#1d1d1f' }}></span><span className="cap" style={{ color: '#1d1d1f' }}>Viva · question 2 of 3</span></div>
 <p style={{ marginTop: '10px', fontSize: '14px', lineHeight: '21px', fontWeight: '500', letterSpacing: '-.01em' }}>“Why do you call <span className="m">unique</span> only after sorting?”</p>
 <div className="wave" aria-hidden="true"><i style={{ height: '30%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '80%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '95%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '70%' }}></i><i style={{ height: '100%' }}></i><i style={{ height: '50%' }}></i><i style={{ height: '75%' }}></i><i style={{ height: '40%' }}></i><i style={{ height: '85%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '30%' }}></i><i style={{ height: '65%' }}></i><i style={{ height: '90%' }}></i><i style={{ height: '45%' }}></i><i style={{ height: '25%' }}></i><i style={{ height: '60%' }}></i><i style={{ height: '35%' }}></i><i style={{ height: '20%' }}></i></div>
 <p style={{ fontSize: '12px', color: 'var(--tx3)' }}>Listening · 0:14</p>
@@ -187,7 +187,7 @@ export function LandingPage() {
 <article className="card" style={{ gridColumn: 'span 7' }}>
 <div className="card-t"><h3>The whole room, live.</h3><p>See who is coding, who has handed in and who is in their viva. Add time for one student or for everyone.</p></div>
 <div className="live">
-<div className="legend"><span><i style={{ background: '#2563eb' }}></i>Coding 22</span><span><i style={{ background: '#d97706' }}></i>Tests 6</span><span><i style={{ background: '#3d7a8a' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#ea580c' }}></i>Needs you 2</span></div>
+<div className="legend"><span><i style={{ background: '#e8e8ed' }}></i>Coding 22</span><span><i style={{ background: '#a1a1a6' }}></i>Tests 6</span><span><i style={{ background: '#6e6e73' }}></i>Viva 5</span><span><i style={{ background: '#1d1d1f' }}></i>Ready 1</span><span><i style={{ background: '#fff', boxShadow: 'inset 0 0 0 2px #1d1d1f' }}></i>Needs you 2</span></div>
 <div className="lgrid">
 <i className="c"></i><i className="c"></i><i className="c"></i><i className="v"></i><i className="t"></i><i className="c"></i><i className="t"></i><i className="t"></i><i className="c"></i><i className="c"></i><i className="c"></i><i className="c"></i>
 <i className="l"></i><i className="c"></i><i className="c"></i><i className="v sel"></i><i className="c"></i><i className="c"></i><i className="t"></i><i className="v"></i><i className="c"></i><i className="c"></i><i className="f"></i><i className="c"></i>
