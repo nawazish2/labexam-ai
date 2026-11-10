@@ -394,21 +394,21 @@ function Detail({
             {LANGUAGE_NAMES[variant.solution_language]} · {variant.tests.length} tests
           </span>
         </summary>
-        <div className="flex flex-col gap-3 border-t border-g1 p-4">
+        <div className="flex flex-col gap-3 border-t border-line p-4">
           <pre className="mono max-h-[360px] overflow-auto rounded-lg bg-g1 p-3.5 text-xs leading-5">{variant.solution}</pre>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-tx3">
-                  <th className="w-8 py-1.5 font-semibold">#</th>
-                  <th className="px-2 font-semibold">Input</th>
-                  <th className="px-2 font-semibold">Output</th>
-                  <th className="px-2 font-semibold">Shown as</th>
+                  <th className="w-8 py-1.5">#</th>
+                  <th className="px-2">Input</th>
+                  <th className="px-2">Output</th>
+                  <th className="px-2">Shown as</th>
                 </tr>
               </thead>
               <tbody>
                 {variant.tests.map((test, index) => (
-                  <tr key={test.id} className="border-t border-g1 align-top">
+                  <tr key={test.id} className="border-t border-line align-top">
                     <td className="py-1.5 text-tx3">{index + 1}</td>
                     <td className="mono max-w-[260px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.input)}</td>
                     <td className="mono max-w-[200px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.expected_output)}</td>

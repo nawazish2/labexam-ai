@@ -11,7 +11,7 @@
   --g1: #f5f5f7;
   --g2: #fbfbfd;
   --pen: #2563eb;
-  --hand: 'Caveat Variable', 'Segoe Print', cursive;
+  --hand: var(--font-hand);
   --pad: clamp(20px, 5.5vw, 80px);
 
   font-family: var(--font-sans);

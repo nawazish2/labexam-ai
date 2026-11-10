@@ -82,7 +82,7 @@ export function WaitingRoom({ exam, connected }: { exam: StudentExam; connected:
         <Panel className="px-6 py-[22px]">
           <h2 className="mb-1.5 text-lg font-semibold tracking-tight">Before you start</h2>
           {TIPS.map(([Icon, title, detail]) => (
-            <div key={title} className="flex gap-3.5 border-t border-g1 py-4 first-of-type:border-t-0">
+            <div key={title} className="flex gap-3.5 border-t border-line py-4 first-of-type:border-t-0">
               <span className="grid size-9 shrink-0 place-items-center rounded-md bg-g1">
                 <Icon className="size-4" />
               </span>

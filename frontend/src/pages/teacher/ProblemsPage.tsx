@@ -83,11 +83,11 @@ export function ProblemsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs whitespace-nowrap text-tx3">
-                  <th className="py-3 pr-3.5 pl-[22px] font-semibold">Problem</th>
-                  <th className="px-3.5 font-semibold">Ready versions</th>
-                  <th className="px-3.5 font-semibold">Waiting for review</th>
-                  <th className="px-3.5 font-semibold">Your solution</th>
-                  <th className="px-3.5 font-semibold">Updated</th>
+                  <th className="py-3 pr-3.5 pl-[22px]">Problem</th>
+                  <th className="px-3.5">Ready versions</th>
+                  <th className="px-3.5">Waiting for review</th>
+                  <th className="px-3.5">Your solution</th>
+                  <th className="px-3.5">Updated</th>
                   <th className="pr-[22px]" />
                 </tr>
               </thead>
@@ -115,7 +115,7 @@ function Row({ problem }: { problem: ProblemSummary }) {
   const to = `${HOME.teacher}/problems/${problem.id}`
   const fill = Math.min(1, problem.pool / POOL_TARGET)
   return (
-    <tr className="border-b border-g1 last:border-0">
+    <tr className="border-b border-line last:border-0">
       <td className="py-3 pr-3.5 pl-[22px]">
         <span className="flex items-center gap-3.5">
           <span

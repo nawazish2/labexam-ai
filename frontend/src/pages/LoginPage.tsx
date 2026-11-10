@@ -1,20 +1,15 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 
 import { ArrowRight, Info } from 'lucide-react'
 
 import { Logo } from '@/components/Logo'
-import { Pill } from '@/components/Pill'
+import { QuestionPapers } from '@/components/QuestionPapers'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, type Role } from '@/lib/api'
 import { HOME, useMe, useSignIn } from '@/lib/auth'
-import { cn } from '@/lib/utils'
-
-// The art beside the form: a seat plan where neighbours differ, a viva question, hidden tests
-const SEATS = ['10', '11', '12', '01', '02', '03', '01', '02', '03', '04', '05', '06', '04', '05', '06', '07', '08', '09']
-const WAVE = [30, 55, 80, 45, 95, 60, 35, 70, 100, 50, 75, 40, 85, 55, 30, 65, 90, 45, 25, 60, 35, 50]
 
 function problem(error: Error): string {
   if (error instanceof ApiError) {
@@ -63,13 +58,13 @@ export function LoginPage() {
   return (
     <div className="grid min-h-svh bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <div className="flex items-center gap-2.5">
+        <Link to="/" className="flex items-center gap-2.5 self-start">
           <Logo />
           <span className="text-base font-semibold tracking-tight">LabExam AI</span>
-        </div>
+        </Link>
         <main className="mx-auto my-auto flex w-full max-w-[380px] flex-col gap-[22px] py-12">
           <div className="flex flex-col gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+            <h1 className="text-4xl font-semibold">Sign in</h1>
             <p className="text-base text-tx2">
               {student
                 ? 'Use the roll number and password your teacher gave you.'
@@ -159,79 +154,22 @@ export function LoginPage() {
       </div>
 
       <div className="hidden p-4 lg:block" aria-hidden="true">
-        <div className="relative h-full min-h-[760px] overflow-hidden rounded-2xl bg-g1">
-          <div className="absolute inset-x-14 top-16 flex flex-col gap-3.5">
-            <span className="text-sm font-semibold text-tx3">For C++, Java and Python labs</span>
-            <h2 className="max-w-[520px] text-5xl font-semibold tracking-tight">
-              Every seat gets its own question.
-            </h2>
-            <p className="max-w-[470px] text-lg text-ink-2">
-              Then a short viva on your own code shows what you really understand. Hints never
-              cost you marks.
-            </p>
+        <div className="flex h-full min-h-[760px] flex-col overflow-hidden rounded-xl bg-g1 px-14 pt-16">
+          <span className="cap">Lab practicals · C++ · Java · Python</span>
+          <h2 className="mt-5 text-[52px] leading-[1.04] font-semibold tracking-[-0.045em]">
+            <span className="block">Same exam.</span>
+            <span className="block text-pen">A different question</span>
+            <span className="block">at every seat.</span>
+          </h2>
+          <p className="mt-6 max-w-[470px] text-lg text-tx2">
+            Then a short viva on your own code shows what you understand. Hints never cost you
+            marks.
+          </p>
+          <div className="lx mx-auto mt-auto translate-y-12 !overflow-visible !bg-transparent">
+            <QuestionPapers />
           </div>
-          <Glass className="top-[360px] left-14 w-[360px]">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="cap">Lab 3 · seat plan</span>
-              <Pill tone="teal" className="h-[22px]">
-                8 / 8 differ
-              </Pill>
-            </div>
-            <div className="grid grid-cols-6 gap-1.5">
-              {SEATS.map((seat, i) => (
-                <i
-                  key={i}
-                  className={
-                    i === 15
-                      ? 'mono grid h-[30px] place-items-center rounded-md bg-ink text-cap font-semibold text-white not-italic'
-                      : 'mono grid h-[30px] place-items-center rounded-md bg-white text-cap font-semibold text-black/50 not-italic'
-                  }
-                >
-                  {seat}
-                </i>
-              ))}
-            </div>
-          </Glass>
-          <Glass className="top-[520px] right-14 w-[330px]">
-            <div className="flex items-center gap-2">
-              <span className="size-[7px] rounded-full bg-viva" />
-              <span className="cap text-[#2d5f6b]">Viva · question 2 of 3</span>
-            </div>
-            <p className="mt-2.5 text-base font-semibold tracking-snug">
-              “What would go wrong if you removed the sort on line 11?”
-            </p>
-            <div className="mt-3 flex h-[30px] items-center gap-[3px]">
-              {WAVE.map((height, i) => (
-                <i key={i} className="flex-1 rounded-[2px] bg-viva" style={{ height: `${height}%` }} />
-              ))}
-            </div>
-          </Glass>
-          <Glass className="bottom-16 left-[120px] w-[280px] px-[18px] py-3.5">
-            <div className="flex items-baseline justify-between">
-              <span className="cap">Hidden tests</span>
-              <span className="font-semibold">9 / 10</span>
-            </div>
-            <div className="mt-[9px] grid grid-cols-10 gap-[3px]">
-              {Array.from({ length: 10 }, (_, i) => (
-                <i key={i} className={i === 6 ? 'h-1.5 rounded-[2px] bg-line' : 'h-1.5 rounded-[2px] bg-pass'} />
-              ))}
-            </div>
-          </Glass>
         </div>
       </div>
-    </div>
-  )
-}
-
-function Glass({ className, children }: { className: string; children: React.ReactNode }) {
-  return (
-    <div
-      className={cn(
-        'absolute rounded-xl bg-white/78 px-5 py-[18px] shadow-[0_0_0_1px_rgb(255_255_255/0.6),0_24px_50px_-18px_rgb(15_23_42/0.35)] backdrop-blur-[18px]',
-        className,
-      )}
-    >
-      {children}
     </div>
   )
 }
