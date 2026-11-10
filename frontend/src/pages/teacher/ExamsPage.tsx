@@ -116,7 +116,7 @@ function ExamRow({ exam, phase }: { exam: ExamSummary; phase: Phase }) {
   }[phase]
 
   return (
-    <li className="grid grid-cols-1 items-center gap-x-6 gap-y-3 border-t border-g1 px-6 py-5 first:border-t-0 xl:grid-cols-[minmax(0,1.3fr)_300px_minmax(0,1fr)_170px]">
+    <li className="grid grid-cols-1 items-center gap-x-6 gap-y-3 border-t border-line px-6 py-5 first:border-t-0 xl:grid-cols-[minmax(0,1.3fr)_300px_minmax(0,1fr)_170px]">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link to={action.to} className="truncate text-base font-semibold tracking-snug hover:underline">

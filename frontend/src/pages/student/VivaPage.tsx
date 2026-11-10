@@ -217,7 +217,7 @@ function Step({
   end?: React.ReactNode
 }) {
   return (
-    <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3.5 border-t border-g1 py-4">
+    <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3.5 border-t border-line py-4">
       {mark}
       <div className="flex flex-col gap-0.5">
         <b className="text-sm font-semibold">{title}</b>

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { PenCircle, Signature } from '@/components/Pen'
 import { Pill } from '@/components/Pill'
 import { Note, Panel } from '@/components/Surface'
 import { PageTitle } from '@/components/teacher/Bits'
@@ -186,7 +187,7 @@ function CodeTab({ detail, loading }: { detail?: SessionDetail; loading: boolean
   const lines = detail.code.replace(/\n$/, '').split('\n')
   return (
     <Panel className="overflow-hidden">
-      <div className="flex items-center gap-3 border-b border-g1 px-5 py-3 text-13 text-tx2">
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3 text-13 text-tx2">
         <span className="mono font-medium text-ink">{detail.language && LANGUAGE_NAMES[detail.language]}</span>
         {detail.submitted_at ? (
           <span>
@@ -246,7 +247,7 @@ function TestsTab({ submissionId }: { submissionId?: number }) {
   const hidden = data.results.filter((result) => !result.sample)
   return (
     <Panel className="overflow-hidden">
-      <div className="flex items-center gap-3 border-b border-g1 px-5 py-3 text-13 text-tx2">
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3 text-13 text-tx2">
         <b className="font-semibold text-ink">
           {data.passed} of {data.total}
         </b>{' '}
@@ -255,7 +256,7 @@ function TestsTab({ submissionId }: { submissionId?: number }) {
       </div>
       <ul>
         {hidden.map((result, i) => (
-          <li key={result.test_case_id} className="border-b border-g1 last:border-0">
+          <li key={result.test_case_id} className="border-b border-line last:border-0">
             <details className="group">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 text-sm hover:bg-g2">
                 <span className="mono w-14 text-13 text-tx3">Test {i + 1}</span>
@@ -454,7 +455,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
   return (
     <Panel aria-label="Marks" className="flex flex-col p-[22px]">
       <h2 className="pb-3 text-lg font-semibold tracking-tight">Marks</h2>
-      <div className="flex items-baseline justify-between border-t border-g1 py-3 text-sm">
+      <div className="flex items-baseline justify-between border-t border-line py-3 text-sm">
         <span className="text-tx2">
           Hidden tests
           {review.test_override !== null && <span className="text-xs text-tx3"> · set by you</span>}
@@ -465,33 +466,37 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
               Change
             </button>
           )}
-          <b className="font-semibold">
+          <b className="mono font-medium">
             {num(m.tests)} / {exam.test_marks}
           </b>
         </span>
       </div>
       {exam.viva_marks > 0 && (
-        <div className="flex items-baseline justify-between border-t border-g1 py-3 text-sm">
+        <div className="flex items-baseline justify-between border-t border-line py-3 text-sm">
           <span className="text-tx2">
             Viva · {points} of {review.questions.length * 2} points{unscored.length ? ' so far' : ''}
           </span>
-          <b className="font-semibold">
+          <b className="mono font-medium">
             {num(m.viva)} / {exam.viva_marks}
           </b>
         </div>
       )}
-      <div className="flex items-baseline justify-between border-t border-g1 pt-3 pb-4">
+      <div className="flex items-center justify-between border-t border-ink pt-3 pb-4">
         <span className="text-lg font-semibold">Total</span>
-        <span className="text-lg font-semibold">
-          {num(m.final ?? m.total)} <span className="text-tx3">/ {m.out_of}</span>
-        </span>
+        {signedOff ? (
+          <PenCircle className="text-[30px]">
+            {num(m.final ?? m.total)} / {m.out_of}
+          </PenCircle>
+        ) : (
+          <span className="mono text-lg font-semibold">
+            {num(m.final ?? m.total)} <span className="text-tx3">/ {m.out_of}</span>
+          </span>
+        )}
       </div>
       {signedOff ? (
         <div className="flex flex-col gap-2">
-          <span className="flex h-11 items-center justify-center gap-2 rounded-full bg-pass-tint text-base font-medium text-[#15803d]">
-            Signed off
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => setDialog('reopen')}>
+          <Signature label="Marks are final" name="Signed off" />
+          <Button variant="ghost" size="sm" className="mt-1" onClick={() => setDialog('reopen')}>
             Reopen to change marks
           </Button>
         </div>

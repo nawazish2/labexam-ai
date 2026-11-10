@@ -47,7 +47,7 @@ export function HealthCard() {
       </div>
       <ul>
         {rows.map((row) => (
-          <li key={row.name} className="flex items-center gap-3 border-t border-g1 px-[22px] py-3 text-sm">
+          <li key={row.name} className="flex items-center gap-3 border-t border-line px-[22px] py-3 text-sm">
             <row.icon className="size-4 text-tx3" />
             <span className="font-medium">{row.name}</span>
             <span className="truncate text-tx3">{row.detail}</span>
@@ -58,7 +58,7 @@ export function HealthCard() {
         ))}
       </ul>
       {health.isError && (
-        <p className="border-t border-g1 px-[22px] py-3 text-13 text-tx2">
+        <p className="border-t border-line px-[22px] py-3 text-13 text-tx2">
           Start the server with <code className="mono">docker compose up -d</code>.
         </p>
       )}

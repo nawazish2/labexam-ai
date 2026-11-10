@@ -98,8 +98,8 @@ function Row({
     <div
       className={
         strong
-          ? 'flex items-center justify-between border-t border-g1 py-3.5 text-lg font-semibold'
-          : 'flex items-center justify-between border-t border-g1 py-3.5 text-base'
+          ? 'flex items-center justify-between border-t border-line py-3.5 text-lg font-semibold'
+          : 'flex items-center justify-between border-t border-line py-3.5 text-base'
       }
     >
       <span className={strong ? '' : 'text-tx2'}>{label}</span>
