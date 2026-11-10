@@ -919,8 +919,16 @@
     }
   }
 
-  /* Narrow: the sum is written as a column, like the total on a marksheet */
+  /* Narrow: the section links go, and the sum is written as a column, like a marksheet total */
   @media (max-width: 860px) {
+    .nav {
+      gap: 20px;
+    }
+
+    .nav-links {
+      display: none;
+    }
+
     .sum {
       flex-direction: column;
       flex-wrap: nowrap;
