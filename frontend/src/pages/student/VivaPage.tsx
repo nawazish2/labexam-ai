@@ -295,6 +295,8 @@ function Questions({ exam, viva, over }: { exam: StudentExam; viva: Viva; over: 
   })
   const question = viva.questions[index]
   const language = exam.language ?? 'python'
+  // A student who chose to type stays on typing for the next question
+  const [typing, setTyping] = useState(false)
 
   return (
     <div className="grid min-h-0 grow gap-3 overflow-y-auto p-3 lg:grid-cols-[500px_minmax(0,1fr)] lg:overflow-hidden">
@@ -325,6 +327,8 @@ function Questions({ exam, viva, over }: { exam: StudentExam; viva: Viva; over: 
           total={total}
           previous={index > 0 ? viva.questions[index - 1] : null}
           over={over}
+          typing={typing}
+          onTyping={setTyping}
           onPaste={hints.notePaste}
           onNext={() => setIndex((i) => Math.min(i + 1, total - 1))}
         />
@@ -340,6 +344,8 @@ function QuestionCard({
   total,
   previous,
   over,
+  typing,
+  onTyping,
   onPaste,
   onNext,
 }: {
@@ -350,13 +356,16 @@ function QuestionCard({
   previous: VivaQuestion | null
   /** The viva's time has run out */
   over: boolean
+  /** The student chose to type on an earlier question */
+  typing: boolean
+  onTyping: (typing: boolean) => void
   onPaste: (chars: number) => void
   onNext: () => void
 }) {
   const actions = useVivaActions(examId)
   const last = index === total - 1
   const [mode, setMode] = useState<'speak' | 'type'>(
-    canRecord && question.answer_mode !== 'typed' ? 'speak' : 'type',
+    canRecord && !typing && question.answer_mode !== 'typed' ? 'speak' : 'type',
   )
   const [text, setText] = useState(question.answer ?? '')
   const [edited, setEdited] = useState(false)
@@ -554,6 +563,7 @@ function QuestionCard({
             onClick={() => {
               recorder.stop()
               setMode(mode === 'speak' ? 'type' : 'speak')
+              onTyping(mode === 'speak')
             }}
             disabled={recorder.recording}
           >

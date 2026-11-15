@@ -96,6 +96,7 @@ Same commands on both laptops, from the repo folder:
 | Check C, C++, Java and Python run in the sandbox | `docker compose exec api python -m app.sandbox` |
 | Check grading end to end (A + B in every language, through the worker) | `docker compose exec api python -m app.grading` |
 | Check a whole exam end to end (two students, autosave, practice run, hand-in, deadline, viva, sign-off) | `docker compose exec api python -m app.exam_check` |
+| A whole exam in a real browser: sign in, code, hand in, viva, sign-off, marks (needs the demo accounts; run on your laptop with [Bun](https://bun.sh)) | `cd frontend && bun install && bunx --bun playwright install chromium`, then `bun run e2e` |
 | Check variant generation end to end (needs Ollama; a few minutes) | `docker compose exec api python -m app.variant_check` |
 | Add students | From a CSV file with the teacher API, `POST /api/students/import` (try it at http://localhost:8000/docs) |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |

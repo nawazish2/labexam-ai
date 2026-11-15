@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "bun test ./tests",
+    "e2e": "bun e2e/exam.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.88.0",
+    "playwright": "1.63.0",
     "typescript": "~6.0.3",
     "vite": "^8.3.4"
   }
