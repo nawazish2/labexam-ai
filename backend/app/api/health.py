@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import detector
+from app import detector, speech
 from app.db import get_db
 from app.llm import LLMClient
 from app.sandbox import SandboxClient
@@ -27,6 +27,9 @@ class Health(BaseModel):
     ollama_model: str
     # The AI-code detector's files are in place (app/detector.py). Off just means no hint.
     detector: Literal["ok", "off"] = "off"
+    # Whisper's model for spoken viva answers is downloaded (python -m app.speech download).
+    # Without it students type their answers.
+    speech: Literal["ok", "no_model"] = "no_model"
 
 
 def get_sandbox() -> SandboxClient:
@@ -65,4 +68,5 @@ def health(
         ollama=llm.status(),
         ollama_model=llm.model,
         detector="ok" if detector.installed() else "off",
+        speech="ok" if speech.downloaded() else "no_model",
     )

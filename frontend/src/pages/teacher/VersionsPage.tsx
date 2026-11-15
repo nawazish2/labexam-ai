@@ -6,7 +6,15 @@ import { Link, useParams } from 'react-router'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Pill } from '@/components/Pill'
 import { Note, Panel } from '@/components/Surface'
-import { CheckCard, Field, ProblemHeader, SolutionCard, TestsEditor, textArea } from '@/components/teacher/ProblemParts'
+import {
+  CheckCard,
+  Field,
+  ProblemHeader,
+  SolutionCard,
+  TestsEditor,
+  textArea,
+  VivaInputsEditor,
+} from '@/components/teacher/ProblemParts'
 import { TeacherShell } from '@/components/teacher/TeacherShell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -392,23 +400,25 @@ function Detail({
           Solution and tests
           <span className="text-13 font-normal text-tx3">
             {LANGUAGE_NAMES[variant.solution_language]} · {variant.tests.length} tests
+            {variant.viva_inputs.length > 0 &&
+              ` · ${variant.viva_inputs.length} viva ${variant.viva_inputs.length === 1 ? 'input' : 'inputs'}`}
           </span>
         </summary>
-        <div className="flex flex-col gap-3 border-t border-g1 p-4">
+        <div className="flex flex-col gap-3 border-t border-line p-4">
           <pre className="mono max-h-[360px] overflow-auto rounded-lg bg-g1 p-3.5 text-xs leading-5">{variant.solution}</pre>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-tx3">
-                  <th className="w-8 py-1.5 font-semibold">#</th>
-                  <th className="px-2 font-semibold">Input</th>
-                  <th className="px-2 font-semibold">Output</th>
-                  <th className="px-2 font-semibold">Shown as</th>
+                  <th className="w-8 py-1.5">#</th>
+                  <th className="px-2">Input</th>
+                  <th className="px-2">Output</th>
+                  <th className="px-2">Shown as</th>
                 </tr>
               </thead>
               <tbody>
                 {variant.tests.map((test, index) => (
-                  <tr key={test.id} className="border-t border-g1 align-top">
+                  <tr key={test.id} className="border-t border-line align-top">
                     <td className="py-1.5 text-tx3">{index + 1}</td>
                     <td className="mono max-w-[260px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.input)}</td>
                     <td className="mono max-w-[200px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.expected_output)}</td>
@@ -507,6 +517,7 @@ function VersionEditor({
     solution: start.solution,
     solution_language: start.solution_language,
     tests: start.tests.map(({ input, expected_output, sample }) => ({ input, expected_output, sample })),
+    viva_inputs: start.viva_inputs,
   }))
   const save = variant ? actions.updateVariant : actions.addVariant
   const set = (change: Partial<VariantIn>) => setForm((before) => ({ ...before, ...change }))
@@ -517,7 +528,12 @@ function VersionEditor({
       : null
 
   const submit = () => {
-    const body = { ...form, title: form.title?.trim() || null, statement: form.statement.trim() }
+    const body = {
+      ...form,
+      title: form.title?.trim() || null,
+      statement: form.statement.trim(),
+      viva_inputs: form.viva_inputs.filter((input) => input.trim()),
+    }
     if (variant) {
       actions.updateVariant.mutate({ id: variant.id, ...body }, { onSuccess: () => onClose(variant.id) })
     } else {
@@ -587,6 +603,9 @@ function VersionEditor({
           files: problem.files.map(({ name }) => ({ name })),
         }}
       />
+      {form.solution_language !== 'sql' && (
+        <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
+      )}
     </div>
   )
 }

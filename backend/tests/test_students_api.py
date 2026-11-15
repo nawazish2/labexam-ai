@@ -146,6 +146,15 @@ def test_a_new_password_replaces_the_old_one(as_teacher, sqlite_db, students):
     assert verify_password(response.json()["password"], students[0].password_hash)
 
 
+def test_a_new_password_signs_out_the_old_login(as_teacher, sign_in, students):
+    signed_in = sign_in(students[0])
+    assert signed_in.get("/api/auth/me").status_code == 200
+
+    as_teacher.post(f"/api/students/{students[0].id}/password")
+
+    assert signed_in.get("/api/auth/me").status_code == 401
+
+
 def test_teachers_are_not_students(as_teacher, teacher):
     assert as_teacher.post(f"/api/students/{teacher.id}/password").status_code == 404
     assert as_teacher.delete(f"/api/students/{teacher.id}").status_code == 404

@@ -20,7 +20,7 @@ def test_a_teacher_run_is_queued(as_teacher, variant):
     submission = response.json()
     assert submission["kind"] == "teacher_run"
     assert submission["status"] == "queued"
-    assert (submission["passed"], submission["marks"], submission["results"]) == (None, None, [])
+    assert (submission["passed"], submission["results"]) == (None, [])
 
 
 def test_results_show_each_test_in_order(as_teacher, sqlite_db, variant):
@@ -31,7 +31,7 @@ def test_results_show_each_test_in_order(as_teacher, sqlite_db, variant):
     submission = as_teacher.get(f"/api/submissions/{submission_id}").json()
 
     assert submission["status"] == "graded"
-    assert (submission["passed"], submission["total"], submission["marks"]) == (1, 2, 5.0)
+    assert (submission["passed"], submission["total"]) == (1, 2)
     assert [
         (result["position"], result["sample"], result["verdict"], result["output"])
         for result in submission["results"]

@@ -53,6 +53,13 @@ class TestIn(BaseModel):
     sample: bool = False
 
 
+# Spare inputs for the viva's predict question: a few small ones are plenty
+VivaInputs = Annotated[
+    list[Annotated[str, StringConstraints(min_length=1, max_length=10_000)]],
+    Field(max_length=5),
+]
+
+
 class FallbackIn(BaseModel):
     """A viva question for when the model can't write one, and what a good answer covers."""
 
@@ -134,6 +141,8 @@ class ProblemIn(BaseModel):
     time_limit_ms: int = Field(2000, ge=100, le=10_000)
     memory_limit_mb: int = Field(256, ge=16, le=1024)
     tests: list[TestIn] = Field(min_length=1, max_length=50)
+    # Inputs kept for the viva: the student is asked what their own code prints for one
+    viva_inputs: VivaInputs = []
     # Without any, the viva falls back on general questions about the student's code
     viva_fallbacks: list[FallbackIn] = Field([], max_length=5)
     checker: Checker = "exact"
@@ -183,6 +192,7 @@ class VariantOut(BaseModel):
     solution_language: str
     approved: bool
     tests: list[TestOut]
+    viva_inputs: list[str]
     check: Check | None = None
     size: Size | None = None
 
@@ -300,6 +310,7 @@ def fill_original(variant: Variant, body: ProblemIn) -> None:
     variant.statement = body.statement
     variant.solution = body.solution
     variant.solution_language = body.solution_language
+    variant.viva_inputs = body.viva_inputs
     variant.tests = [
         TestCase(position=position, **test.model_dump()) for position, test in enumerate(body.tests)
     ]

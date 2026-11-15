@@ -15,6 +15,8 @@ export interface Health {
   ollama_model: string
   /** The AI-code detector's files are in place; off just means no hint */
   detector: 'ok' | 'off'
+  /** Whisper's model for spoken viva answers is downloaded; without it students type */
+  speech: 'ok' | 'no_model'
 }
 
 export type Role = 'teacher' | 'student'
