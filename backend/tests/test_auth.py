@@ -58,6 +58,18 @@ def test_student_signs_in_with_roll_number(client, people):
     assert "HttpOnly" in cookie
     assert "Path=/api" in cookie
     assert "SameSite=lax" in cookie
+    assert "Secure" not in cookie  # plain http, as on the developer's laptop
+
+
+def test_the_cookie_is_secure_over_https(client, people):
+    """On the lab's Wi-Fi nginx serves https and says so; the cookie then never goes in clear."""
+    response = client.post(
+        "/api/auth/login",
+        json={"login": "2323512", "password": PASSWORD},
+        headers={"X-Forwarded-Proto": "https"},
+    )
+
+    assert "Secure" in response.headers["set-cookie"]
 
 
 def test_teacher_signs_in_with_email_in_any_case(client, people):

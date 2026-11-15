@@ -311,6 +311,7 @@ def reset_password(student_id: int, teacher: Teacher, db: Db) -> NewLogin:
     student = get_student(db, student_id)
     password = new_password()
     student.password_hash = hash_password(password)
+    student.token_version += 1  # signs out anyone still using the old password
     db.commit()
     return NewLogin(
         id=student.id, name=student.name, roll_no=student.roll_no or "", password=password

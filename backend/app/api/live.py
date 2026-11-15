@@ -32,10 +32,9 @@ from sqlalchemy.orm import Session
 from app import exams
 from app.api import exams as teacher_api
 from app.api import student as student_api
-from app.auth import SESSION_COOKIE
+from app.auth import SESSION_COOKIE, user_for
 from app.db import get_session_factory
 from app.models import Exam, ExamSession, Role, SessionState, User, utcnow
-from app.security import read_token
 
 # How often a socket looks at the database, and the longest it stays quiet
 TICK = 2.0
@@ -70,9 +69,7 @@ def signed_in(db: Session, websocket: WebSocket, role: Role) -> User:
     origin, host = websocket.headers.get("origin"), websocket.headers.get("host")
     if origin and origin.split("://", 1)[-1] != host:
         raise Closed(4403, "Open the exam from LabExam AI itself.")
-    token = websocket.cookies.get(SESSION_COOKIE)
-    user_id = read_token(token) if token else None
-    user = db.get(User, user_id) if user_id is not None else None
+    user = user_for(db, websocket.cookies.get(SESSION_COOKIE))
     if user is None:
         raise Closed(4401, "Please sign in.")
     if user.role != role:
