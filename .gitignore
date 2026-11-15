@@ -6,6 +6,9 @@
 # Database copies made by the backup container (scripts/backup.sh)
 backups/
 
+# The browser test's screenshot when it fails
+frontend/e2e/failure.png
+
 # Python
 __pycache__/
 *.py[cod]

@@ -90,6 +90,26 @@ jobs:
         run: >-
           docker compose exec -T -e API_URL=https://nginx -e API_CA_FILE=/tmp/labexam-ca.crt
           api python -m app.exam_check
+      # The same exam as a student and a teacher click through it, in Chromium
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - name: Demo accounts for the browser test
+        run: docker compose exec -T api python -m app.users demo
+      - name: Run a whole exam in a real browser through nginx
+        working-directory: frontend
+        env:
+          BASE_URL: https://localhost
+        run: |
+          bun install --frozen-lockfile
+          bunx --bun playwright install --with-deps --only-shell chromium
+          bun run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-failure
+          path: frontend/e2e/failure.png
+          if-no-files-found: ignore
       - name: Make variants through the API, worker and sandbox
         run: docker compose exec -T api python -m app.variant_check
       # Ollama is stopped first, so its drill runs on the fallback questions without a person
