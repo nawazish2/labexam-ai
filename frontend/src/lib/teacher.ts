@@ -14,7 +14,6 @@ export interface Answer {
   status: SubmissionStatus
   passed: number | null
   total: number | null
-  marks: number | null
 }
 
 export interface Marks {
@@ -159,7 +158,6 @@ export interface Submission {
   status: SubmissionStatus
   passed: number | null
   total: number | null
-  marks: number | null
   compile_output: string | null
   error: string | null
   graded_at: string | null

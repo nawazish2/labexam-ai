@@ -68,7 +68,7 @@ def test_every_test_runs_once_with_the_problems_limits(sqlite_db, variant, teach
         }
     ]
     assert submission.status == SubmissionStatus.graded
-    assert (submission.passed, submission.total, submission.marks) == (2, 2, 10.0)
+    assert (submission.passed, submission.total) == (2, 2)
     assert [result.verdict for result in submission.results] == [Verdict.passed] * 3
     assert submission.graded_at is not None
 
@@ -80,7 +80,7 @@ def test_only_hidden_tests_give_marks(sqlite_db, variant, teacher):
 
     grade(sqlite_db, submission.id, sandbox)
 
-    assert (submission.passed, submission.total, submission.marks) == (1, 2, 5.0)
+    assert (submission.passed, submission.total) == (1, 2)
     by_position = {result.test_case.position: result for result in submission.results}
     assert by_position[0].verdict == Verdict.passed
     assert by_position[2].verdict == Verdict.wrong_answer
@@ -93,7 +93,7 @@ def test_failing_only_the_sample_still_gets_full_marks(sqlite_db, variant, teach
 
     grade(sqlite_db, submission.id, sandbox)
 
-    assert submission.marks == 10.0
+    assert (submission.passed, submission.total) == (submission.total, submission.total)
 
 
 def test_a_compile_error_scores_zero_and_keeps_the_compiler_message(sqlite_db, variant, teacher):
@@ -103,7 +103,7 @@ def test_a_compile_error_scores_zero_and_keeps_the_compiler_message(sqlite_db, v
     grade(sqlite_db, submission.id, FakeSandbox(compile_error=error))
 
     assert submission.status == SubmissionStatus.compile_error
-    assert (submission.passed, submission.total, submission.marks) == (0, 2, 0.0)
+    assert (submission.passed, submission.total) == (0, 2)
     assert "expected ';'" in submission.compile_output
     assert submission.results == []
 
@@ -144,7 +144,7 @@ def test_giving_up_marks_the_submission_failed(sqlite_db, variant, teacher):
 
     assert submission.status == SubmissionStatus.failed
     assert submission.error == "The code sandbox failed: go-judge is down"
-    assert submission.marks is None
+    assert submission.passed is None
 
 
 def test_a_submission_deleted_while_queued_is_skipped(sqlite_db, variant, teacher):

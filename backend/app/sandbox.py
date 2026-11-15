@@ -200,6 +200,7 @@ class SandboxClient:
         transport: httpx.BaseTransport | None = None,
         timeout: float = 60,
     ) -> None:
+        self._timeout = timeout
         self._http = httpx.Client(
             base_url=base_url or get_settings().sandbox_url, transport=transport, timeout=timeout
         )
@@ -327,7 +328,10 @@ class SandboxClient:
         if copy_out_cached:
             cmd["copyOutCached"] = copy_out_cached
         try:
-            response = self._http.post("/run", json={"cmd": [cmd]})
+            # Longer than the run may take by the wall clock, so a program that hangs comes
+            # back as "Time Limit Exceeded" rather than as a sandbox that didn't answer
+            wait = max(self._timeout, 3 * time_limit_ms / 1000 + 15)
+            response = self._http.post("/run", json={"cmd": [cmd]}, timeout=wait)
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise failed("request", exc) from exc

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,12 @@ class Me(BaseModel):
 
 
 @router.post("/login")
-def login(body: LoginRequest, response: Response, db: Annotated[Session, Depends(get_db)]) -> Me:
+def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+) -> Me:
     """Sign in with a roll number (students) or an email (teachers). Sets the login cookie."""
     user = find_user(db, body.login)
     password_ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
@@ -41,10 +46,13 @@ def login(body: LoginRequest, response: Response, db: Annotated[Session, Depends
         db.commit()
 
     # httponly keeps the token away from page scripts; samesite=lax stops other sites from
-    # sending it with their requests. The app runs on plain HTTP on the lab network, so no secure.
+    # sending it with their requests. Over https (the lab's Wi-Fi, through nginx) the cookie is
+    # secure too, so it never travels in the clear; plain http is only the developer's laptop.
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
     response.set_cookie(
         SESSION_COOKIE,
-        create_token(user.id),
+        create_token(user.id, user.token_version),
+        secure=scheme == "https",
         max_age=get_settings().session_hours * 3600,
         path="/api",
         httponly=True,

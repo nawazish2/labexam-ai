@@ -125,10 +125,12 @@ def end_now(exam: Exam, now: datetime) -> None:
             session.deadline = now
 
 
-def extend(sessions: list[ExamSession], minutes: int) -> None:
+def extend(sessions: list[ExamSession], minutes: int, now: datetime) -> None:
+    """Extra time counts from now when the deadline has already passed, so a student who
+    arrives late, or whose laptop died near the end, really gets the minutes."""
     for session in sessions:
         if session.state in OPEN and session.deadline is not None:
-            session.deadline = as_utc(session.deadline) + timedelta(minutes=minutes)
+            session.deadline = max(as_utc(session.deadline), now) + timedelta(minutes=minutes)
 
 
 def still_open(session: ExamSession, now: datetime) -> bool:

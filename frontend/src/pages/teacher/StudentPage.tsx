@@ -576,7 +576,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
         }
       >
         <p>
-          Replaces what the sandbox gave{seat.answer?.marks != null ? ` (${num(seat.answer.passed)} of ${num(seat.answer.total)} tests)` : ''}.
+          Replaces what the sandbox gave{seat.answer?.passed != null ? ` (${num(seat.answer.passed)} of ${num(seat.answer.total)} tests)` : ''}.
           Leave it empty to go back to the sandbox's marks.
         </p>
         <Input

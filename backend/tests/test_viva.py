@@ -225,10 +225,38 @@ def test_giving_up_still_scores_what_needs_no_model(sqlite_db, session):
         ("150", "15\n", False),
         ("It prints 5 and then 1", "15\n", False),
         ("", "15\n", False),
+        # Listing guesses isn't an answer
+        ("1 2 3 4 5 6 7 8 9 10", "5\n", False),
+        ("yes or no", "yes\n", False),
     ],
 )
 def test_predicted(answer, output, right):
     assert viva.predicted(answer, output) is right
+
+
+@pytest.mark.parametrize(
+    ("answer", "output", "voice", "result"),
+    [
+        ("It prints 15.", "15\n", False, "right"),
+        ("16", "15\n", False, "wrong"),
+        # The output among other guesses or words: the teacher reads it
+        ("1 2 3 4 5 6 7 8 9 10", "5\n", False, "unsure"),
+        ("It prints 15 because the loop adds them", "15\n", False, "unsure"),
+        # Speech has no digits, punctuation or line breaks of its own
+        ("fifteen", "15\n", True, "right"),
+        ("twenty five", "25\n", True, "right"),
+        ("one hundred and five", "105\n", True, "right"),
+        ("minus three", "-3\n", True, "right"),
+        ("It prints three, and then four.", "3\n4\n", True, "right"),
+        ("one two three", "1 2 3\n", True, "right"),
+        ("I think it prints hello world", "Hello World\n", True, "right"),
+        # A spoken miss may be the transcript's fault, so it is never a silent 0
+        ("seven", "15\n", True, "unsure"),
+        ("one two three four five", "5\n", True, "unsure"),
+    ],
+)
+def test_prediction(answer, output, voice, result):
+    assert viva.prediction(answer, output, voice=voice) == result
 
 
 def test_no_viva_when_it_is_worth_nothing(sqlite_db, live, simran, students):
