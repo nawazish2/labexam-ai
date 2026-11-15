@@ -44,6 +44,8 @@ jobs:
     env:
       # Whisper's smallest model keeps the download short; the laptops use "small"
       WHISPER_MODEL: tiny
+      # nginx won't start for the lab's Wi-Fi on the public development key
+      JWT_SECRET: ci-only-key-not-used-anywhere-else-0123456789abcdef
     steps:
       - uses: actions/checkout@v5
       - name: Start database, sandbox, API and worker
@@ -52,6 +54,13 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/api/health | tee health.json
           grep -q '"status":"ok"' health.json
+      - name: The backup container has copied the database to backups/
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            ls backups/labexam-*.sql.gz 2>/dev/null && break
+            sleep 2
+          done
+          gunzip -c "$(ls backups/labexam-*.sql.gz | tail -1)" | grep -q "CREATE TABLE public.exam_sessions"
       - name: Serve the built web app and the API through nginx over https, as for the lab's Wi-Fi
         env:
           LAN_HOSTS: 192.168.50.10,labexam.local

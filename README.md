@@ -106,11 +106,16 @@ Same commands on both laptops, from the repo folder:
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |
 | Add a Python package | `docker compose exec api uv add <package>`, then `docker compose up -d --build api` |
 | Add a frontend package | `docker compose exec web bun add <package>` |
+| Bring back a database backup (see Backups below) | `docker compose stop api worker`, then `gunzip -c backups/<file>.sql.gz \| docker compose exec -T db psql -q -U labexam -d labexam`, then `docker compose start api worker` |
 | Start over with an empty database | `docker compose down -v`, then create the demo accounts again |
 
 API docs are at http://localhost:8000/docs. CI runs the same checks on every pull request.
 
-Before the team trial, follow [docs/trial-setup.md](docs/trial-setup.md): a secret `JWT_SECRET`, no demo accounts, nginx with https for the lab's Wi-Fi (so spoken viva answers work), and a drill for each fallback. Until `JWT_SECRET` is set the API logs a warning that it is using the public development key.
+Before the team trial, follow [docs/trial-setup.md](docs/trial-setup.md): a secret `JWT_SECRET`, no demo accounts, nginx with https for the lab's Wi-Fi (so spoken viva answers work), and a drill for each fallback. Until `JWT_SECRET` is set the API logs a warning that it is using the public development key, and nginx refuses to start for the lab's Wi-Fi.
+
+### Backups
+
+The `backup` container copies the whole database to the `backups/` folder every 5 minutes and keeps the newest 48 copies, which is four hours (`BACKUP_EVERY` and `BACKUP_KEEP` in `.env` change that). The folder is on the laptop itself, not inside Docker, so the copies survive `docker compose down -v`, and copying the folder to a pen drive after an exam is a full backup. To go back to a copy, run the "Bring back a database backup" command above with the file you want: it replaces every table with the copy's.
 
 ### Editor (VS Code or Cursor)
 

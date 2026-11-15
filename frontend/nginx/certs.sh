@@ -14,6 +14,14 @@
 # even if someone copied the key off this laptop. Remove it from the laptops after the trial.
 set -eu
 
+# On the lab's Wi-Fi anyone could forge a login signed with the public development key
+if [ "${JWT_SECRET_SET:-}" != "yes" ]; then
+    echo "labexam: JWT_SECRET is not set, so nginx will not start for the lab's Wi-Fi." >&2
+    echo "labexam: set JWT_SECRET in .env to the output of 'openssl rand -hex 32', then run:" >&2
+    echo "labexam:   docker compose -f docker-compose.yml --profile lan up -d --force-recreate" >&2
+    exit 1
+fi
+
 dir=/etc/nginx/certs
 mkdir -p "$dir"
 cd "$dir"
