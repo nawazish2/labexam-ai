@@ -91,6 +91,48 @@ def test_wrong_details_get_one_answer_that_reveals_nothing(client, people, login
     assert "set-cookie" not in response.headers
 
 
+def test_five_wrong_passwords_make_that_laptop_wait(client, people):
+    for _ in range(5):
+        assert login(client, "2323512", "a guess").status_code == 401
+
+    response = login(client, "2323512")
+
+    assert response.status_code == 429
+    assert response.json() == {"detail": "Too many wrong passwords. Wait a minute and try again."}
+    assert "set-cookie" not in response.headers
+
+
+def test_wrong_passwords_never_lock_out_another_laptop_or_login(client, people):
+    for _ in range(5):
+        login(client, "2323512", "a guess")
+
+    # The same student on their own laptop (behind nginx), and someone else on the guesser's
+    own_laptop = client.post(
+        "/api/auth/login",
+        json={"login": "2323512", "password": PASSWORD},
+        headers={"x-forwarded-for": "192.168.1.20"},
+    )
+    assert own_laptop.status_code == 200
+    assert login(client, "a.sharma@college.edu").status_code == 200
+
+
+def test_the_wait_ends_after_a_minute_and_a_right_password_clears_the_count(
+    client, people, monkeypatch
+):
+    clock = [1000.0]
+    monkeypatch.setattr("app.api.auth.time.monotonic", lambda: clock[0])
+    for _ in range(4):
+        login(client, "2323512", "a guess")
+    assert login(client, "2323512").status_code == 200
+    for _ in range(5):
+        login(client, "2323512", "a guess")
+    assert login(client, "2323512").status_code == 429
+
+    clock[0] += 61
+
+    assert login(client, "2323512").status_code == 200
+
+
 def test_me_returns_the_signed_in_user(client, people):
     login(client, "a.sharma@college.edu")
 

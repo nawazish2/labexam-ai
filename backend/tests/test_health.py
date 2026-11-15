@@ -37,7 +37,20 @@ def test_health_ok(client, sqlite_db):
         "ollama": "ok",
         "ollama_model": "fake-coder",
         "detector": "off",
+        "speech": "no_model",
     }
+
+
+def test_health_says_when_the_speech_model_is_downloaded(client, sqlite_db, tmp_path, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: sqlite_db
+    app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    snapshot = tmp_path / "hub" / "models--Systran--faster-whisper-small" / "snapshots" / "abc"
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.bin").write_bytes(b"model")
+
+    assert client.get("/api/health").json()["speech"] == "ok"
 
 
 def test_health_reports_sandbox_down(client, sqlite_db):

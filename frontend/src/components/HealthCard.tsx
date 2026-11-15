@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, Cpu, Database, ScanSearch, Server } from 'lucide-react'
+import { Box, Cpu, Database, Mic, ScanSearch, Server } from 'lucide-react'
 
 import { Pill } from '@/components/Pill'
 import { Panel } from '@/components/Surface'
@@ -35,6 +35,7 @@ export function HealthCard() {
       status: data?.sandbox ?? 'unknown',
     },
     { icon: Cpu, name: 'AI model', detail: data?.ollama_model ?? 'Ollama', status: data?.ollama ?? 'unknown' },
+    { icon: Mic, name: 'Speech to text', detail: 'Whisper, for spoken viva answers', status: data?.speech ?? 'unknown' },
     { icon: ScanSearch, name: 'AI-code detector', detail: 'hints only', status: data?.detector ?? 'unknown' },
   ]
   return (

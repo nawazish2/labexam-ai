@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Database copies made by the backup container (scripts/backup.sh)
+backups/
+
 # Python
 __pycache__/
 *.py[cod]
