@@ -11,6 +11,7 @@ import {
   ProblemHeader,
   SolutionCard,
   TestsEditor,
+  VivaInputsEditor,
   textArea,
 } from '@/components/teacher/ProblemParts'
 import { TeacherShell } from '@/components/teacher/TeacherShell'
@@ -72,6 +73,7 @@ const BLANK: ProblemForm = {
     { input: '', expected_output: '', sample: true },
     { input: '', expected_output: '', sample: false },
   ],
+  viva_inputs: [],
   viva_fallbacks: [],
   checker: 'exact',
   tolerance: 0,
@@ -88,6 +90,7 @@ function fromProblem(problem: Problem): ProblemForm {
     time_limit_ms: problem.time_limit_ms,
     memory_limit_mb: problem.memory_limit_mb,
     tests: original.tests.map(({ input, expected_output, sample }) => ({ input, expected_output, sample })),
+    viva_inputs: original.viva_inputs,
     viva_fallbacks: problem.viva_fallbacks,
     checker: problem.checker,
     tolerance: problem.tolerance,
@@ -138,6 +141,7 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
         statement: form.statement.trim(),
         viva_fallbacks: form.viva_fallbacks.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })),
         files: filesIn(form.files),
+        viva_inputs: form.solution_language === 'sql' ? [] : form.viva_inputs.filter((input) => input.trim()),
       },
       { onSuccess: (saved) => !problem && navigate(`${HOME.teacher}/problems/${saved.id}`, { replace: true }) },
     )
@@ -245,6 +249,10 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
             compare={form}
             solution={{ ...form, problem_id: problem?.id ?? null, files: filesIn(form.files) }}
           />
+
+          {form.solution_language !== 'sql' && (
+            <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
+          )}
 
           <Panel aria-label="Backup viva questions" className="flex flex-col gap-3.5 p-[22px]">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
