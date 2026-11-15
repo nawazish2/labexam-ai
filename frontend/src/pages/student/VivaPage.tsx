@@ -2,12 +2,13 @@ import '@/lib/monaco'
 
 import Editor from '@monaco-editor/react'
 import { ArrowRight, Check, Keyboard, Lock, Mic, RotateCcw, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Pill } from '@/components/Pill'
 import { ExamHeader, Panel } from '@/components/student/StudentChrome'
 import { Button } from '@/components/ui/button'
-import { clockTime } from '@/lib/format'
+import { useHints } from '@/lib/examSession'
+import { clockTime, countdown } from '@/lib/format'
 import { EDITOR_OPTIONS, MONACO_LANGUAGE } from '@/lib/monaco'
 import { canRecord, MAX_SECONDS, useRecorder } from '@/lib/recorder'
 import {
@@ -28,6 +29,7 @@ export function VivaPage({ exam }: { exam: StudentExam }) {
   const viva = useViva(exam.exam_id, true, false)
   const answeredAny = viva.data?.questions.some((q) => q.answered_at) ?? false
   const [started, setStarted] = useState(false)
+  const left = useSecondsLeft(viva.data, viva.refetch)
 
   if (viva.data?.state === 'done' || (viva.data?.state === 'none' && exam.state !== 'submitted')) {
     return <DonePage exam={exam} />
@@ -41,23 +43,71 @@ export function VivaPage({ exam }: { exam: StudentExam }) {
             Viva in progress
           </Pill>
         )}
+        {answering && left !== null && (
+          <span
+            className={cn('mono text-lg font-semibold', left <= 60 && 'text-fail')}
+            aria-label={`Viva time left: ${countdown(left)}`}
+          >
+            {countdown(left)}
+          </span>
+        )}
       </ExamHeader>
       {answering && viva.data && (started || answeredAny) ? (
-        <Questions exam={exam} viva={viva.data} />
+        <Questions exam={exam} viva={viva.data} over={left === 0} />
       ) : (
-        <HandedIn exam={exam} viva={viva.data} onStart={() => setStarted(true)} />
+        <HandedIn exam={exam} viva={viva.data} left={left} onStart={() => setStarted(true)} />
       )}
     </div>
   )
 }
 
+/**
+ * Seconds left in the viva, by the server's clock: the gap between its `deadline` and its `now`
+ * is counted down here, so a wrong laptop clock doesn't matter. At zero it asks the server
+ * again every few seconds until the server has closed the viva.
+ */
+function useSecondsLeft(viva: Viva | undefined, refetch: () => unknown): number | null {
+  const deadline = viva?.state === 'answering' ? viva.deadline : null
+  const serverNow = viva?.now
+  const [left, setLeft] = useState<number | null>(null)
+  const asked = useRef(0)
+
+  useEffect(() => {
+    if (!deadline || !serverNow) return
+    const end = Date.now() + new Date(deadline).getTime() - new Date(serverNow).getTime()
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(seconds)
+      if (seconds === 0 && Date.now() - asked.current > 5000) {
+        asked.current = Date.now()
+        refetch()
+      }
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [deadline, serverNow, refetch])
+
+  return deadline ? left : null
+}
+
+/** What the wait for the questions looks like from this student's place in the queue. */
+function waitingFor(viva: Viva | undefined): string {
+  const count = viva?.questions.length || 'Three'
+  if (viva?.state === 'answering') return `${count} questions about your own code.`
+  if (!viva?.ahead) return `${count} questions about your own code. Yours are being written now.`
+  return `${count} questions about your own code. ${viva.ahead} ${viva.ahead === 1 ? 'student is' : 'students are'} ahead of you; each takes under a minute.`
+}
+
 function HandedIn({
   exam,
   viva,
+  left,
   onStart,
 }: {
   exam: StudentExam
   viva: Viva | undefined
+  left: number | null
   onStart: () => void
 }) {
   const ready = viva?.state === 'answering'
@@ -101,7 +151,7 @@ function HandedIn({
               )
             }
             title={ready ? 'Your viva questions are ready' : 'Writing your viva questions'}
-            detail={`${viva?.questions.length || 'Three'} questions about your own code. Usually under a minute.`}
+            detail={waitingFor(viva)}
           />
           <Step
             mark={
@@ -110,7 +160,13 @@ function HandedIn({
               </span>
             }
             title="Viva"
-            detail={canRecord ? 'Answer out loud or by typing. About five minutes.' : 'Type your answers. About five minutes.'}
+            detail={
+              ready && left !== null
+                ? `${canRecord ? 'Answer out loud or by typing.' : 'Type your answers.'} The clock is already running: ${countdown(left)} left.`
+                : canRecord
+                  ? 'Answer out loud or by typing. Two minutes a question.'
+                  : 'Type your answers. Two minutes a question.'
+            }
           />
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-[14px]">
@@ -228,7 +284,9 @@ function Step({
   )
 }
 
-function Questions({ exam, viva }: { exam: StudentExam; viva: Viva }) {
+function Questions({ exam, viva, over }: { exam: StudentExam; viva: Viva; over: boolean }) {
+  // Pastes and leaving the window during the viva are hints for the teacher, as in the exam
+  const hints = useHints(exam.exam_id)
   const total = viva.questions.length
   // Pick up at the first question not answered yet, after a refresh too
   const [index, setIndex] = useState(() => {
@@ -266,6 +324,8 @@ function Questions({ exam, viva }: { exam: StudentExam; viva: Viva }) {
           index={index}
           total={total}
           previous={index > 0 ? viva.questions[index - 1] : null}
+          over={over}
+          onPaste={hints.notePaste}
           onNext={() => setIndex((i) => Math.min(i + 1, total - 1))}
         />
       )}
@@ -279,6 +339,8 @@ function QuestionCard({
   index,
   total,
   previous,
+  over,
+  onPaste,
   onNext,
 }: {
   examId: number
@@ -286,6 +348,9 @@ function QuestionCard({
   index: number
   total: number
   previous: VivaQuestion | null
+  /** The viva's time has run out */
+  over: boolean
+  onPaste: (chars: number) => void
   onNext: () => void
 }) {
   const actions = useVivaActions(examId)
@@ -329,6 +394,21 @@ function QuestionCard({
   }
 
   const busy = actions.answer.isPending || actions.finish.isPending || actions.record.isPending
+
+  // Time is up: what is typed here is saved and the viva ends. The server allows a few
+  // seconds for this, and ends the viva itself if this laptop doesn't.
+  const closed = useRef(false)
+  useEffect(() => {
+    if (!over || closed.current) return
+    closed.current = true
+    recorder.stop()
+    const answer = text.trim()
+    const save =
+      answer && answer !== (question.answer ?? '').trim()
+        ? actions.answer.mutateAsync({ id: question.id, answer })
+        : Promise.resolve()
+    save.then(() => actions.finish.mutateAsync()).catch(() => {})
+  })
 
   return (
     <Panel className="flex min-h-0 flex-col gap-[18px] overflow-y-auto px-6 pt-[26px] pb-[22px] sm:px-[30px]">
@@ -426,6 +506,8 @@ function QuestionCard({
             }}
             rows={5}
             maxLength={4000}
+            onPaste={(event) => onPaste(event.clipboardData.getData('text').length)}
+            disabled={over}
             autoFocus={mode === 'type'}
             className="w-full resize-none rounded-lg bg-white px-4 py-3.5 text-sm leading-[23px] text-ink-2 shadow-[inset_0_0_0_1px_#d2d2d7] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f]"
           />
@@ -447,10 +529,16 @@ function QuestionCard({
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="text-13 text-fail">
-          {error}
+      {over ? (
+        <p role="status" className="text-13 text-tx2">
+          Time is up. Your answers are being sent to be scored.
         </p>
+      ) : (
+        error && (
+          <p role="alert" className="text-13 text-fail">
+            {error}
+          </p>
+        )
       )}
 
       <div className="mt-auto flex flex-wrap items-center gap-2.5">
@@ -480,7 +568,7 @@ function QuestionCard({
         </span>
         <Button
           onClick={next}
-          disabled={busy || recorder.recording || transcribing}
+          disabled={busy || over || recorder.recording || transcribing}
           className={cn(!canRecord && 'ml-auto xl:ml-0')}
         >
           {last ? 'Finish the viva' : text.trim() || question.answered_at ? 'Next question' : 'Skip this question'}
