@@ -14,9 +14,10 @@ Marks are out of the exam's test_marks plus viva_marks; nothing else counts.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import jobs
@@ -24,7 +25,9 @@ from app.jobs import JobFailed, TryLater
 from app.llm import LLMClient
 from app.models import (
     ExamSession,
+    Job,
     JobKind,
+    JobStatus,
     ScoredBy,
     SessionState,
     SubmissionStatus,
@@ -34,8 +37,17 @@ from app.models import (
 )
 from app.sandbox import SandboxClient, SandboxError
 
-# How long a student waits for the model's questions before getting the fallback ones
+# How long a student waits for the model's questions before getting the fallback ones: a
+# minute, plus time for each student ahead of them in the queue, up to MAX_WAIT. The model
+# writes one student's questions at a time, so a class that hands in together forms a queue.
 WAIT = timedelta(seconds=60)
+WAIT_PER_STUDENT_AHEAD = timedelta(seconds=20)
+MAX_WAIT = timedelta(minutes=4)
+# The viva's clock: this long per question from when the questions appear, kept by the
+# server. When it runs out the answers given so far are scored.
+TIME_PER_QUESTION = timedelta(minutes=2)
+# Room for an answer sent just before the end to arrive, as in the exam itself
+GRACE = timedelta(seconds=15)
 MAX_ANSWER = 4000
 FULL_SCORE = 2
 LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
@@ -197,10 +209,16 @@ def runs_cleanly(session: ExamSession, sandbox: SandboxClient, given: str) -> st
 def predict_question(
     session: ExamSession, sandbox: SandboxClient, question: str | None, given: str | None
 ) -> VivaQuestion | None:
-    """A predict question on the given input, or on a sample input if the code fails on that
-    one; None if the code doesn't run cleanly on any of them."""
-    candidates = [(question, given)] if question and given else []
-    candidates += [(PREDICT_TEXT, test.input) for test in session.variant.tests if test.sample]
+    """A predict question on one of the version's spare viva inputs, which the student has
+    never seen. Without any (or if the code fails on them all) the model's input, then a
+    sample input; None if the code doesn't run cleanly on any of them."""
+    variant = session.variant
+    spare = [] if variant.solution_language == "sql" else list(variant.viva_inputs or [])
+    # Students with the same version start from different inputs
+    turn = session.id % len(spare) if spare else 0
+    candidates = [(PREDICT_TEXT, given) for given in spare[turn:] + spare[:turn]]
+    candidates += [(question, given)] if question and given else []
+    candidates += [(PREDICT_TEXT, test.input) for test in variant.tests if test.sample]
     for text, stdin in candidates:
         stdin = stdin if stdin.endswith("\n") else stdin + "\n"
         output = runs_cleanly(session, sandbox, stdin)
@@ -309,6 +327,69 @@ def write_questions(db: Session, session_id: int, sandbox: SandboxClient, llm: L
 def finish(db: Session, session: ExamSession, now: datetime) -> None:
     session.viva_finished_at = now
     jobs.enqueue(db, JobKind.score_viva, session.id)
+
+
+def as_utc(moment: datetime) -> datetime:
+    """SQLite, which the tests use, gives times back without a time zone; they are UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def ahead(db: Session, session: ExamSession) -> int:
+    """How many students' questions the model writes before this student's."""
+    mine = db.scalar(
+        select(func.max(Job.id)).where(
+            Job.kind == JobKind.viva_questions, Job.subject_id == session.id
+        )
+    )
+    if mine is None:
+        return 0
+    return db.scalar(
+        select(func.count()).where(
+            Job.kind == JobKind.viva_questions,
+            Job.status.in_([JobStatus.pending, JobStatus.running]),
+            Job.id < mine,
+        )
+    )
+
+
+def waited_enough(db: Session, session: ExamSession, now: datetime) -> bool:
+    """Whether to stop waiting for the model and ask the fallback questions."""
+    allowed = min(MAX_WAIT, WAIT + WAIT_PER_STUDENT_AHEAD * ahead(db, session))
+    return now - as_utc(session.submitted_at) > allowed
+
+
+def deadline(session: ExamSession) -> datetime | None:
+    """When the viva's time runs out, once the questions are there."""
+    if session.viva_ready_at is None or not session.viva:
+        return None
+    return as_utc(session.viva_ready_at) + TIME_PER_QUESTION * len(session.viva)
+
+
+def time_is_up(session: ExamSession, now: datetime) -> bool:
+    ends = deadline(session)
+    return ends is not None and now > ends + GRACE
+
+
+def finish_overdue(db: Session, now: datetime | None = None) -> int:
+    """Ends every viva whose time has run out; what was answered is scored. The worker runs
+    this every few seconds; returns how many it ended."""
+    now = now or utcnow()
+    sessions = db.scalars(
+        select(ExamSession)
+        .where(
+            ExamSession.state == SessionState.viva,
+            ExamSession.viva_finished_at.is_(None),
+            ExamSession.viva_ready_at < now - GRACE,
+        )
+        .with_for_update(skip_locked=True)
+    ).all()
+    ended = 0
+    for session in sessions:
+        if time_is_up(session, now):
+            finish(db, session, now)
+            ended += 1
+    db.commit()
+    return ended
 
 
 # Words around the output itself in an answer like "It prints 15." or "the output is 1 2"
