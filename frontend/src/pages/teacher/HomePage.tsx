@@ -42,7 +42,7 @@ export function HomePage() {
       />
       {live && <LiveHero exam={live} />}
       {exams.data?.length === 0 && <FirstRun />}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <RecentExams exams={exams.data} loading={exams.isPending} />
         <div className="flex flex-col gap-5">
           <NeedsYou exams={exams.data ?? []} />
@@ -138,12 +138,12 @@ function RecentExams({ exams, loading }: { exams?: ExamSummary[]; loading: boole
         <p className="px-[22px] pb-6 text-sm text-tx3">No exams yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-y border-line text-left text-xs text-tx3">
-                <th className="py-2.5 pr-3.5 pl-[22px] font-semibold">Exam</th>
-                <th className="px-3.5 font-semibold">Status</th>
-                <th className="px-3.5 font-semibold">Date</th>
+                <th className="py-2.5 pr-3.5 pl-[22px]">Exam</th>
+                <th className="px-3.5">Status</th>
+                <th className="px-3.5">Date</th>
                 <th className="pr-[22px]" />
               </tr>
             </thead>
@@ -152,7 +152,7 @@ function RecentExams({ exams, loading }: { exams?: ExamSummary[]; loading: boole
                 const phase = summaryPhase(exam)
                 const to = `${HOME.teacher}/exams/${exam.id}`
                 return (
-                  <tr key={exam.id} className="border-b border-g1 last:border-0">
+                  <tr key={exam.id} className="border-b border-line last:border-0">
                     <td className="py-3 pr-3.5 pl-[22px]">
                       <Link to={to} className="font-semibold hover:underline">
                         {exam.title}
@@ -239,11 +239,11 @@ function NeedsYou({ exams }: { exams: ExamSummary[] }) {
         )}
       </div>
       {items.length === 0 ? (
-        <p className="border-t border-g1 px-[22px] py-4 text-sm text-tx3">Nothing is waiting on you.</p>
+        <p className="border-t border-line px-[22px] py-4 text-sm text-tx3">Nothing is waiting on you.</p>
       ) : (
         <ul>
           {items.map((item) => (
-            <li key={item.key} className="flex items-center gap-3 border-t border-g1 px-[22px] py-3">
+            <li key={item.key} className="flex items-center gap-3 border-t border-line px-[22px] py-3">
               <span className={cn('grid size-9 shrink-0 place-items-center rounded-md [&_svg]:size-4', item.tint)}>
                 {item.icon}
               </span>

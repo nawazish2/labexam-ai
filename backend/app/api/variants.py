@@ -17,6 +17,7 @@ from app.api.problems import (
     Statement,
     TestIn,
     Title,
+    VivaInputs,
     get_problem,
     latest_checks,
     problem_out,
@@ -55,6 +56,7 @@ class VariantIn(BaseModel):
     solution: str = Field(min_length=1, max_length=100_000)
     solution_language: LanguageName
     tests: list[TestIn] = Field(min_length=1, max_length=50)
+    viva_inputs: VivaInputs = []
 
     @model_validator(mode="after")
     def needs_a_hidden_test(self) -> Self:
@@ -155,6 +157,7 @@ def fill(variant: Variant, body: VariantIn) -> None:
     variant.statement = body.statement
     variant.solution = body.solution
     variant.solution_language = body.solution_language
+    variant.viva_inputs = body.viva_inputs
     variant.tests = [
         TestCase(position=position, **test.model_dump()) for position, test in enumerate(body.tests)
     ]

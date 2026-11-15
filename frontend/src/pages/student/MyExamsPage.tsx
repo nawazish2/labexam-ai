@@ -27,8 +27,8 @@ export function MyExamsPage() {
       <StudentTopNav />
       <main className="mx-auto flex max-w-[1040px] flex-col gap-7 px-4 pt-8 pb-12 sm:px-6 sm:pt-11">
         <div>
-          <p className="text-base text-tx3">{longDate(today)}</p>
-          <h1 className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <p className="cap">{longDate(today)}</p>
+          <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">
             {greeting(today)}, {firstName(user.name)}.
           </h1>
         </div>
@@ -152,7 +152,7 @@ function CurrentExam({ exam }: { exam: MyExam }) {
 function KeyValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-tx3">{label}</dt>
+      <dt className="cap">{label}</dt>
       <dd className="text-base font-semibold tracking-snug">{value}</dd>
     </div>
   )
@@ -167,7 +167,7 @@ function SeatCard({ seat }: { seat: string }) {
     <div className="rounded-xl bg-white p-[18px] shadow-line">
       <div className="flex items-baseline justify-between">
         <span className="cap">Your seat</span>
-        <span className="text-2xl font-semibold tracking-tight">{seat}</span>
+        <span className="mono text-2xl font-medium">{seat}</span>
       </div>
       <p className="mt-3 text-13 text-tx2">
         Row {row},{' '}
@@ -203,18 +203,18 @@ function EarlierExam({ exam }: { exam: MyExam }) {
       </span>
       <span className="text-base font-semibold">
         {ready ? (
-          <>
-            {marks(exam.final_marks!)} <span className="font-medium text-tx3">/ {exam.out_of}</span>
-          </>
+          <span className="hand text-[28px]">
+            {marks(exam.final_marks!)} / {exam.out_of}
+          </span>
         ) : (
-          <span className="text-sm font-normal text-tx3">– / {exam.out_of}</span>
+          <span className="mono text-13 font-normal text-tx3">– / {exam.out_of}</span>
         )}
       </span>
       <span className="justify-self-end text-tx3">{(ready || unfinished) && <ChevronRight className="size-4" />}</span>
     </>
   )
   const row =
-    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t border-g1 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_160px_140px_24px] sm:px-[22px]'
+    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t border-line px-5 py-4 sm:grid-cols-[minmax(0,1fr)_160px_140px_24px] sm:px-[22px]'
   return (
     <li>
       {ready || unfinished ? (

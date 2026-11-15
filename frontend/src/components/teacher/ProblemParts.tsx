@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { HOME } from '@/lib/auth'
 import {
   inPool,
+  MAX_VIVA_INPUTS,
   POOL_TARGET,
   type Problem,
   SOLUTION_LANGUAGES,
@@ -105,6 +106,55 @@ export const textArea =
 const cellArea =
   'mono block max-h-40 min-h-[34px] w-full resize-none rounded-md bg-transparent px-2 py-1.5 text-13 leading-5 outline-none [field-sizing:content] hover:bg-g2 focus-visible:bg-white focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f]'
 
+/** Spare inputs for the viva: the student says what their own code prints for one of them. */
+export function VivaInputsEditor({ inputs, onChange }: { inputs: string[]; onChange: (inputs: string[]) => void }) {
+  return (
+    <Panel aria-label="Viva inputs" className="flex flex-col gap-3.5 p-[22px]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-lg font-semibold tracking-tight">Viva inputs</h2>
+        <span className="text-13 text-tx3">optional · never shown before the viva</span>
+        <Button
+          variant="light"
+          size="sm"
+          className="ml-auto"
+          disabled={inputs.length >= MAX_VIVA_INPUTS}
+          onClick={() => onChange([...inputs, ''])}
+        >
+          <Plus />
+          Add input
+        </Button>
+      </div>
+      {inputs.map((input, index) => (
+        <div key={index} className="flex items-start gap-2">
+          <textarea
+            aria-label={`Viva input ${index + 1}`}
+            value={input}
+            rows={1}
+            maxLength={10_000}
+            placeholder={'5\n3 1 4 1 5'}
+            onChange={(event) => onChange(inputs.map((old, i) => (i === index ? event.target.value : old)))}
+            className={`${textArea} mono text-13 [field-sizing:content]`}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="mt-1 size-8"
+            aria-label={`Remove viva input ${index + 1}`}
+            onClick={() => onChange(inputs.filter((_, i) => i !== index))}
+          >
+            <X />
+          </Button>
+        </div>
+      ))}
+      <p className="text-13 text-tx2">
+        In the viva each student is asked what their own code prints for one of these, and the answer is checked by
+        running their code. Keep them small enough to work out by hand. Without any, the question uses an input the
+        model picks, or a sample.
+      </p>
+    </Panel>
+  )
+}
+
 /** The tests, each with its input and expected output, shown to students as a sample or hidden. */
 export function TestsEditor({
   tests,
@@ -183,19 +233,19 @@ export function TestsEditor({
       )}
       {/* Locked while outputs are filled, so the answer can't overwrite edits made meanwhile */}
       <fieldset disabled={fill.isPending} className="min-w-0 overflow-x-auto disabled:opacity-60">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="w-full min-w-[620px] text-sm">
           <thead>
             <tr className="border-y border-line text-left text-xs text-tx3">
-              <th className="w-10 py-2.5 pl-[22px] font-semibold">#</th>
-              <th className="px-2 font-semibold">{sql ? 'Database: SQL that makes and fills the tables' : 'Input'}</th>
-              <th className="px-2 font-semibold">{sql ? 'Rows the query returns' : 'Output'}</th>
-              <th className="w-[150px] px-2 font-semibold">Shown as</th>
+              <th className="w-10 py-2.5 pl-[22px]">#</th>
+              <th className="px-2">{sql ? 'Database: SQL that makes and fills the tables' : 'Input'}</th>
+              <th className="px-2">{sql ? 'Rows the query returns' : 'Output'}</th>
+              <th className="w-[172px] px-2">Shown as</th>
               <th className="w-12 pr-[22px]" />
             </tr>
           </thead>
           <tbody>
             {tests.map((test, index) => (
-              <tr key={index} className="border-b border-g1 align-top last:border-0">
+              <tr key={index} className="border-b border-line align-top last:border-0">
                 <td className="py-3.5 pl-[22px]">
                   <span
                     className={cn(
@@ -264,7 +314,7 @@ export function TestsEditor({
           </tbody>
         </table>
       </fieldset>
-      <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
+      <p className="border-t border-line px-[22px] py-3.5 text-13 text-tx3">
         {sql
           ? 'Each test is its own database. Rows print one per line with values split by " | ", sorted unless the query has ORDER BY. Samples are shown to students; only hidden tests give marks.'
           : `Samples are shown to students; only hidden tests give marks. ${comparedBy(compare.checker, compare.tolerance)}`}
@@ -290,7 +340,7 @@ export function SolutionCard({
 }) {
   return (
     <Panel aria-label={title} className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-g1 px-[22px] py-3.5">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-[22px] py-3.5">
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         <span role="radiogroup" aria-label="Language" className="ml-auto inline-flex rounded-full bg-g1 p-[3px]">
           {languages.map((option) => (

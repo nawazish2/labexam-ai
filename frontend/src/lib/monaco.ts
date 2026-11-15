@@ -1,9 +1,16 @@
 // Monaco is bundled with the app instead of loaded from a CDN: in the lab the server is on the
-// local Wi-Fi and the laptops may have no internet at all. Only the editor's own worker is
-// needed, since C, C++, Java, Python and SQL are highlighted without a language worker.
+// local Wi-Fi and the laptops may have no internet at all. Only the editor itself and the lab's
+// five languages are bundled: the full package also brings TypeScript, CSS, HTML and JSON
+// language services (about 9 MB of workers) and 80 more languages, none of which an exam uses.
+
+import 'monaco-editor/features/register.all'
+import 'monaco-editor/languages/definitions/cpp/register'
+import 'monaco-editor/languages/definitions/java/register'
+import 'monaco-editor/languages/definitions/python/register'
+import 'monaco-editor/languages/definitions/sql/register'
 
 import { loader } from '@monaco-editor/react'
-import * as monaco from 'monaco-editor'
+import * as monaco from 'monaco-editor/editor'
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, Cpu, Database, ScanSearch, Server } from 'lucide-react'
+import { Box, Cpu, Database, Mic, ScanSearch, Server } from 'lucide-react'
 
 import { Pill } from '@/components/Pill'
 import { Panel } from '@/components/Surface'
@@ -35,6 +35,7 @@ export function HealthCard() {
       status: data?.sandbox ?? 'unknown',
     },
     { icon: Cpu, name: 'AI model', detail: data?.ollama_model ?? 'Ollama', status: data?.ollama ?? 'unknown' },
+    { icon: Mic, name: 'Speech', detail: 'Whisper', status: data?.speech ?? 'unknown' },
     { icon: ScanSearch, name: 'AI-code detector', detail: 'hints only', status: data?.detector ?? 'unknown' },
   ]
   return (
@@ -47,9 +48,9 @@ export function HealthCard() {
       </div>
       <ul>
         {rows.map((row) => (
-          <li key={row.name} className="flex items-center gap-3 border-t border-g1 px-[22px] py-3 text-sm">
-            <row.icon className="size-4 text-tx3" />
-            <span className="font-medium">{row.name}</span>
+          <li key={row.name} className="flex items-center gap-3 border-t border-line px-[22px] py-3 text-sm">
+            <row.icon className="size-4 shrink-0 text-tx3" />
+            <span className="font-medium whitespace-nowrap">{row.name}</span>
             <span className="truncate text-tx3">{row.detail}</span>
             <span className="ml-auto">
               {health.isPending ? <Pill tone="grey">…</Pill> : <Pill tone={LABELS[row.status].tone} dot>{LABELS[row.status].text}</Pill>}
@@ -58,7 +59,7 @@ export function HealthCard() {
         ))}
       </ul>
       {health.isError && (
-        <p className="border-t border-g1 px-[22px] py-3 text-13 text-tx2">
+        <p className="border-t border-line px-[22px] py-3 text-13 text-tx2">
           Start the server with <code className="mono">docker compose up -d</code>.
         </p>
       )}

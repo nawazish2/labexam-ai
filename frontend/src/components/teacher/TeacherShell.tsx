@@ -28,7 +28,7 @@ export function TeacherShell({ compact = false, children }: { compact?: boolean;
       <main
         className={cn(
           'flex min-w-0 grow flex-col',
-          compact ? 'gap-3.5 px-4 pt-[18px] pb-6 lg:pr-4 lg:pl-0' : 'gap-[22px] px-4 pt-7 pb-10 lg:pr-9 lg:pl-2',
+          compact ? 'gap-3.5 px-4 pt-[18px] pb-6 lg:px-4' : 'gap-6 px-4 pt-8 pb-12 lg:px-10',
         )}
       >
         {children}
@@ -44,7 +44,7 @@ function Sidebar() {
   const counts = [undefined, exams.data?.length, problems.data?.length, students.data?.length]
 
   return (
-    <aside className="sticky top-0 hidden h-svh w-[236px] shrink-0 flex-col gap-0.5 px-3.5 pt-5 pb-4 lg:flex">
+    <aside className="sticky top-0 hidden h-svh w-[236px] shrink-0 flex-col gap-0.5 border-r border-line bg-g2 px-3.5 pt-5 pb-4 lg:flex">
       <Link to={HOME.teacher} className="flex items-center gap-2.5 px-2 pb-[22px] text-base font-semibold tracking-tight">
         <Logo />
         LabExam AI
@@ -58,14 +58,14 @@ function Sidebar() {
             className={({ isActive }) =>
               cn(
                 'group flex h-[38px] items-center gap-[11px] rounded-md px-2.5 text-sm font-medium text-tx2 hover:text-ink',
-                isActive && 'bg-white text-ink shadow-[0_1px_3px_rgb(0_0_0/0.07),0_0_0_0.5px_rgb(0_0_0/0.06)]',
+                isActive && 'bg-white text-ink shadow-card',
               )
             }
           >
             <item.icon className="size-4 text-tx3 group-aria-[current=page]:text-ink" />
             {item.label}
             {counts[index] !== undefined && (
-              <span className="ml-auto text-xs font-semibold text-tx3">{counts[index]}</span>
+              <span className="mono ml-auto text-xs text-tx3">{counts[index]}</span>
             )}
           </NavLink>
         ))}
@@ -79,7 +79,7 @@ function Sidebar() {
 function IconRail() {
   const user = useUser()
   return (
-    <aside className="sticky top-0 hidden h-svh w-[68px] shrink-0 flex-col items-center gap-2 pt-[18px] pb-4 lg:flex">
+    <aside className="sticky top-0 hidden h-svh w-[68px] shrink-0 flex-col items-center gap-2 border-r border-line bg-g2 pt-[18px] pb-4 lg:flex">
       <Link to={HOME.teacher} aria-label="LabExam AI home" className="mb-4">
         <Logo className="size-8" />
       </Link>
@@ -93,7 +93,7 @@ function IconRail() {
           className={({ isActive }) =>
             cn(
               'grid size-10 place-items-center rounded-lg text-tx3 hover:text-ink',
-              isActive && 'bg-white text-ink shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.06)]',
+              isActive && 'bg-white text-ink shadow-card',
             )
           }
         >
@@ -121,7 +121,7 @@ function LiveCard() {
       to={`${HOME.teacher}/exams/${live.id}/live`}
       className="mt-3.5 flex flex-col gap-1 rounded-lg bg-white px-3.5 py-3 shadow-card hover:shadow-[0_0_0_1px_#d2d2d7]"
     >
-      <span className="flex items-center gap-1.5 text-cap font-semibold text-[#15803d]">
+      <span className="cap flex items-center gap-1.5 text-[#15803d]">
         <span className="size-1.5 animate-breathe rounded-full bg-pass" />
         Live now
       </span>

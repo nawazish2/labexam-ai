@@ -105,7 +105,7 @@ export function StudentsPage() {
         ) : students.isError ? (
           <p className="px-[22px] pb-6 text-sm text-fail">Couldn't load the students: {students.error.message}</p>
         ) : count === 0 ? (
-          <div className="flex flex-col items-start gap-2 border-t border-g1 px-[22px] py-6">
+          <div className="flex flex-col items-start gap-2 border-t border-line px-[22px] py-6">
             <p className="text-sm font-semibold">No students yet</p>
             <p className="max-w-[560px] text-13 text-tx2">
               Import the class from a CSV file with name, roll number and email columns (a sheet saved as CSV
@@ -117,16 +117,16 @@ export function StudentsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-y border-line text-left text-xs text-tx3">
-                  <th className="py-2.5 pr-3.5 pl-[22px] font-semibold">Name</th>
-                  <th className="px-3.5 font-semibold">Roll number</th>
-                  <th className="px-3.5 font-semibold">Email</th>
-                  <th className="px-3.5 font-semibold">Exams</th>
+                  <th className="py-2.5 pr-3.5 pl-[22px]">Name</th>
+                  <th className="px-3.5">Roll number</th>
+                  <th className="px-3.5">Email</th>
+                  <th className="px-3.5">Exams</th>
                   <th className="pr-[22px]" />
                 </tr>
               </thead>
               <tbody>
                 {shown.map((student) => (
-                  <tr key={student.id} className="border-b border-g1 last:border-0">
+                  <tr key={student.id} className="border-b border-line last:border-0">
                     <td className="py-2.5 pr-3.5 pl-[22px]">
                       <span className="flex items-center gap-3">
                         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-line text-cap font-semibold text-ink">
@@ -155,7 +155,7 @@ export function StudentsPage() {
           </div>
         )}
         {count > 0 && (
-          <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
+          <p className="border-t border-line px-[22px] py-3.5 text-13 text-tx3">
             Showing {shown.length} of {count}. A student who has sat an exam can't be removed, so their marks stay on
             record.
           </p>

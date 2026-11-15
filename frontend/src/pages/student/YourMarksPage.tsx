@@ -1,6 +1,7 @@
 import { ChevronLeft, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
+import { PenCircle } from '@/components/Pen'
 import { Pill } from '@/components/Pill'
 import { Note, Panel, StudentTopNav } from '@/components/student/StudentChrome'
 import { Button } from '@/components/ui/button'
@@ -70,17 +71,16 @@ function Marks({ data }: { data: MyMarks }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">{data.title}</h1>
+            <h1 className="text-4xl font-semibold">{data.title}</h1>
             <Pill tone="green">Marks ready</Pill>
           </div>
           <p className="mt-1.5 text-base text-tx2">{facts.join(' · ')}</p>
         </div>
         <div className="sm:ml-auto sm:text-right">
-          <span className="cap">Your total</span>
-          <div className="text-5xl font-semibold tracking-tight">
-            {marks(data.total)}
-            <span className="text-2xl font-medium text-tx3"> / {data.out_of}</span>
-          </div>
+          <span className="cap block">Your total</span>
+          <PenCircle className="mt-2 text-[56px]">
+            {marks(data.total)} / {data.out_of}
+          </PenCircle>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ function Marks({ data }: { data: MyMarks }) {
         <Panel className="flex flex-col gap-3.5 px-6 py-[22px]">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-semibold tracking-tight">Hidden tests</h2>
-            <b className="text-lg font-semibold">
+            <b className="mono text-base font-medium">
               {marks(tests.marks)} / {tests.out_of}
             </b>
           </div>
@@ -119,14 +119,14 @@ function Marks({ data }: { data: MyMarks }) {
           <Panel className="px-6 pt-[22px] pb-2">
             <div className="flex items-baseline justify-between pb-3">
               <h2 className="text-lg font-semibold tracking-tight">Viva on your code</h2>
-              <b className="text-lg font-semibold">
+              <b className="mono text-base font-medium">
                 {marks(viva.marks)} / {viva.out_of}
               </b>
             </div>
             {viva.questions.map((question) => (
               <div
                 key={question.position}
-                className="grid grid-cols-[minmax(0,1fr)_64px] gap-4 border-t border-g1 py-4"
+                className="grid grid-cols-[minmax(0,1fr)_64px] gap-4 border-t border-line py-4"
               >
                 <div>
                   <span className="cap">
@@ -140,7 +140,7 @@ function Marks({ data }: { data: MyMarks }) {
                   )}
                   {question.feedback && <p className="mt-1 text-13 text-ink-2">{question.feedback}</p>}
                 </div>
-                <span className="justify-self-end text-sm font-semibold">
+                <span className="hand justify-self-end text-[28px]">
                   {marks(question.score)} / {question.out_of}
                 </span>
               </div>

@@ -29,7 +29,7 @@ export function PageTitle({
     <div className="flex flex-wrap items-end gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         {crumbs && (
-          <nav aria-label="Breadcrumb" className="mb-1 flex flex-wrap items-center gap-1.5 text-13 text-tx3">
+          <nav aria-label="Breadcrumb" className="cap mb-2 flex flex-wrap items-center gap-1.5">
             {crumbs.map((crumb, index) => (
               <Fragment key={index}>
                 {index > 0 && <ChevronRight className="size-3" />}
@@ -44,12 +44,12 @@ export function PageTitle({
             ))}
           </nav>
         )}
-        {eyebrow && <p className="text-13 text-tx3">{eyebrow}</p>}
+        {eyebrow && <p className="cap mb-2">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-4xl font-semibold">{title}</h1>
           {pill}
         </div>
-        {sub && <p className="text-base text-tx2">{sub}</p>}
+        {sub && <p className="mt-1 text-base text-tx2">{sub}</p>}
       </div>
       {actions && <div className="ml-auto flex flex-wrap items-center gap-2.5">{actions}</div>}
     </div>

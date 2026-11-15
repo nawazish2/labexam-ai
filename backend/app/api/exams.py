@@ -68,10 +68,9 @@ class Minutes(BaseModel):
 class AnswerOut(BaseModel):
     submission_id: int
     status: SubmissionStatus
-    # Hidden tests only; marks are out of 10
+    # Hidden tests only
     passed: int | None
     total: int | None
-    marks: float | None
 
 
 class MarksOut(BaseModel):
@@ -260,7 +259,6 @@ def session_fields(
             status=answer.status,
             passed=answer.passed,
             total=answer.total,
-            marks=answer.marks,
         )
         if answer
         else None,
@@ -549,9 +547,10 @@ def end_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
 def extend_exam(exam_id: int, body: Minutes, teacher: Teacher, db: Db) -> ExamOut:
     """Gives every student who hasn't handed in yet more time."""
     exam = get_exam(db, exam_id)
-    if exams.status(exam, utcnow()) != "live":
+    now = utcnow()
+    if exams.status(exam, now) != "live":
         raise HTTPException(status.HTTP_409_CONFLICT, "The exam isn't running.")
-    exams.extend(exam.sessions, body.minutes)
+    exams.extend(exam.sessions, body.minutes, now)
     exam.ends_at = exams.as_utc(exam.ends_at) + timedelta(minutes=body.minutes)
     db.commit()
     return exam_out(db, exam)
@@ -595,6 +594,6 @@ def extend_session(
         raise HTTPException(status.HTTP_409_CONFLICT, "The exam hasn't started yet.")
     if session.state not in exams.OPEN:
         raise HTTPException(status.HTTP_409_CONFLICT, "This student has already handed in.")
-    exams.extend([session], body.minutes)
+    exams.extend([session], body.minutes, utcnow())
     db.commit()
     return exam_out(db, exam)

@@ -8,6 +8,7 @@ from app import (
     models,  # noqa: F401  (registers every table on Base.metadata)
     viva,
 )
+from app.api.auth import _wrong as wrong_passwords
 from app.api.health import get_sandbox
 from app.auth import SESSION_COOKIE
 from app.db import Base, get_db
@@ -45,6 +46,7 @@ def sqlite_db(engine):
 def client():
     yield TestClient(app)
     app.dependency_overrides.clear()
+    wrong_passwords.clear()
 
 
 @pytest.fixture

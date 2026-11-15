@@ -156,6 +156,12 @@ export interface Viva {
   finished_at: string | null
   final_marks: number | null
   out_of: number
+  /** While waiting: how many students' questions are written before this one's */
+  ahead: number | null
+  /** While answering: when the viva closes by itself. The clock starts when the questions are ready. */
+  deadline: string | null
+  /** The server's time, so the countdown doesn't trust this laptop's clock */
+  now: string
 }
 
 export interface MyMarks {
@@ -292,12 +298,15 @@ export function useViva(examId: number, enabled: boolean, waiting: boolean) {
 export function useVivaActions(examId: number) {
   const queryClient = useQueryClient()
   const update = (viva: Viva) => queryClient.setQueryData(vivaKey(examId), viva)
+  // A refusal usually means the viva's time ran out meanwhile: ask where things stand
+  const onError = () => void queryClient.invalidateQueries({ queryKey: vivaKey(examId), exact: true })
   const path = `/student/exams/${examId}/viva`
   return {
     answer: useMutation({
       mutationFn: ({ id, answer }: { id: number; answer: string }) =>
         apiPut<Viva>(`${path}/${id}`, { answer }),
       onSuccess: update,
+      onError,
     }),
     record: useMutation({
       mutationFn: ({ id, audio }: { id: number; audio: Blob }) => {
@@ -307,6 +316,7 @@ export function useVivaActions(examId: number) {
         return apiPost<Viva>(`${path}/${id}/audio`, form)
       },
       onSuccess: update,
+      onError,
     }),
     finish: useMutation({
       mutationFn: () => apiPost<Viva>(`${path}/finish`),
@@ -315,6 +325,7 @@ export function useVivaActions(examId: number) {
         queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
         queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
       },
+      onError,
     }),
   }
 }

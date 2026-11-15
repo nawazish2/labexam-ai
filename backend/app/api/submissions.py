@@ -53,10 +53,9 @@ class SubmissionOut(BaseModel):
     language: str
     source: str
     status: SubmissionStatus
-    # Hidden tests only; marks are out of 10
+    # Hidden tests only
     passed: int | None
     total: int | None
-    marks: float | None
     compile_output: str | None
     error: str | None
     created_at: datetime
@@ -74,7 +73,6 @@ def submission_out(submission: Submission) -> SubmissionOut:
         status=submission.status,
         passed=submission.passed,
         total=submission.total,
-        marks=submission.marks,
         compile_output=submission.compile_output,
         error=submission.error,
         created_at=submission.created_at,

@@ -469,11 +469,11 @@ function SeatList({ seats, examId, onSelect }: { seats: Seat[]; examId: number; 
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-line text-left text-xs font-semibold text-tx3">
-            <th className="py-2.5 pr-3.5 font-semibold">Seat</th>
-            <th className="px-3.5 font-semibold">Student</th>
-            <th className="px-3.5 font-semibold">Version</th>
-            <th className="px-3.5 font-semibold">Status</th>
-            <th className="px-3.5 font-semibold">Hints</th>
+            <th className="py-2.5 pr-3.5">Seat</th>
+            <th className="px-3.5">Student</th>
+            <th className="px-3.5">Version</th>
+            <th className="px-3.5">Status</th>
+            <th className="px-3.5">Hints</th>
             <th />
           </tr>
         </thead>
@@ -481,7 +481,7 @@ function SeatList({ seats, examId, onSelect }: { seats: Seat[]; examId: number; 
           {seats.map((seat) => {
             const look = seatLook(seat)
             return (
-              <tr key={seat.id} className="border-b border-g1 last:border-0">
+              <tr key={seat.id} className="border-b border-line last:border-0">
                 <td className="mono py-2.5 pr-3.5 text-13 text-tx2">{seat.seat}</td>
                 <td className="px-3.5">
                   <button type="button" className="font-semibold whitespace-nowrap hover:underline" onClick={() => onSelect(seat.id)}>

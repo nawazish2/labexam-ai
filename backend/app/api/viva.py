@@ -16,7 +16,6 @@ from app.api.health import get_sandbox
 from app.api.problems import Db
 from app.api.student import catch_up, my_session
 from app.auth import Student, Teacher
-from app.exams import as_utc
 from app.models import (
     ExamSession,
     JobKind,
@@ -56,6 +55,11 @@ class StudentViva(BaseModel):
 
     state: Literal["none", "waiting", "answering", "done"]
     questions: list[StudentQuestion]
+    # While waiting: how many students' questions are written before theirs
+    ahead: int | None
+    # While answering: when the viva's time runs out, by the server's clock
+    deadline: datetime | None
+    now: datetime
     finished_at: datetime | None
     # Shown only once the teacher signs off
     final_marks: float | None
@@ -122,7 +126,7 @@ class SignOffIn(BaseModel):
     reason: Reason = "Signed off"
 
 
-def student_view(session: ExamSession) -> StudentViva:
+def student_view(db: Session, session: ExamSession) -> StudentViva:
     if session.state in (SessionState.not_started, SessionState.coding):
         state = "none"
     elif not viva.has_viva(session):
@@ -148,13 +152,29 @@ def student_view(session: ExamSession) -> StudentViva:
             )
             for question in session.viva
         ],
+        ahead=viva.ahead(db, session) if state == "waiting" else None,
+        deadline=viva.deadline(session) if state == "answering" else None,
+        now=utcnow(),
         finished_at=session.viva_finished_at,
         final_marks=session.final_marks if session.state == SessionState.finalised else None,
         out_of=session.exam.test_marks + session.exam.viva_marks,
     )
 
 
-def answering(session: ExamSession) -> None:
+def answering(db: Session, session: ExamSession) -> None:
+    """Refuses unless the student is in the viva with time left. Time that has just run out
+    ends the viva here, without waiting for the worker's sweep."""
+    now = utcnow()
+    if (
+        session.state == SessionState.viva
+        and session.viva_finished_at is None
+        and viva.time_is_up(session, now)
+    ):
+        viva.finish(db, session, now)
+        db.commit()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Time is up. Your answers so far were sent to be scored."
+        )
     if session.state != SessionState.viva or session.viva_finished_at is not None:
         started = session.state not in (
             SessionState.not_started,
@@ -176,11 +196,20 @@ def read_my_viva(exam_id: int, student: Student, db: Db, sandbox: Sandbox) -> St
         session.state == SessionState.submitted
         and viva.has_viva(session)
         and not session.viva
-        and now - as_utc(session.submitted_at) > viva.WAIT
+        and viva.waited_enough(db, session, now)
     ):
         viva.fall_back(db, session.id, sandbox)
         db.refresh(session)
-    return student_view(session)
+    if (
+        session.state == SessionState.viva
+        and session.viva_finished_at is None
+        and viva.time_is_up(session, now)
+    ):
+        db.refresh(session, with_for_update=True)
+        if session.viva_finished_at is None:
+            viva.finish(db, session, now)
+        db.commit()
+    return student_view(db, session)
 
 
 def my_question(session: ExamSession, question_id: int) -> VivaQuestion:
@@ -197,7 +226,7 @@ def answer_question(
     """Saves a typed answer, in place of any spoken one; it can be changed until the student
     finishes the viva."""
     session = my_session(db, exam_id, student, lock=True)
-    answering(session)
+    answering(db, session)
     question = my_question(session, question_id)
     speech.forget(question)
     question.answer = body.answer
@@ -205,7 +234,7 @@ def answer_question(
     question.transcript = None
     question.answered_at = utcnow()
     db.commit()
-    return student_view(session)
+    return student_view(db, session)
 
 
 @student_router.post("/{question_id}/audio", status_code=status.HTTP_202_ACCEPTED)
@@ -227,20 +256,20 @@ async def record_answer(
     if not data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The recording is empty.")
     session = my_session(db, exam_id, student, lock=True)
-    answering(session)
+    answering(db, session)
     question = my_question(session, question_id)
     speech.keep(question, data, content_type)
     question.answered_at = utcnow()
     jobs.enqueue(db, JobKind.transcribe, question.id)
     db.commit()
-    return student_view(session)
+    return student_view(db, session)
 
 
 @student_router.post("/finish")
 def finish_viva(exam_id: int, student: Student, db: Db) -> StudentViva:
     """Ends the viva and sends the answers to be scored. There is no going back."""
     session = my_session(db, exam_id, student, lock=True)
-    answering(session)
+    answering(db, session)
     if any(question.transcript == "pending" for question in session.viva):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -248,7 +277,7 @@ def finish_viva(exam_id: int, student: Student, db: Db) -> StudentViva:
         )
     viva.finish(db, session, utcnow())
     db.commit()
-    return student_view(session)
+    return student_view(db, session)
 
 
 def change(

@@ -118,14 +118,14 @@ export function ResultsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-y border-line text-left text-xs font-semibold whitespace-nowrap text-tx3">
-                  <th className="py-2.5 pr-3.5 pl-[22px] font-semibold">Seat</th>
-                  <th className="px-3.5 font-semibold">Student</th>
-                  <th className="px-3.5 font-semibold">Version</th>
-                  <th className="px-3.5 font-semibold">Tests /{exam.test_marks}</th>
-                  {exam.viva_marks > 0 && <th className="px-3.5 font-semibold">Viva /{exam.viva_marks}</th>}
-                  <th className="px-3.5 font-semibold">Total /{outOf}</th>
-                  <th className="px-3.5 font-semibold">Status</th>
-                  <th className="px-3.5 font-semibold">Hints · never change marks</th>
+                  <th className="py-2.5 pr-3.5 pl-[22px]">Seat</th>
+                  <th className="px-3.5">Student</th>
+                  <th className="px-3.5">Version</th>
+                  <th className="px-3.5">Tests /{exam.test_marks}</th>
+                  {exam.viva_marks > 0 && <th className="px-3.5">Viva /{exam.viva_marks}</th>}
+                  <th className="px-3.5">Total /{outOf}</th>
+                  <th className="px-3.5">Status</th>
+                  <th className="px-3.5">Hints · never change marks</th>
                   <th className="pr-[22px]" />
                 </tr>
               </thead>
@@ -137,7 +137,7 @@ export function ResultsPage() {
             </table>
           </div>
         )}
-        <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
+        <p className="border-t border-line px-[22px] py-3.5 text-13 text-tx3">
           Showing {shown.length} of {seats.length}
         </p>
       </Panel>
@@ -173,7 +173,7 @@ function Row({ seat, look, exam }: { seat: Seat; look: SeatLook; exam: Exam }) {
     look === 'needs_you' ? 'Score' : look === 'ready' ? 'Review' : look === 'signed_off' ? 'View' : 'Open'
   const num = (value: number | null) => (value === null ? '–' : marks(value))
   return (
-    <tr className="border-b border-g1 last:border-0">
+    <tr className="border-b border-line last:border-0">
       <td className="mono py-3 pr-3.5 pl-[22px] text-13 text-tx2">{seat.seat}</td>
       <td className="px-3.5">
         <Link to={to} className="font-semibold whitespace-nowrap hover:underline">

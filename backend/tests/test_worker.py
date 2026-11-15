@@ -140,6 +140,8 @@ def test_jobs_left_running_by_a_restart_go_back_in_the_queue(sqlite_db):
     assert jobs.recover(sqlite_db) == 1
     sqlite_db.expire_all()
     assert [job.status for job in sqlite_db.scalars(select(Job))] == [JobStatus.pending] * 2
+    # The try the restart cut short isn't held against the job
+    assert [job.attempts for job in sqlite_db.scalars(select(Job))] == [0, 0]
 
 
 def test_each_lane_takes_only_its_own_jobs(sqlite_db):
