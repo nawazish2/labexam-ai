@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.sheet{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#E4DCCB 27px,#E4DCCB 28px);background-position:0 16px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:15px;line-height:28px;color:#1D1B16;padding:16px 24px 16px 20px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.box{width:28px;height:34px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:500;margin-left:-1.5px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;letter-spacing:0.02em">1:12:40</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:16px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Data Structures Lab</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span>
+<div style="display:flex;padding-left:1.5px" aria-label="Roll number 2323541"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">3</span><span class="box">5</span><span class="box">4</span><span class="box">1</span></div>
+</div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 3 / 14</span></div>
+</div>
+
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2.2" stroke-linecap="square"><path d="M2 8.5a15 15 0 0120 0M5.5 12a10 10 0 0113 0M9 15.5a5 5 0 016 0M12 19v.5"/><path d="M3 3l18 18"/></svg>
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep writing. Your answer is saved on this computer and will sync when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:28px;font-weight:500">Opening your paper…</span>
+<span style="font-size:18px;color:#5E584C">Fetching your variant and setting up the sandbox.</span>
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:34px;font-weight:500">No paper has been handed out yet.</span>
+<span style="font-size:19px;color:#5E584C;max-width:520px">Your teacher hasn’t started this exam. Stay on this page and it will open on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:32px;align-items:flex-start">
+
+<section aria-label="Question" style="flex:1 1 360px;max-width:470px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:flex-start;gap:18px">
+<span style="font-size:84px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px">
+<span class="cap" style="color:#1D1B16">Your variant · 07</span>
+<h1 style="margin:0;font-size:32px;line-height:1.12;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Reverse a linked list in groups of k</h1>
+</div>
+</div>
+<p style="margin:0;font-size:19px;line-height:1.55;text-wrap:pretty">Given the head of a singly linked list and an integer <i>k</i>, reverse the nodes <i>k</i> at a time and return the new head. If fewer than <i>k</i> nodes remain at the end, leave them in their original order.</p>
+<div style="display:flex;flex-direction:column;gap:10px;padding:18px 0;border-top:1px solid #CFC5B0;border-bottom:1px solid #CFC5B0">
+<span class="cap">Example</span>
+<div style="font-family:'IBM Plex Mono',monospace;font-size:15px;line-height:1.9">
+<div>in&nbsp;&nbsp;1 → 2 → 3 → 4 → 5, k = 3</div>
+<div>out 3 → 2 → 1 → 4 → 5</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="cap">Constraints</span>
+<ol style="margin:0;padding-left:22px;font-size:17px;line-height:1.7">
+<li>1 ≤ nodes ≤ 5000</li>
+<li>1 ≤ k ≤ nodes</li>
+<li>Change links only, never node values</li>
+</ol>
+</div>
+<p style="margin:0;font-size:16px;line-height:1.55;font-style:italic;color:#5E584C;text-wrap:pretty">Six hidden tests run when you submit. A short spoken viva then asks you to explain the code you wrote.</p>
+</section>
+
+<section aria-label="Answer sheet" style="flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:24px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600">solution.py</span>
+<span class="cap">Python 3.11 · sandboxed</span>
+<div style="flex:1"></div>
+<span class="cap">{{lineCount}} lines · autosaved</span>
+</div>
+<div class="sheet" style="position:relative;display:flex">
+<div aria-hidden="true" style="width:56px;flex:none;padding:16px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:28px;color:#8A8272;text-align:right">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="17"><div style="padding-right:12px">{{l.n}}</div></sc-for>
+</div>
+<div style="flex:1;min-width:0">
+<label for="code" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Your solution</label>
+<textarea id="code" class="code" spellcheck="false" rows="{{lineCount}}" value="{{code}}" onChange="{{onCode}}"></textarea>
+</div>
+
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding:14px 18px;border-top:1.5px solid #1D1B16">
+<button type="button" class="btn" onClick="{{run}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">
+<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="#FBF8F1"><path d="M6 3l15 9-15 9z"/></svg>{{runLabel}}</button>
+<button type="button" class="btn" onClick="{{reset}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Reset to last save</button>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;border-bottom:1px solid #1D1B16;padding-bottom:10px">
+<h2 style="margin:0;font-size:24px;font-weight:600">Sample test results</h2>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}"><span class="cap pulse">Running in sandbox…</span></sc-if>
+<sc-if value="{{notRunning}}" hint-placeholder-val="{{true}}"><span class="cap">{{runStamp}}</span></sc-if>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0;border:1px solid #CFC5B0">
+<sc-for list="{{tests}}" as="t" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-right:1px solid #CFC5B0;border-bottom:1px solid #CFC5B0;background:#FBF8F1">
+<sc-if value="{{t.pass}}" hint-placeholder-val="{{true}}">
+<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Passed" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg>
+</sc-if>
+<sc-if value="{{t.fail}}" hint-placeholder-val="{{false}}">
+<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Failed" fill="none" stroke="#B3261E" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+</sc-if>
+<sc-if value="{{t.wait}}" hint-placeholder-val="{{false}}">
+<span class="pulse" aria-label="Running" style="width:14px;height:14px;border:2px solid #5E584C;border-radius:999px;margin:4px"></span>
+</sc-if>
+<div style="display:flex;flex-direction:column">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600">{{t.name}}</span>
+<span style="font-size:14px;color:#5E584C">{{t.note}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+<p style="margin:0;font-size:17px;line-height:1.5;color:#33302A">These are the sample tests only. The 6 hidden tests run after you hand in, and their results come with your marks.</p>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.saved = "class Node:\n    def __init__(self, val):\n        self.val = val\n        self.next = None\n\ndef reverse_k(head, k):\n    prev, curr = None, head\n    count = 0\n    while curr and count < k:\n        nxt = curr.next\n        curr.next = prev\n        prev = curr\n        curr = nxt\n        count += 1\n    if curr:\n        head.next = reverse_k(curr, k)\n    return prev";
+this.state = { code: this.saved, status: 'done', stamp: 'Last run 10:44' };
+}
+componentWillUnmount() { clearTimeout(this.timer); }
+renderVals() {
+var s = this.state;
+var lines = s.code.split('\n').map(function (_, i) { return { n: i + 1 }; });
+var running = s.status === 'running';
+var names = ['Sample 1', 'Sample 2', 'Sample 3'];
+var notes = ['0.02 s · as expected', '0.02 s · as expected', '0.03 s · as expected'];
+var tests = names.map(function (n, i) {
+return { name: n, note: running ? 'waiting' : notes[i], pass: !running, fail: false, wait: running };
+});
+var self = this;
+var st = this.props.state || 'normal';
+return {
+isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error',
+code: s.code,
+lines: lines,
+lineCount: lines.length,
+tests: tests,
+running: running,
+notRunning: !running,
+runStamp: s.stamp,
+runLabel: running ? 'Running…' : 'Run sample tests',
+onCode: function (e) { self.setState({ code: e.target.value }); },
+reset: function () { self.setState({ code: self.saved }); },
+run: function () {
+if (self.state.status === 'running') return;
+self.setState({ status: 'running' });
+clearTimeout(self.timer);
+self.timer = setTimeout(function () {
+var d = new Date();
+var hh = String(d.getHours()).padStart(2, '0');
+var mm = String(d.getMinutes()).padStart(2, '0');
+self.setState({ status: 'done', stamp: 'Last run ' + hh + ':' + mm });
+}, 1400);
+}
+};
+}
+}
+</script>
+</body>
+</html>

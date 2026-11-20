@@ -1,5 +1,11 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/caveat'
+import '@fontsource-variable/newsreader/opsz.css'
+import '@fontsource-variable/newsreader/opsz-italic.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource/ibm-plex-mono/600.css'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,9 +15,10 @@ import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { setSession } from '@/lib/auth'
+import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
-import { YourMarksPage } from '@/pages/student/YourMarksPage'
+import { MarksPage, OldMarksLink } from '@/pages/student/MarksPage'
 
 type TeacherPages = typeof import('@/pages/teacher')
 
@@ -21,9 +28,17 @@ function teacher(name: keyof TeacherPages) {
 }
 
 const router = createBrowserRouter([
-  { path: '/', element: <LoginPage /> },
+  { path: '/', element: <LandingPage /> },
+  { path: '/login', element: <LoginPage /> },
+  // The exam-paper design system on one page (docs/design/DESIGN.md, Phase 1)
+  {
+    path: '/design',
+    lazy: () => import('@/pages/DesignPage').then((module) => ({ Component: module.DesignPage })),
+  },
   {
     element: <RequireRole role="teacher" />,
+    // Nothing while a lazy page's code loads on the first visit; each page draws its own loading
+    hydrateFallbackElement: <></>,
     children: [
       { path: '/teacher', lazy: teacher('HomePage') },
       { path: '/teacher/exams', lazy: teacher('ExamsPage') },
@@ -49,6 +64,7 @@ const router = createBrowserRouter([
   },
   {
     element: <RequireRole role="student" />,
+    hydrateFallbackElement: <></>,
     children: [
       { path: '/student', element: <MyExamsPage /> },
       {
@@ -57,7 +73,10 @@ const router = createBrowserRouter([
         lazy: () =>
           import('@/pages/student/ExamPage').then((module) => ({ Component: module.ExamPage })),
       },
-      { path: '/student/exams/:examId/marks', element: <YourMarksPage /> },
+      { path: '/student/marks', element: <MarksPage /> },
+      { path: '/student/marks/:examId', element: <MarksPage /> },
+      // The marks used to live under the exam; old links still work
+      { path: '/student/exams/:examId/marks', element: <OldMarksLink /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
@@ -81,3 +100,4 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+

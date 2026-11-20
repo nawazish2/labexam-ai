@@ -5,7 +5,7 @@ Nawazish's MacBook is the server; the other laptops only need a browser. Do the 
 ## 1. The server laptop
 
 1. Plug the MacBook in, and set it not to sleep while plugged in (System Settings → Battery → Options → "Prevent automatic sleeping on power adapter when the display is off").
-2. In `.env`, set `JWT_SECRET` to the output of `openssl rand -hex 32`. Changing it later signs everyone out.
+2. In `.env`, set `JWT_SECRET` to the output of `openssl rand -hex 32`. Changing it later signs everyone out. nginx won't start for the lab's Wi-Fi without it.
 3. Start Ollama (`ollama serve`, or the menu bar app) and check the model is pulled: `ollama list` shows `qwen2.5-coder:7b`.
 4. Find the Mac's Wi-Fi address on the trial network (`ipconfig getifaddr en0`, for example `192.168.1.23`) and its local name (System Settings → General → Sharing, shown under "Local hostname", for example `nawazish-mac.local`). Put both in `.env`, so the https certificate names them: `LAN_HOSTS=192.168.1.23,nawazish-mac.local`. If the address changes on another network, change it here and start nginx again; the certificate is remade by itself.
 5. Start everything, with nginx for the Wi-Fi:
@@ -82,7 +82,7 @@ The detector drill comes with the detector (#19): with no model files, `/api/hea
 
 ## 4. Trial day (#27)
 
-About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on Sharanjit's scenario sheet (#18). Nawazish and Sharanjit each run 7 or 8 sessions back to back, acting as the students on the lab's laptops. Nobody looks at the flags until the export at the end.
+About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on the scenario sheet (#18). Nawazish runs all of them back to back, acting as the students on 2 or 3 laptops (extra browsers or incognito windows also count as sessions). Nobody looks at the flags until the export at the end.
 
 **Before the first session**
 - Sections 1 and 2 are done, and the drills in section 3 pass on this network.

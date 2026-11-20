@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Students</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1100px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" class="btn" style="border:none;color:#5E584C">Exams</a>
+<a href="Problems.dc.html" class="btn" style="border:none;color:#5E584C">Problems</a>
+<a href="Students.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Classes</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Students</h1>
+
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="cl" class="lbl">Class</label><select id="cl" class="field" style="width:280px"><option>CSE · Section C · Sem 7 (40)</option><option>CSE · Section A · Sem 7 (38)</option><option>IT · Section B · Sem 5 (42)</option><option>ECE · Section A · Sem 5 (36)</option></select></div>
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Loading the class…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No students in this class yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Import the class list from a CSV or paste it from Excel. Columns: roll number, name.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Import a class list</button>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load this page.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check your connection and try again. Nothing has been lost.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<section aria-label="Class list" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
+<h2 style="margin:0;font-size:26px;font-weight:600">CSE · Section C</h2><span class="cap">{{total}} students</span>
+<div style="flex:1"></div>
+<label for="sq" class="cap">Find</label><input id="sq" type="search" class="field" style="width:240px" placeholder="Name or roll no." value="{{q}}" onChange="{{onQ}}">
+</div>
+<div style="overflow-x:auto;background:#FBF8F1;border:1.5px solid #1D1B16">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Roll no.</th><th class="th">Name</th><th class="th">Password</th><th class="th"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Action</span></th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><tr><td class="tdm">{{r.roll}}</td><td class="td"><span class="clip" title="{{r.name}}" style="font-weight:500">{{r.name}}</span></td><td class="td" style="color:#5E584C">Printed 15 Nov</td><td style="text-align:right;padding-right:14px;border-bottom:1px solid #D8CFBC;white-space:nowrap"><a href="StudentDetail.dc.html" class="btn" style="min-height:38px;padding:0 6px;border:none;text-decoration:underline;text-underline-offset:4px">Open</a><button type="button" class="btn" style="min-height:38px;padding:0 6px;border:none;background:transparent;text-decoration:underline;text-underline-offset:4px">New password</button></td></tr></sc-for></tbody></table>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p style="margin:0;padding:24px;font-size:18px;font-style:italic;color:#5E584C">No student matches “{{q}}”.</p></sc-if>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between"><span class="cap">Showing {{range}} of {{shown}}</span>
+<div style="display:flex;gap:8px"><button type="button" class="btn" onClick="{{prev}}" disabled="{{atStart}}" aria-label="Previous page" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">←</button><span class="mono" style="display:inline-flex;align-items:center;padding:0 10px;font-size:14px">Page {{page}} of {{pages}}</span><button type="button" class="btn" onClick="{{next}}" disabled="{{atEnd}}" aria-label="Next page" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">→</button></div></div>
+</section>
+<aside style="flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:24px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:14px 20px;border-bottom:1.5px solid #1D1B16"><span style="font-size:21px;font-weight:600">Import a class list</span></div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
+<label for="csv" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:130px;border:1.5px dashed #1D1B16;background:#FFFDF8;cursor:pointer;text-align:center;padding:16px"><span style="font-size:18px;font-weight:600">Drop a CSV, or choose a file</span><span style="font-size:15px;color:#5E584C">Columns: roll number, name</span></label>
+<input id="csv" type="file" accept=".csv" style="position:absolute;width:1px;height:1px;opacity:0">
+<span style="font-size:15px;color:#5E584C">Roll numbers must be 7 digits. Students already in the class are skipped, not duplicated.</span>
+</div>
+</div>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:14px 20px;border-bottom:1.5px solid #1D1B16"><span style="font-size:21px;font-weight:600">Passwords</span></div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
+<span style="font-size:17px;line-height:1.5;color:#33302A">Print one slip per student with their roll number and password, cut and hand out before the exam.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Print 40 password slips</button>
+<span style="font-size:15px;color:#5E584C">Printing makes new passwords. Old ones stop working.</span>
+</div>
+</div>
+</aside>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.all = [{"name": "Sai Venkata Lakshmi Narasimha Rao", "roll": "2323501"}, {"name": "Harpreet Singh Gill", "roll": "2323502"}, {"name": "Ananya Iyer", "roll": "2323503"}, {"name": "Mohammed Faizan Ansari", "roll": "2323504"}, {"name": "Kavya Reddy", "roll": "2323505"}, {"name": "Vikram Chauhan", "roll": "2323506"}, {"name": "Riya Bansal", "roll": "2323507"}, {"name": "Aditya Kulkarni", "roll": "2323508"}, {"name": "Sneha Patil", "roll": "2323509"}, {"name": "Gurleen Kaur Sandhu", "roll": "2323510"}, {"name": "Rahul Mishra", "roll": "2323511"}, {"name": "Tanvi Joshi", "roll": "2323512"}, {"name": "Abdul Rehman Qureshi", "roll": "2323513"}, {"name": "Priyanka Thakur", "roll": "2323514"}, {"name": "Manish Kumar Paswan", "roll": "2323515"}, {"name": "Divya Nair", "roll": "2323516"}, {"name": "Yash Agarwal", "roll": "2323517"}, {"name": "Jaspreet Kaur", "roll": "2323518"}, {"name": "Siddharth Menon", "roll": "2323519"}, {"name": "Nikita Saini", "roll": "2323520"}, {"name": "Deepak Rawat", "roll": "2323521"}, {"name": "Ayesha Siddiqui", "roll": "2323522"}, {"name": "Kunal Arora", "roll": "2323523"}, {"name": "Meenakshi Sundaram", "roll": "2323524"}, {"name": "Rajat Bhardwaj", "roll": "2323525"}, {"name": "Shruti Pandey", "roll": "2323526"}, {"name": "Amandeep Singh", "roll": "2323527"}, {"name": "Lakshmi Priya Subramanian", "roll": "2323528"}, {"name": "Karan Singh", "roll": "2323529"}, {"name": "Varun Malik", "roll": "2323530"}, {"name": "Sakshi Dhillon", "roll": "2323531"}, {"name": "Imran Khan", "roll": "2323532"}, {"name": "Arjun Yadav", "roll": "2323533"}, {"name": "Bhavya Goel", "roll": "2323534"}, {"name": "Rohit Verma", "roll": "2323538"}, {"name": "Aarav Mehta", "roll": "2323541"}, {"name": "Ishita Sharma", "roll": "2323547"}, {"name": "Neha Gupta", "roll": "2323555"}, {"name": "Simran Kaur", "roll": "2323562"}, {"name": "Pooja Rani", "roll": "2323568"}]; this.state = { q: '', page: 0 }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var q = s.q.trim().toLowerCase();
+var list = this.all.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) > -1 || r.roll.indexOf(q) > -1; });
+var size = 12, pages = Math.max(1, Math.ceil(list.length / size)), page = Math.min(s.page, pages - 1);
+var rows = list.slice(page * size, page * size + size);
+return Object.assign(S, { total: this.all.length, rows: rows, q: s.q, none: list.length === 0,
+range: (list.length ? page * size + 1 : 0) + '–' + (page * size + rows.length), shown: list.length, page: page + 1, pages: pages, atStart: page === 0, atEnd: page >= pages - 1,
+prev: function () { self.setState({ page: Math.max(0, page - 1) }); }, next: function () { self.setState({ page: Math.min(pages - 1, page + 1) }); },
+onQ: function (e) { self.setState({ q: e.target.value, page: 0 }); } }); }
+}
+</script>
+</body>
+</html>

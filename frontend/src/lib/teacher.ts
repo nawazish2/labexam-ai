@@ -4,9 +4,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
-import type { Tone } from '@/components/Pill'
+/** The colour family of a state, kept for the activity feed and the register */
+type Tone = 'grey' | 'dark' | 'blue' | 'amber' | 'teal' | 'orange' | 'green' | 'red' | 'ready'
 import { apiDelete, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
-import { ME_KEY } from '@/lib/auth'
+import { setSession } from '@/lib/auth'
 import type { ExamStatus, Language, SessionState, SubmissionStatus, Verdict, VivaKind } from '@/lib/student'
 
 export interface Answer {
@@ -14,7 +15,6 @@ export interface Answer {
   status: SubmissionStatus
   passed: number | null
   total: number | null
-  marks: number | null
 }
 
 export interface Marks {
@@ -159,7 +159,6 @@ export interface Submission {
   status: SubmissionStatus
   passed: number | null
   total: number | null
-  marks: number | null
   compile_output: string | null
   error: string | null
   graded_at: string | null
@@ -577,7 +576,7 @@ export function useLiveExam(examId: number) {
       current.onclose = (event) => {
         if (stopped || socket !== current) return
         if (event.code === 4401) {
-          queryClient.setQueryData(ME_KEY, null)
+          void setSession(queryClient, null)
           return
         }
         setConnected(false)

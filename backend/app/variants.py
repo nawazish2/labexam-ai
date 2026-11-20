@@ -47,6 +47,8 @@ MIN_TOKEN_SLACK = 20
 MIN_COMPLEXITY_SLACK = 2
 MAX_SIMILARITY = 0.85
 TESTS = (8, 12)
+# How many of a generated variant's tests become spare inputs for the viva
+VIVA_INPUTS = 2
 FILE_NAMES = {"c": "main.c", "cpp": "main.cpp", "java": "Main.java", "python": "main.py"}
 LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
 
@@ -449,6 +451,13 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
             db.refresh(problem, with_for_update=True)
             reason = attempt.reason = copy_problem(candidate.statement, problem.variants)
         if reason is None:
+            # The last two tests' inputs are kept for the viva instead of being hidden tests:
+            # the solution ran cleanly on them, and no student sees them before handing in.
+            # (An SQL test's input is a whole database, which nobody predicts aloud.)
+            tests, viva_inputs = candidate.tests, []
+            if not is_sql and len(tests) - samples > VIVA_INPUTS + 2:
+                viva_inputs = [given for given, _ in tests[-VIVA_INPUTS:]]
+                tests = tests[:-VIVA_INPUTS]
             variant = Variant(
                 number=max(variant.number for variant in problem.variants) + 1,
                 title=candidate.title,
@@ -456,6 +465,7 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
                 solution=candidate.solution,
                 solution_language=language,
                 approved=False,
+                viva_inputs=viva_inputs,
                 tests=[
                     TestCase(
                         position=position,
@@ -463,7 +473,7 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
                         expected_output=expected,
                         sample=original.tests[position].sample if is_sql else position < samples,
                     )
-                    for position, (given, expected) in enumerate(candidate.tests)
+                    for position, (given, expected) in enumerate(tests)
                 ],
             )
             problem.variants.append(variant)

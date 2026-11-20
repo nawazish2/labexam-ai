@@ -225,10 +225,38 @@ def test_giving_up_still_scores_what_needs_no_model(sqlite_db, session):
         ("150", "15\n", False),
         ("It prints 5 and then 1", "15\n", False),
         ("", "15\n", False),
+        # Listing guesses isn't an answer
+        ("1 2 3 4 5 6 7 8 9 10", "5\n", False),
+        ("yes or no", "yes\n", False),
     ],
 )
 def test_predicted(answer, output, right):
     assert viva.predicted(answer, output) is right
+
+
+@pytest.mark.parametrize(
+    ("answer", "output", "voice", "result"),
+    [
+        ("It prints 15.", "15\n", False, "right"),
+        ("16", "15\n", False, "wrong"),
+        # The output among other guesses or words: the teacher reads it
+        ("1 2 3 4 5 6 7 8 9 10", "5\n", False, "unsure"),
+        ("It prints 15 because the loop adds them", "15\n", False, "unsure"),
+        # Speech has no digits, punctuation or line breaks of its own
+        ("fifteen", "15\n", True, "right"),
+        ("twenty five", "25\n", True, "right"),
+        ("one hundred and five", "105\n", True, "right"),
+        ("minus three", "-3\n", True, "right"),
+        ("It prints three, and then four.", "3\n4\n", True, "right"),
+        ("one two three", "1 2 3\n", True, "right"),
+        ("I think it prints hello world", "Hello World\n", True, "right"),
+        # A spoken miss may be the transcript's fault, so it is never a silent 0
+        ("seven", "15\n", True, "unsure"),
+        ("one two three four five", "5\n", True, "unsure"),
+    ],
+)
+def test_prediction(answer, output, voice, result):
+    assert viva.prediction(answer, output, voice=voice) == result
 
 
 def test_no_viva_when_it_is_worth_nothing(sqlite_db, live, simran, students):
@@ -254,3 +282,67 @@ def test_students_waiting_for_questions_come_first(sqlite_db):
 
     assert jobs.claim(sqlite_db, kinds) is questions_job
     assert jobs.claim(sqlite_db, kinds) is variant_job
+
+
+def test_the_predict_question_uses_an_input_kept_for_the_viva(sqlite_db, session):
+    """Not the model's input, and never a sample the student has already seen."""
+    session.variant.viva_inputs = ["40 2\n", "100 1\n"]
+    sqlite_db.commit()
+    samples = {test.input for test in session.variant.tests if test.sample}
+
+    with_questions(sqlite_db, session)
+
+    predict = session.viva[2]
+    assert predict.kind == VivaKind.predict
+    assert predict.input in session.variant.viva_inputs and predict.input not in samples
+    assert predict.question == viva.PREDICT_TEXT
+    assert predict.expected == f"{sum(map(int, predict.input.split()))}\n"
+
+
+def test_the_fallback_predict_question_uses_a_viva_input_too(sqlite_db, session):
+    session.variant.viva_inputs = ["40 2\n"]
+    sqlite_db.commit()
+
+    viva.questions_gave_up(sqlite_db, session.id, "Ollama is down", sandbox=FakeSandbox())
+
+    assert (session.viva[2].input, session.viva[2].expected) == ("40 2\n", "42\n")
+
+
+def test_the_wait_for_questions_grows_with_the_queue(sqlite_db, session):
+    """One minute alone; twenty seconds more for each student ahead, up to four minutes."""
+    handed_in = viva.as_utc(session.submitted_at)
+
+    assert viva.ahead(sqlite_db, session) == 0
+    assert not viva.waited_enough(sqlite_db, session, handed_in + timedelta(seconds=59))
+    assert viva.waited_enough(sqlite_db, session, handed_in + timedelta(seconds=61))
+
+    mine = sqlite_db.scalar(select(Job).where(Job.subject_id == session.id))
+    for other in range(3):  # three students handed in just before
+        sqlite_db.add(Job(id=mine.id - 1 - other, kind=JobKind.viva_questions, subject_id=900))
+    sqlite_db.commit()
+    assert viva.ahead(sqlite_db, session) == 3
+    assert not viva.waited_enough(sqlite_db, session, handed_in + timedelta(seconds=119))
+    assert viva.waited_enough(sqlite_db, session, handed_in + timedelta(seconds=121))
+
+    for other in range(20):
+        sqlite_db.add(Job(id=mine.id - 10 - other, kind=JobKind.viva_questions, subject_id=901))
+    sqlite_db.commit()
+    assert viva.waited_enough(sqlite_db, session, handed_in + viva.MAX_WAIT + timedelta(seconds=1))
+
+
+def test_a_viva_ends_when_its_time_is_up(sqlite_db, session):
+    with_questions(sqlite_db, session)
+    ready = viva.as_utc(session.viva_ready_at)
+    limit = viva.TIME_PER_QUESTION * 3
+
+    assert viva.deadline(session) == ready + limit
+    assert viva.finish_overdue(sqlite_db, ready + limit) == 0  # within the grace
+    assert session.viva_finished_at is None
+
+    assert viva.finish_overdue(sqlite_db, ready + limit + timedelta(seconds=16)) == 1
+    sqlite_db.refresh(session)
+    assert session.viva_finished_at is not None
+    kinds = sqlite_db.scalars(select(Job.kind).where(Job.subject_id == session.id)).all()
+    assert JobKind.score_viva in kinds
+    # Ended once: the next sweep leaves it alone
+    assert viva.finish_overdue(sqlite_db, ready + limit + timedelta(minutes=5)) == 0

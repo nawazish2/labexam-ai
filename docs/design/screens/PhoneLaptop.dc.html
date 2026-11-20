@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Use a laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.field{width:100%;box-sizing:border-box;min-height:52px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:19px Newsreader,Georgia,serif;color:#1D1B16}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;overflow:auto;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 20px 28px">
+<header style="display:flex;align-items:center;gap:12px;padding:18px 0 14px;border-bottom:3px double #1D1B16">
+<span style="font-size:24px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<div style="flex:1"></div>
+</header>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:40px 0">
+<span class="spin" aria-hidden="true"></span><span style="font-size:28px;line-height:1.2;font-weight:500">Checking your device…</span>
+<span style="font-size:18px;line-height:1.5;color:#5E584C"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:40px 0">
+<span style="font-size:28px;line-height:1.2;font-weight:500">No exam is open right now.</span>
+<span style="font-size:18px;line-height:1.5;color:#5E584C">Your next practical is DBMS Lab on 26 Nov.</span>
+<a href="PhoneExams.dc.html" class="btn" style="width:100%;min-height:52px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">My exams</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:40px 0">
+<span style="font-size:28px;line-height:1.2;font-weight:500">Couldn’t check your exam.</span>
+<span style="font-size:18px;line-height:1.5;color:#5E584C">Try again, or go to your seat in the lab.</span>
+<button type="button" class="btn" style="width:100%;min-height:52px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-direction:column;gap:18px;padding-top:40px">
+<svg width="72" height="54" viewBox="0 0 72 54" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2"><rect x="10" y="4" width="52" height="34"/><path d="M2 46h68l-4 6H6z"/></svg>
+<h1 style="margin:0;font-size:38px;line-height:1.08;font-weight:500;letter-spacing:-0.03em">Please use a laptop for the exam.</h1>
+<p style="margin:0;font-size:19px;line-height:1.55">The exam needs a full keyboard, a bigger screen for code, and a microphone for the viva. Go to your seat in the lab and sign in there.</p>
+<div style="display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span class="cap">Your seat</span><span style="font-size:22px;font-weight:500">Lab 3 · Seat 14</span><span style="font-size:16px;color:#5E584C">Data Structures Lab · 10:00 – 12:00</span>
+</div>
+<div style="flex:1"></div>
+<a href="PhoneExams.dc.html" class="btn" style="width:100%;min-height:52px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+return S;
+}
+}
+</script>
+</body>
+</html>

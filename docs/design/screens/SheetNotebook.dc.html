@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Notebook answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1240px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · Notebook</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">1:44:10</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Machine Learning Lab</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2323541"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">3</span><span class="box">5</span><span class="box">4</span><span class="box">1</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 4 / 14</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up the notebook kernel.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 06</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Predict loan approval</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Train a classifier on <span class="mono" style="font-size:16px">loans_train.csv</span> that predicts <span class="mono" style="font-size:16px">approved</span>. Your last cell must define <span class="mono" style="font-size:16px">predict(df)</span> that returns 0 or 1 for each row.</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Pass mark</span>
+<p style="margin:0;font-size:17px;line-height:1.55">Accuracy of <b>0.80 or more</b> on the hidden test set. Scored after you hand in.</p>
+</div><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Allowed</span>
+<div class="mono" style="font-size:14px;line-height:1.8">pandas · numpy · scikit-learn · matplotlib</div>
+</div>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span class="mono" style="font-size:14px;font-weight:600">loans_train.csv</span>
+<span class="cap">1,200 rows · 7 columns · first 5 shown</span>
+</div>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
+<thead><tr><sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><th class="th">{{c.n}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{data}}" as="r" hint-placeholder-count="5"><tr><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="7"><td class="td">{{v.v}}</td></sc-for></tr></sc-for></tbody>
+</table></div>
+</div>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span class="mono" style="font-size:14px;font-weight:600">solution.ipynb</span>
+<span class="cap">Python 3.11 kernel · {{kernel}}</span>
+<div style="flex:1"></div>
+<button type="button" class="btn" onClick="{{runAll}}" style="min-height:38px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="#FBF8F1"><path d="M6 3l15 9-15 9z"/></svg>{{runLabel}}</button>
+</div>
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="4">
+<div style="display:flex;border-bottom:1px solid #D8CFBC">
+<span class="mono" style="width:64px;flex:none;padding:12px 0 0 14px;font-size:12px;color:#8A8272">[{{c.count}}]</span>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<pre style="margin:0;padding:12px 18px 12px 0;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:22px;white-space:pre-wrap;overflow-x:auto">{{c.src}}</pre>
+<sc-if value="{{c.hasOut}}" hint-placeholder-val="{{true}}"><pre style="margin:0 18px 12px 0;padding:10px 12px;background:#F3EEE3;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:20px;white-space:pre-wrap">{{c.out}}</pre></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:16px 20px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<div style="display:flex;flex-direction:column;gap:2px"><span class="cap">Your validation accuracy</span><span style="font-size:40px;line-height:1;font-weight:500">{{score}}</span></div>
+<div style="flex:1 1 280px;font-size:17px;line-height:1.5;color:#33302A">On a 20% split of the training file, so you can check your work. The mark uses the hidden test set after you hand in.</div>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { ran: 4 }; }
+componentWillUnmount() { clearInterval(this.t); }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var src = [
+["import pandas as pd\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\ndf = pd.read_csv(\"loans_train.csv\")\ndf.shape", "(1200, 7)"],
+["X = pd.get_dummies(df.drop(columns=[\"approved\"]), columns=[\"employment\"])\ny = df[\"approved\"]\nX_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.2, random_state=7)", ""],
+["model = RandomForestClassifier(n_estimators=200, max_depth=8, random_state=7)\nmodel.fit(X_tr, y_tr)\nround(model.score(X_va, y_va), 3)", "0.842"],
+["def predict(df):\n    X = pd.get_dummies(df, columns=[\"employment\"])\n    X = X.reindex(columns=X_tr.columns, fill_value=0)\n    return model.predict(X)", ""]
+];
+var cells = src.map(function (c, i) { var r = i < s.ran; return { count: r ? i + 1 : ' ', src: c[0], out: c[1], hasOut: r && c[1] !== '' }; });
+var running = s.ran < 4;
+var cols = ['age', 'income_lpa', 'loan_lakh', 'cibil', 'employment', 'dependents', 'approved'];
+var rows = [[29, 6.4, 5.0, 742, 'salaried', 1, 1], [41, 3.1, 8.5, 611, 'self-employed', 3, 0], [35, 9.8, 12.0, 788, 'salaried', 2, 1], [24, 2.6, 2.0, 690, 'student', 0, 0], [52, 14.2, 20.0, 805, 'business', 2, 1]];
+return Object.assign(S, {
+cols: cols.map(function (n) { return { n: n }; }),
+data: rows.map(function (r) { return { cells: r.map(function (v) { return { v: v }; }) }; }),
+cells: cells, kernel: running ? 'busy' : 'idle', runLabel: running ? 'Running…' : 'Run all cells', score: s.ran >= 3 ? '0.842' : '—',
+runAll: function () { if (running) return; clearInterval(self.t); self.setState({ ran: 0 }); self.t = setInterval(function () { if (self.state.ran >= 4) { clearInterval(self.t); return; } self.setState({ ran: self.state.ran + 1 }); }, 600); }
+}); }
+}
+</script>
+</body>
+</html>

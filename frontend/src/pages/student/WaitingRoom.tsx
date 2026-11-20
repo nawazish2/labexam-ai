@@ -1,108 +1,124 @@
-import { Clock3, Hourglass, Mic, Save, ShieldCheck } from 'lucide-react'
+// The waiting room (docs/design/screens/WaitingRoom.dc.html). The paper opens by itself when
+// the teacher starts the exam: the clock socket says so. There is no countdown, because exams
+// start when the teacher presses Start, not at a set time.
 
-import { Pill } from '@/components/Pill'
-import { ExamHeader, Panel } from '@/components/student/StudentChrome'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+
+import { Button, Card, ErrorBanner, NumberedList, Tick } from '@/components/paper'
+import { ExamFrame } from '@/components/student/Paper'
+import { canRecord } from '@/lib/recorder'
 import { LANGUAGE_NAMES, type StudentExam } from '@/lib/student'
 
-const TIPS = [
-  [
-    Clock3,
-    'The clock is the server’s',
-    'Your time doesn’t depend on this computer. At the end, your last saved code is handed in for you.',
-  ],
-  [
-    Save,
-    'Your work saves every few seconds',
-    'If the Wi-Fi drops, keep typing. It saves again when the connection is back.',
-  ],
-  [
-    Mic,
-    'Hidden tests and a viva give the marks',
-    'After you hand in, three short questions ask about the code you wrote. Answer out loud or type.',
-  ],
-  [
-    ShieldCheck,
-    'Pastes and leaving the window are noted',
-    'Your teacher sees them as hints. They never change your marks.',
-  ],
-] as const
+const RULES = [
+  'Your question is your own variant. The students next to you have different ones.',
+  'You can run the sample tests as often as you like. Hidden tests run after you hand in.',
+  'Leaving this window and pasting are noted for your teacher as hints. They never cut marks by themselves.',
+  'After you hand in, a short spoken viva asks about your code.',
+]
 
-/** Before the teacher starts: the question opens by itself when the clock socket says so. */
 export function WaitingRoom({ exam, connected }: { exam: StudentExam; connected: boolean }) {
-  const languages = exam.languages.map((l) => LANGUAGE_NAMES[l].split(' ')[0]).join(' · ')
+  const languages = exam.languages.map((l) => LANGUAGE_NAMES[l].split(' ')[0]).join(', ')
   return (
-    <div className="flex min-h-svh flex-col lg:h-svh">
-      <ExamHeader title={exam.title} seat={exam.seat}>
-        {connected ? (
-          <Pill tone="green" dot>
-            Connected
-          </Pill>
-        ) : (
-          <Pill tone="red" dot>
-            Reconnecting…
-          </Pill>
-        )}
-      </ExamHeader>
-      <div className="grid min-h-0 grow gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <Panel className="flex flex-col items-center justify-center gap-[18px] p-8 text-center">
-          <div className="relative grid size-[120px] place-items-center" aria-hidden="true">
-            {[0, 0.9, 1.8].map((delay) => (
-              <i
-                key={delay}
-                className="absolute inset-0 animate-ring rounded-full border-[1.5px] border-black/15"
-                style={{ animationDelay: `${delay}s` }}
-              />
-            ))}
-            <span className="grid size-16 place-items-center rounded-xl bg-ink text-white shadow-[0_12px_30px_-10px_rgb(0_0_0/0.5)]">
-              <Hourglass className="size-7" />
-            </span>
+    <ExamFrame exam={exam}>
+      {!connected && (
+        <div className="mt-5">
+          <ErrorBanner title="Can’t reach the exam server.">
+            Your paper opens on its own once the connection is back. You don’t need to refresh.
+          </ErrorBanner>
+        </div>
+      )}
+      <main className="flex flex-1 flex-wrap items-start gap-12 pt-10">
+        <section aria-label="Waiting room" className="flex min-w-0 flex-[1_1_460px] flex-col gap-[22px]">
+          <span className="paper-cap">Waiting room</span>
+          <h1 className="m-0 text-[40px] leading-[1.1] font-medium tracking-[-0.025em] text-balance sm:text-[46px]">
+            Your paper opens when your teacher starts the exam.
+          </h1>
+          <div className="flex items-center gap-4 border-y-[1.5px] border-ink py-[22px]" role="status">
+            <span className="paper-spinner" aria-hidden="true" />
+            <span className="text-[22px]">Waiting for your teacher to start…</span>
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight">Waiting for your teacher to start</h1>
-          <p className="max-w-[480px] text-base text-tx2">
-            Your question opens here by itself the moment the exam starts. You don’t need to
-            refresh.
-          </p>
-          <div className="mt-1 flex flex-wrap justify-center gap-2.5">
-            <Fact label="Your seat" value={exam.seat} />
-            <Fact label="Time once started" value={`${exam.duration_minutes} min`} />
+          <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2 text-[19px]">
+            <Fact label="Seat" value={exam.seat} />
+            <Fact label="Time" value={`${exam.duration_minutes} minutes once it starts`} />
             <Fact label="Languages" value={languages} />
-          </div>
-          {document.fullscreenEnabled && (
-            <Button
-              variant="light"
-              size="lg"
-              className="mt-1.5"
-              onClick={() => document.documentElement.requestFullscreen().catch(() => {})}
-            >
-              Go full screen now
+          </dl>
+          <div className="flex flex-col items-start gap-1.5">
+            <Button size="lg" disabled>
+              Open my paper
             </Button>
-          )}
-        </Panel>
-        <Panel className="px-6 py-[22px]">
-          <h2 className="mb-1.5 text-lg font-semibold tracking-tight">Before you start</h2>
-          {TIPS.map(([Icon, title, detail]) => (
-            <div key={title} className="flex gap-3.5 border-t border-g1 py-4 first-of-type:border-t-0">
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-g1">
-                <Icon className="size-4" />
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <b className="text-sm font-semibold">{title}</b>
-                <span className="text-13 text-tx2">{detail}</span>
-              </div>
+            <span className="text-[15px] text-muted">It opens here by itself. You don’t need to refresh.</span>
+          </div>
+        </section>
+
+        <aside aria-label="Before you start" className="flex max-w-[520px] min-w-0 flex-[1_1_420px] flex-col gap-6">
+          <Card>
+            <div className="border-b-[1.5px] border-ink px-5 py-3.5">
+              <h2 className="m-0 text-[21px] font-semibold">Before you start</h2>
             </div>
-          ))}
-        </Panel>
-      </div>
-    </div>
+            <div className="flex items-center gap-3.5 border-b border-rule-soft px-5 py-4">
+              <Tick label="Done" />
+              <span className="flex-1 text-lg">Signed in at seat {exam.seat}</span>
+            </div>
+            {exam.viva_marks > 0 && <MicCheck />}
+          </Card>
+          <NumberedList items={RULES} />
+        </aside>
+      </main>
+    </ExamFrame>
   )
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col items-start rounded-lg bg-g1 px-[18px] py-3">
-      <span className="text-xs text-tx3">{label}</span>
-      <b className="text-xl font-semibold tracking-tight">{value}</b>
+    <div className="flex items-baseline gap-2">
+      <dt className="paper-cap">{label}</dt>
+      <dd className="m-0">{value}</dd>
+    </div>
+  )
+}
+
+/** Asks for the microphone once, so the viva doesn't stop on a permission prompt later. */
+function MicCheck() {
+  const [state, setState] = useState<'idle' | 'testing' | 'ok' | 'blocked'>('idle')
+
+  async function test() {
+    setState('testing')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      for (const track of stream.getTracks()) track.stop()
+      setState('ok')
+    } catch {
+      setState('blocked')
+    }
+  }
+
+  if (!canRecord) {
+    return (
+      <div className="flex items-center gap-3.5 px-5 py-4">
+        <span aria-hidden="true" className="m-0.5 size-[18px] flex-none border-[1.5px] border-ink" />
+        <span className="text-lg">This page can’t use the microphone, so you’ll type your viva answers.</span>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-5 py-4">
+      {state === 'ok' ? (
+        <Tick label="Done" />
+      ) : (
+        <span aria-hidden="true" className="m-0.5 size-[18px] flex-none border-[1.5px] border-ink" />
+      )}
+      <span className="flex-[1_1_180px] text-lg" aria-live="polite">
+        {state === 'ok'
+          ? 'Microphone works'
+          : state === 'blocked'
+            ? 'The microphone is blocked. Allow it in the browser, or type your answers in the viva.'
+            : 'Check your microphone for the viva'}
+      </span>
+      {state !== 'ok' && (
+        <Button variant="secondary" size="sm" onClick={test} disabled={state === 'testing'}>
+          {state === 'testing' ? 'Testing…' : state === 'blocked' ? 'Try again' : 'Test microphone'}
+        </Button>
+      )}
     </div>
   )
 }

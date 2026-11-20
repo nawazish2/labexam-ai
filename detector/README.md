@@ -1,7 +1,7 @@
 # detector/
 
 The AI-code detector: the pipeline that builds its data, trains and compares the models,
-calibrates the winner and exports it for the app. Owner: Sharanjit. The method and the reasons
+calibrates the winner and exports it for the app. Owner: Nawazish. The method and the reasons
 behind each step are in [docs/detector-training.md](../docs/detector-training.md).
 
 The detector's score is only a hint for the viva and the teacher. It never changes marks.

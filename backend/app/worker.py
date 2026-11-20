@@ -177,11 +177,14 @@ def sweep(stop: threading.Event) -> None:
         try:
             with SessionLocal() as db:
                 handed_in = exams.submit_overdue(db)
+                vivas = viva.finish_overdue(db)
                 checks = copycheck.queue_finished(db)
                 # Recordings are deleted once transcribed; this catches any left behind
                 strays = speech.clear_strays(db) if rounds % STRAY_ROUNDS == 0 else 0
             if handed_in:
                 log.info("handed in %d answer(s) at the deadline", handed_in)
+            if vivas:
+                log.info("ended %d viva(s) whose time was up", vivas)
             if checks:
                 log.info("queued the copy check of %d finished exam(s)", checks)
             if strays:

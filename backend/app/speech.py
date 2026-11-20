@@ -10,6 +10,7 @@ recording can't be understood, the page asks the student to type the answer inst
     python -m app.speech <audio file>    # transcribe a recording, to try it
 """
 
+import os
 import sys
 import time
 import uuid
@@ -84,6 +85,15 @@ class Whisper:
             beam_size=5,
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
+
+
+def downloaded(model: str | None = None) -> bool:
+    """Whether the Whisper model is on this laptop already. Without it the first spoken answer
+    waits for a 480 MB download, which fails in a lab without internet."""
+    name = model or get_settings().whisper_model
+    home = Path(os.environ.get("HF_HOME", "~/.cache/huggingface")).expanduser()
+    snapshots = home / "hub" / f"models--Systran--faster-whisper-{name}" / "snapshots"
+    return any(snapshots.glob("*/model.bin"))
 
 
 def audio_dir() -> Path:

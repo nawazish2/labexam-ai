@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Problem editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1300px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" class="btn" style="border:none;color:#5E584C">Exams</a>
+<a href="Problems.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Problems · edit</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Write a problem</h1>
+<span style="font-size:19px;color:#5E584C">Write the base problem once. Variants are made from it.</span>
+</div>
+
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening the problem…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">This problem was deleted.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">It may have been removed by another teacher in your department.</span>
+<a href="Problems.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to problems</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load this page.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check your connection and try again. Nothing has been lost.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<form style="flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:28px">
+<fieldset style="margin:0;padding:24px;border:1.5px solid #1D1B16;background:#FBF8F1;display:flex;flex-direction:column;gap:18px">
+<legend style="padding:0 8px;font-size:22px;font-weight:600">1 · Where it belongs</legend>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:18px 20px">
+<div style="display:flex;flex-direction:column;gap:6px"><label for="b" class="lbl">Branch</label><select id="b" class="field"><option>CSE</option><option>IT</option><option>AI &amp; ML</option><option>Data Science</option><option>Cyber Security</option><option>IoT</option><option>ECE</option></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="s" class="lbl">Subject</label><select id="s" class="field"><option>Data Structures</option><option>DBMS</option><option>Computer Networks</option><option>Operating Systems</option></select></div>
+</div>
+<span class="lbl">Question type</span>
+<div role="radiogroup" aria-label="Question type" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="6">
+<button type="button" role="radio" aria-checked="{{t.on}}" onClick="{{t.pick}}" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border:1.5px solid #1D1B16;background:{{t.bg}};color:{{t.fg}};cursor:pointer;text-align:left;font-family:Newsreader,Georgia,serif;min-height:44px;box-shadow:{{t.sh}}">
+<span style="font-size:19px;font-weight:600">{{t.name}}</span><span style="font-size:15px;line-height:1.35;opacity:.85">{{t.check}}</span>
+</button>
+</sc-for>
+</div>
+</fieldset>
+
+<fieldset style="margin:0;padding:24px;border:1.5px solid #1D1B16;background:#FBF8F1;display:flex;flex-direction:column;gap:16px">
+<legend style="padding:0 8px;font-size:22px;font-weight:600">2 · Base problem</legend>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="pt" class="lbl">Title</label><input id="pt" class="field" value="Reverse a linked list in groups of k"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="pd" class="lbl">Statement</label>
+<textarea id="pd" rows="5" class="field" style="padding:12px 14px;line-height:1.55;resize:vertical">Given the head of a singly linked list and an integer k, reverse the nodes k at a time and return the new head. If fewer than k nodes remain at the end, leave them in their original order.</textarea></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="pv" class="lbl">What variants may change</label><input id="pv" class="field" value="the group rule (every k, alternate groups, from the end), the value of k, the input size"></div>
+</fieldset>
+
+<sc-if value="{{isRubric}}" hint-placeholder-val="{{false}}">
+<fieldset style="margin:0;padding:24px;border:1.5px solid #1D1B16;background:#FBF8F1;display:flex;flex-direction:column;gap:14px">
+<legend style="padding:0 8px;font-size:22px;font-weight:600">3 · Rubric</legend>
+<sc-for list="{{rubric}}" as="r" hint-placeholder-count="4">
+<div style="display:flex;gap:12px;align-items:center"><input aria-label="Rubric line" class="field" value="{{r.t}}" style="flex:1"><input aria-label="Marks" class="field mono" value="{{r.m}}" style="width:76px;text-align:center"></div>
+</sc-for>
+<button type="button" class="btn" style="align-self:flex-start;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Add a rubric line</button>
+</fieldset>
+</sc-if>
+<sc-if value="{{isTests}}" hint-placeholder-val="{{true}}">
+<fieldset style="margin:0;padding:24px;border:1.5px solid #1D1B16;background:#FBF8F1;display:flex;flex-direction:column;gap:16px">
+<legend style="padding:0 8px;font-size:22px;font-weight:600">3 · Solution and tests</legend>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="sol" class="lbl">Reference solution · Python</label>
+<textarea id="sol" rows="7" spellcheck="false" class="field" style="padding:12px 14px;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.7;resize:vertical;white-space:pre">def reverse_k(head, k):
+    node, n = head, 0
+    while node and n &lt; k:
+        node, n = node.next, n + 1
+    if n &lt; k:
+        return head
+    ...</textarea></div>
+<div style="overflow-x:auto;border:1px solid #CFC5B0">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Test</th><th class="th">Input</th><th class="th">Expected</th><th class="th">Shown to students</th></tr></thead>
+<tbody><sc-for list="{{tests}}" as="t" hint-placeholder-count="9"><tr><td class="tdm">{{t.n}}</td><td class="tdm"><span class="clip" style="max-width:220px">{{t.i}}</span></td><td class="tdm"><span class="clip" style="max-width:200px">{{t.o}}</span></td><td class="td">{{t.vis}}</td></tr></sc-for></tbody></table>
+</div>
+<button type="button" class="btn" style="align-self:flex-start;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Add a test</button>
+</fieldset>
+</sc-if>
+</form>
+
+<aside aria-label="Check and save" style="flex:1 1 300px;max-width:380px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:16px 20px;border-bottom:3px double #1D1B16"><span style="font-size:22px;font-weight:600">Before variants</span></div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3"><div style="display:flex;gap:10px;align-items:flex-start"><svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Checked" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M4 13l5 5L20 5"/></svg><span style="font-size:17px;line-height:1.45">{{c.t}}</span></div></sc-for>
+<a href="VariantReview.dc.html" class="btn" style="min-height:50px;margin-top:6px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Save and draft variants</a>
+<button type="button" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Save only</button>
+</div>
+</aside>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { type: 'Code' }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var defs = [['Code', 'Hidden tests'], ['SQL', 'Hidden data'], ['Network', 'Client and server together'], ['Notebook', 'Hidden dataset score'], ['Hardware', 'Testbench or emulator'], ['Upload + rubric', 'Teacher marks, AI suggests']];
+var rubric = s.type === 'Upload + rubric';
+return Object.assign(S, { isRubric: rubric, isTests: !rubric,
+types: defs.map(function (d) { var on = s.type === d[0]; return { name: d[0], check: d[1], on: on, bg: on ? '#1D1B16' : '#FFFDF8', fg: on ? '#FBF8F1' : '#1D1B16', sh: on ? '4px 4px 0 #8A8272' : 'none', pick: function () { self.setState({ type: d[0] }); } }; }),
+tests: [
+{ n: 'S1', i: '1 2 3 4 5, k=3', o: '3 2 1 4 5', vis: 'Yes · sample' }, { n: 'S2', i: '1 2, k=2', o: '2 1', vis: 'Yes · sample' }, { n: 'S3', i: '7, k=1', o: '7', vis: 'Yes · sample' },
+{ n: 'H1', i: '1 … 6, k=2', o: '2 1 4 3 6 5', vis: 'Hidden' }, { n: 'H2', i: '1 2 3, k=1', o: '1 2 3', vis: 'Hidden' }, { n: 'H3', i: 'empty list, k=1', o: 'empty', vis: 'Hidden' },
+{ n: 'H4', i: '5000 nodes, k=50', o: '(generated)', vis: 'Hidden' }, { n: 'H5', i: '1 … 9, k=9', o: '9 … 1', vis: 'Hidden' }, { n: 'H6', i: '1 … 8, k=3', o: '3 2 1 6 5 4 7 8', vis: 'Hidden' }
+],
+rubric: [{ t: 'Actors and system boundary correct', m: '3' }, { t: 'All use cases linked to the right actor', m: '3' }, { t: 'Test cases have input and expected result', m: '3' }, { t: 'Short answer explains «extend»', m: '1' }],
+checks: rubric ? [{ t: 'Rubric adds up to 10 marks' }, { t: 'Every line says what a full mark looks like' }] : [{ t: 'Reference solution passes all 9 tests' }, { t: '3 sample tests, 6 hidden' }, { t: 'Runs in 0.4 s, under the 2 s limit' }]
+}); }
+}
+</script>
+</body>
+</html>

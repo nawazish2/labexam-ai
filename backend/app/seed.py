@@ -75,6 +75,8 @@ def make_problem(teacher: User) -> Problem:
             statement="Read two integers on one line and print their sum.",
             solution=SOLUTION,
             solution_language="python",
+            # Kept for the viva: "what does your code print for this input?"
+            viva_inputs=[f"{number + 40} 2\n", f"-{number + 3} 10\n"],
             tests=[
                 TestCase(
                     position=0,

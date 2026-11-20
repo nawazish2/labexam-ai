@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — 8085 answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1000px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · Hardware simulation</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">1:05:15</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Microprocessors Lab (ECE)</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Harini Venkatesh</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2324117"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">4</span><span class="box">1</span><span class="box">1</span><span class="box">7</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 6 / 09</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up the 8085 emulator.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 08</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Add two 8-bit numbers with carry</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Two numbers are stored at <span class="mono" style="font-size:16px">2050H</span> and <span class="mono" style="font-size:16px">2051H</span>. Add them. Store the sum at <span class="mono" style="font-size:16px">2052H</span> and the carry (00 or 01) at <span class="mono" style="font-size:16px">2053H</span>.</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Sample input</span>
+<div class="mono" style="font-size:15px;line-height:1.8"><div>[2050H] = 9C</div><div>[2051H] = 87</div></div>
+</div><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">How it’s checked</span>
+<p style="margin:0;font-size:17px;line-height:1.55">The emulator runs your program and reads the registers and memory at HLT. Hidden inputs include a sum with no carry and FF + 01.</p>
+</div>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start">
+<div style="flex:1 1 380px;min-width:0;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span class="mono" style="font-size:14px;font-weight:600">add_carry.asm</span>
+<span class="cap">8085 · starts at 2000H</span>
+</div>
+<div style="padding:10px 0">
+<sc-for list="{{prog}}" as="r" hint-placeholder-count="11">
+<sc-if value="{{r.cur}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;gap:14px;padding:0 18px;background:#F4DF7A;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:30px;white-space:pre"><span style="width:44px;flex:none;font-weight:600">{{r.addr}}</span><span style="width:130px;flex:none;font-weight:600">{{r.ins}}</span><span style="color:#33302A;overflow:hidden;text-overflow:ellipsis">; {{r.cm}}</span></div>
+</sc-if>
+<sc-if value="{{r.other}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:14px;padding:0 18px;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:30px;white-space:pre"><span style="width:44px;flex:none;color:#8A8272">{{r.addr}}</span><span style="width:130px;flex:none">{{r.ins}}</span><span style="color:#5E584C;overflow:hidden;text-overflow:ellipsis">; {{r.cm}}</span></div>
+</sc-if>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1.5px solid #1D1B16">
+<button type="button" class="btn" onClick="{{step}}" disabled="{{halted}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Step</button>
+<button type="button" class="btn" onClick="{{runAll}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Run to HLT</button>
+<button type="button" class="btn" onClick="{{reset}}" style="background:transparent;color:#5E584C;border:none;text-decoration:underline;text-underline-offset:4px">Reset</button>
+</div>
+</div>
+
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:18px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:12px 18px;border-bottom:1.5px solid #1D1B16;display:flex;justify-content:space-between;gap:12px"><span style="font-size:20px;font-weight:600">Registers</span><span class="mono" style="font-size:13px">PC {{pc}}</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr))">
+<sc-for list="{{regs}}" as="g" hint-placeholder-count="8">
+<div style="display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-right:1px solid #D8CFBC;border-bottom:1px solid #D8CFBC"><span class="cap">{{g.k}}</span><span class="mono" style="font-size:20px;font-weight:500">{{g.v}}</span></div>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 18px">
+<span class="cap" style="color:#1D1B16">Flags</span>
+<sc-for list="{{flags}}" as="f" hint-placeholder-count="5"><span class="mono" style="font-size:14px">{{f.k}}={{f.v}}</span></sc-for>
+</div>
+</div>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:12px 18px;border-bottom:1.5px solid #1D1B16"><span style="font-size:20px;font-weight:600">Memory</span></div>
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Address</th><th class="th">Value</th><th class="th">Note</th></tr></thead>
+<tbody><sc-for list="{{mem}}" as="m" hint-placeholder-count="4"><tr><td class="td">{{m.a}}</td><td class="td" style="font-weight:600">{{m.v}}</td><td class="td" style="font-family:Newsreader,Georgia,serif;font-size:16px;color:#5E584C">{{m.n}}</td></tr></sc-for></tbody></table>
+</div>
+<sc-if value="{{halted}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Passed" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg><span style="font-size:17px">Sample check passed: [2052H] = 23, [2053H] = 01.</span></div></sc-if>
+</div>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.prog = [{"addr": "2000", "ins": "LXI H, 2050H", "cm": "HL points to the first number"}, {"addr": "2003", "ins": "MOV A, M", "cm": "A = [2050]"}, {"addr": "2004", "ins": "INX H", "cm": "HL = 2051"}, {"addr": "2005", "ins": "ADD M", "cm": "A = A + [2051], sets CY"}, {"addr": "2006", "ins": "INX H", "cm": "HL = 2052"}, {"addr": "2007", "ins": "MOV M, A", "cm": "store the low byte"}, {"addr": "2008", "ins": "MVI A, 00H", "cm": "clear A"}, {"addr": "200A", "ins": "ADC A", "cm": "A = 0 + 0 + CY"}, {"addr": "200B", "ins": "INX H", "cm": "HL = 2053"}, {"addr": "200C", "ins": "MOV M, A", "cm": "store the carry"}, {"addr": "200D", "ins": "HLT", "cm": ""}]; this.st = [["00", "00", "00", 0, 0, "00", "00"], ["00", "20", "50", 0, 0, "00", "00"], ["9C", "20", "50", 0, 0, "00", "00"], ["9C", "20", "51", 0, 0, "00", "00"], ["23", "20", "51", 1, 0, "00", "00"], ["23", "20", "52", 1, 0, "00", "00"], ["23", "20", "52", 1, 0, "23", "00"], ["00", "20", "52", 1, 0, "23", "00"], ["01", "20", "52", 0, 0, "23", "00"], ["01", "20", "53", 0, 0, "23", "00"], ["01", "20", "53", 0, 0, "23", "01"], ["01", "20", "53", 0, 0, "23", "01"]]; this.state = { i: 5 }; }
+componentWillUnmount() { clearInterval(this.t); }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var i = s.i, x = this.st[i], halted = i >= this.prog.length;
+var prog = this.prog.map(function (r, k) { var cur = k === Math.min(i, self.prog.length - 1); return Object.assign({}, r, { cur: cur, other: !cur }); });
+return Object.assign(S, {
+prog: prog, halted: halted, pc: halted ? '200D' : this.prog[i].addr,
+regs: [{ k: 'A', v: x[0] }, { k: 'B', v: '00' }, { k: 'C', v: '00' }, { k: 'D', v: '00' }, { k: 'E', v: '00' }, { k: 'H', v: x[1] }, { k: 'L', v: x[2] }, { k: 'SP', v: 'FFFF' }],
+flags: [{ k: 'S', v: 0 }, { k: 'Z', v: x[4] }, { k: 'AC', v: x[3] }, { k: 'P', v: 0 }, { k: 'CY', v: x[3] }],
+mem: [{ a: '2050H', v: '9C', n: 'first number' }, { a: '2051H', v: '87', n: 'second number' }, { a: '2052H', v: x[5], n: 'sum' }, { a: '2053H', v: x[6], n: 'carry' }],
+step: function () { if (self.state.i < self.prog.length) self.setState({ i: self.state.i + 1 }); },
+reset: function () { clearInterval(self.t); self.setState({ i: 0 }); },
+runAll: function () { clearInterval(self.t); self.t = setInterval(function () { if (self.state.i >= self.prog.length) { clearInterval(self.t); return; } self.setState({ i: self.state.i + 1 }); }, 250); }
+}); }
+}
+</script>
+</body>
+</html>

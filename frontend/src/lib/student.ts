@@ -156,6 +156,12 @@ export interface Viva {
   finished_at: string | null
   final_marks: number | null
   out_of: number
+  /** While waiting: how many students' questions are written before this one's */
+  ahead: number | null
+  /** While answering: when the viva closes by itself. The clock starts when the questions are ready. */
+  deadline: string | null
+  /** The server's time, so the countdown doesn't trust this laptop's clock */
+  now: string
 }
 
 export interface MyMarks {
@@ -226,6 +232,13 @@ export const VIVA_KINDS: Record<VivaKind, string> = {
 }
 
 /** Still sitting it, or still in the viva: the exam to put first on the student's home page. */
+/** The receipt number: "LX-MMDD-roll", from the day the exam was sat and the roll number */
+export function receiptNumber(day: string, roll: string): string {
+  const when = new Date(day)
+  const mmdd = `${String(when.getMonth() + 1).padStart(2, '0')}${String(when.getDate()).padStart(2, '0')}`
+  return `LX-${mmdd}-${roll}`
+}
+
 export function inProgress(exam: MyExam): boolean {
   if (exam.state === 'not_started') return exam.exam_status !== 'ended'
   return exam.state === 'coding' || exam.state === 'submitted' || exam.state === 'viva'
@@ -292,12 +305,15 @@ export function useViva(examId: number, enabled: boolean, waiting: boolean) {
 export function useVivaActions(examId: number) {
   const queryClient = useQueryClient()
   const update = (viva: Viva) => queryClient.setQueryData(vivaKey(examId), viva)
+  // A refusal usually means the viva's time ran out meanwhile: ask where things stand
+  const onError = () => void queryClient.invalidateQueries({ queryKey: vivaKey(examId), exact: true })
   const path = `/student/exams/${examId}/viva`
   return {
     answer: useMutation({
       mutationFn: ({ id, answer }: { id: number; answer: string }) =>
         apiPut<Viva>(`${path}/${id}`, { answer }),
       onSuccess: update,
+      onError,
     }),
     record: useMutation({
       mutationFn: ({ id, audio }: { id: number; audio: Blob }) => {
@@ -307,6 +323,7 @@ export function useVivaActions(examId: number) {
         return apiPost<Viva>(`${path}/${id}/audio`, form)
       },
       onSuccess: update,
+      onError,
     }),
     finish: useMutation({
       mutationFn: () => apiPost<Viva>(`${path}/finish`),
@@ -315,6 +332,7 @@ export function useVivaActions(examId: number) {
         queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
         queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
       },
+      onError,
     }),
   }
 }

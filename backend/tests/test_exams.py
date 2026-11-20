@@ -114,9 +114,14 @@ def test_the_clock(sqlite_db, exam):
     assert exams.status(exam, now) == "live"
 
     # Extra time for one student keeps the exam live after everyone else's time is up
-    exams.extend(exam.sessions[:1], 10)
+    exams.extend(exam.sessions[:1], 10, now)
     assert exams.status(exam, now + timedelta(minutes=95)) == "live"
     assert exams.status(exam, now + timedelta(minutes=101)) == "ended"
+
+    # Extra time after the deadline has passed counts from now, so it is really given
+    late = now + timedelta(minutes=120)
+    exams.extend(exam.sessions[1:2], 5, late)
+    assert exams.as_utc(exam.sessions[1].deadline) == late + timedelta(minutes=5)
 
     exams.end_now(exam, now + timedelta(minutes=30))
     assert exams.status(exam, now + timedelta(minutes=30)) == "ended"

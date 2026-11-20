@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Invigilator’s desk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box}
+th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+td{font-size:18px;padding:0 14px;height:56px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace;font-size:14px}
+.name{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Exams</a>
+<a href="Problems.dc.html" class="btn" style="border:none;color:#5E584C">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="display:inline-flex;align-items:center;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;white-space:nowrap"><span class="pulse" style="width:10px;height:10px;border-radius:999px;background:#1D1B16"></span>Live · 1:12:40 left</span>
+<button type="button" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">End exam</button>
+</header>
+
+<div style="display:flex;flex-direction:column;gap:8px;padding:28px 0 22px">
+<span class="cap">Invigilator’s desk · live</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Data Structures Lab — CSE, Section C</h1>
+<span style="font-size:19px;color:#5E584C">Lab 3 · 19 Nov · 10:00 – 12:00 · 1 problem, 12 approved variants</span>
+</div>
+
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Live updates paused.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Can’t reach the exam server. Figures below are from 10:58. Students can keep working; their answers save on their computers.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" aria-label="Loading register" style="display:flex;flex-direction:column;gap:0;border:1.5px solid #1D1B16;background:#FBF8F1">
+<div style="display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1.5px solid #1D1B16"><span class="spin" aria-hidden="true"></span><span style="font-size:20px">Loading the register…</span></div>
+<sc-for list="{{skeleton}}" as="k" hint-placeholder-count="8"><div style="display:flex;gap:28px;align-items:center;padding:20px;border-bottom:1px solid #D8CFBC"><span class="sk" style="width:28px"></span><span class="sk" style="width:200px"></span><span class="sk" style="width:90px"></span><span class="sk" style="width:60px"></span><span class="sk" style="width:110px"></span></div></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:48px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<span style="font-size:32px;font-weight:500">No students on this exam yet.</span>
+<span style="font-size:19px;color:#5E584C;max-width:600px">Add a class list to the exam so students can sign in and get their variants.</span>
+<a href="Students.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Import a class list</a>
+</div>
+</sc-if>
+
+<sc-if value="{{hasData}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));border-top:1.5px solid #1D1B16;border-bottom:1.5px solid #1D1B16">
+<div style="display:flex;flex-direction:column;gap:4px;padding:18px 22px 18px 0"><span class="cap">Present</span><span style="font-size:54px;line-height:1;font-weight:500;white-space:nowrap">{{c.present}}<span style="font-size:24px;color:#5E584C"> / {{c.total}}</span></span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:18px 22px;border-left:1px solid #CFC5B0"><span class="cap">Handed in</span><span style="font-size:54px;line-height:1;font-weight:500">{{c.submitted}}</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:18px 22px;border-left:1px solid #CFC5B0"><span class="cap">Vivas done</span><span style="font-size:54px;line-height:1;font-weight:500">{{c.done}}</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:18px 22px;border-left:1px solid #CFC5B0"><span class="cap" style="color:#B3261E">Flagged</span><span style="font-family:Caveat,cursive;font-size:54px;line-height:1;font-weight:700;color:#B3261E;white-space:nowrap">{{c.flagged}} students</span></div>
+</div>
+
+<section aria-label="Register" style="display:flex;flex-direction:column;gap:14px;padding-top:26px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
+<h2 style="margin:0;font-size:26px;font-weight:600">Register</h2>
+<div role="group" aria-label="Filter students" style="display:flex;flex-wrap:wrap;gap:6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="6">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" class="btn" style="min-height:40px;padding:0 14px;font-size:13px;white-space:nowrap;background:{{f.bg}};color:{{f.fg}};border:1.5px solid #1D1B16">{{f.label}} · {{f.count}}</button>
+</sc-for>
+</div>
+<div style="flex:1"></div>
+<label for="q" class="cap">Find</label>
+<input id="q" type="search" value="{{query}}" onChange="{{onQuery}}" placeholder="Name or roll no." style="min-height:44px;width:240px;max-width:100%;box-sizing:border-box;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FBF8F1;font:17px Newsreader,Georgia,serif;color:#1D1B16">
+</div>
+
+<div style="overflow-x:auto;background:#FBF8F1;border:1.5px solid #1D1B16">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr><th>Seat</th><th>Student</th><th>Roll no.</th><th>Variant</th><th>Status</th><th>Hidden tests</th><th>Copy check</th><th>Viva</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Action</span></th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<tr>
+<td class="mono" style="color:#5E584C">{{r.seatNo}}</td>
+<td><span class="name" title="{{r.name}}">{{r.name}}</span></td>
+<td class="mono">{{r.roll}}</td>
+<td class="mono">{{r.variant}}</td>
+<td><span class="cap" style="color:#1D1B16">{{r.status}}</span></td>
+<td class="mono">{{r.tests}}</td>
+<td>
+<sc-if value="{{r.flag}}" hint-placeholder-val="{{false}}">
+<span style="display:inline-flex;align-items:center;gap:8px;font-family:Caveat,cursive;font-size:24px;font-weight:700;color:#B3261E;line-height:1;white-space:nowrap"><span style="padding:2px 8px;border:2px solid #B3261E;border-radius:50% 44% 52% 46%">{{r.sim}}</span>w/ {{r.pair}}</span>
+</sc-if>
+<sc-if value="{{r.noflag}}" hint-placeholder-val="{{true}}"><span class="mono" style="color:#5E584C">{{r.sim}}</span></sc-if>
+</td>
+<td class="mono">{{r.viva}}</td>
+<td style="text-align:right">
+<sc-if value="{{r.flag}}" hint-placeholder-val="{{false}}">
+<a href="Plagiarism.dc.html" class="btn" style="min-height:40px;padding:0 14px;font-size:13px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16;white-space:nowrap">Review pair</a>
+</sc-if>
+<sc-if value="{{r.noflag}}" hint-placeholder-val="{{true}}">
+<a href="StudentDetail.dc.html" class="btn" style="min-height:40px;padding:0 4px;font-size:13px;border:none;text-decoration:underline;text-underline-offset:4px">Open</a>
+</sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:28px">
+<span style="font-size:19px;font-style:italic;color:#5E584C">No students match “{{query}}” in {{filterName}}.</span>
+<button type="button" class="btn" onClick="{{clear}}" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Clear search and filter</button>
+</div>
+</sc-if>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between">
+<span class="cap">Showing {{range}} of {{shown}}</span>
+<div style="display:flex;gap:8px">
+<button type="button" class="btn" onClick="{{prev}}" disabled="{{atStart}}" aria-label="Previous page" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">←</button>
+<span class="mono" style="display:inline-flex;align-items:center;padding:0 10px">Page {{page}} of {{pages}}</span>
+<button type="button" class="btn" onClick="{{next}}" disabled="{{atEnd}}" aria-label="Next page" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">→</button>
+</div>
+</div>
+</section>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.all = [{"name": "Aarav Mehta", "roll": "2323541", "seat": 14, "variant": "V07", "key": "viva", "tests": "5 / 6", "sim": "18%", "viva": "—"}, {"name": "Simran Kaur", "roll": "2323562", "seat": 15, "variant": "V12", "key": "done", "tests": "6 / 6", "sim": "22%", "viva": "8 / 10"}, {"name": "Rohit Verma", "roll": "2323538", "seat": 16, "variant": "V05", "key": "done", "tests": "6 / 6", "sim": "91%", "viva": "4 / 10", "flag": true, "pair": "Karan S."}, {"name": "Ishita Sharma", "roll": "2323547", "seat": 17, "variant": "V10", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Karan Singh", "roll": "2323529", "seat": 18, "variant": "V03", "key": "done", "tests": "6 / 6", "sim": "91%", "viva": "7 / 10", "flag": true, "pair": "Rohit V."}, {"name": "Neha Gupta", "roll": "2323555", "seat": 19, "variant": "V08", "key": "done", "tests": "4 / 6", "sim": "14%", "viva": "9 / 10"}, {"name": "Arjun Yadav", "roll": "2323533", "seat": 20, "variant": "V01", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Pooja Rani", "roll": "2323568", "seat": 21, "variant": "V06", "key": "done", "tests": "5 / 6", "sim": "9%", "viva": "7 / 10"}, {"name": "Sai Venkata Lakshmi Narasimha Rao", "roll": "2323501", "seat": 22, "variant": "V11", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Harpreet Singh Gill", "roll": "2323502", "seat": 23, "variant": "V04", "key": "done", "tests": "6 / 6", "sim": "22%", "viva": "9 / 10"}, {"name": "Ananya Iyer", "roll": "2323503", "seat": 24, "variant": "V09", "key": "done", "tests": "4 / 6", "sim": "9%", "viva": "6 / 10"}, {"name": "Mohammed Faizan Ansari", "roll": "2323504", "seat": 25, "variant": "V02", "key": "viva", "tests": "6 / 6", "sim": "18%", "viva": "—"}, {"name": "Kavya Reddy", "roll": "2323505", "seat": 26, "variant": "V07", "key": "done", "tests": "3 / 6", "sim": "14%", "viva": "8 / 10"}, {"name": "Vikram Chauhan", "roll": "2323506", "seat": 27, "variant": "V12", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Riya Bansal", "roll": "2323507", "seat": 28, "variant": "V05", "key": "done", "tests": "6 / 6", "sim": "26%", "viva": "8 / 10"}, {"name": "Aditya Kulkarni", "roll": "2323508", "seat": 29, "variant": "V10", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Sneha Patil", "roll": "2323509", "seat": 30, "variant": "V03", "key": "done", "tests": "6 / 6", "sim": "12%", "viva": "9 / 10"}, {"name": "Gurleen Kaur Sandhu", "roll": "2323510", "seat": 31, "variant": "V08", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Rahul Mishra", "roll": "2323511", "seat": 32, "variant": "V01", "key": "done", "tests": "6 / 6", "sim": "9%", "viva": "7 / 10"}, {"name": "Tanvi Joshi", "roll": "2323512", "seat": 33, "variant": "V06", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Abdul Rehman Qureshi", "roll": "2323513", "seat": 34, "variant": "V11", "key": "absent", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Priyanka Thakur", "roll": "2323514", "seat": 35, "variant": "V04", "key": "done", "tests": "6 / 6", "sim": "7%", "viva": "8 / 10"}, {"name": "Manish Kumar Paswan", "roll": "2323515", "seat": 36, "variant": "V09", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Divya Nair", "roll": "2323516", "seat": 37, "variant": "V02", "key": "done", "tests": "6 / 6", "sim": "11%", "viva": "9 / 10"}, {"name": "Yash Agarwal", "roll": "2323517", "seat": 38, "variant": "V07", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Jaspreet Kaur", "roll": "2323518", "seat": 39, "variant": "V12", "key": "viva", "tests": "6 / 6", "sim": "22%", "viva": "—"}, {"name": "Siddharth Menon", "roll": "2323519", "seat": 40, "variant": "V05", "key": "done", "tests": "3 / 6", "sim": "9%", "viva": "8 / 10"}, {"name": "Nikita Saini", "roll": "2323520", "seat": 1, "variant": "V02", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Deepak Rawat", "roll": "2323521", "seat": 2, "variant": "V07", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Ayesha Siddiqui", "roll": "2323522", "seat": 3, "variant": "V12", "key": "done", "tests": "5 / 6", "sim": "7%", "viva": "7 / 10"}, {"name": "Kunal Arora", "roll": "2323523", "seat": 4, "variant": "V05", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Meenakshi Sundaram", "roll": "2323524", "seat": 5, "variant": "V10", "key": "done", "tests": "4 / 6", "sim": "11%", "viva": "6 / 10"}, {"name": "Rajat Bhardwaj", "roll": "2323525", "seat": 6, "variant": "V03", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Shruti Pandey", "roll": "2323526", "seat": 7, "variant": "V08", "key": "viva", "tests": "3 / 6", "sim": "22%", "viva": "—"}, {"name": "Amandeep Singh", "roll": "2323527", "seat": 8, "variant": "V01", "key": "done", "tests": "5 / 6", "sim": "9%", "viva": "5 / 10"}, {"name": "Lakshmi Priya Subramanian", "roll": "2323528", "seat": 9, "variant": "V06", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Varun Malik", "roll": "2323530", "seat": 10, "variant": "V11", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Sakshi Dhillon", "roll": "2323531", "seat": 11, "variant": "V04", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Imran Khan", "roll": "2323532", "seat": 12, "variant": "V09", "key": "absent", "tests": "—", "sim": "—", "viva": "—"}, {"name": "Bhavya Goel", "roll": "2323534", "seat": 13, "variant": "V02", "key": "writing", "tests": "—", "sim": "—", "viva": "—"}];
+this.state = { filter: 'all', query: '', page: 0 };
+}
+renderVals() {
+var self = this, s = this.state, all = this.all;
+var st = this.props.state || 'normal';
+var labels = { writing: 'Writing', viva: 'In viva', done: 'Done', absent: 'Absent' };
+var match = function (r, f) { if (f === 'all') return true; if (f === 'flag') return !!r.flag; return r.key === f; };
+var cnt = function (f) { return all.filter(function (r) { return match(r, f); }).length; };
+var defs = [['all', 'All'], ['writing', 'Writing'], ['viva', 'In viva'], ['done', 'Done'], ['absent', 'Absent'], ['flag', 'Flagged']];
+var filters = defs.map(function (d) {
+var on = s.filter === d[0];
+return { label: d[1], on: on, count: cnt(d[0]), bg: on ? '#1D1B16' : 'transparent', fg: on ? '#FBF8F1' : '#1D1B16',
+pick: function () { self.setState({ filter: d[0], page: 0 }); } };
+});
+var q = s.query.trim().toLowerCase();
+var list = all.slice().sort(function (a, b) { return a.seat - b.seat; }).filter(function (r) {
+return match(r, s.filter) && (!q || r.name.toLowerCase().indexOf(q) > -1 || r.roll.indexOf(q) > -1);
+}).map(function (r) {
+return Object.assign({}, r, { seatNo: String(r.seat).padStart(2, '0'), status: labels[r.key], flag: !!r.flag, noflag: !r.flag, pair: r.pair || '' });
+});
+var size = 12, pages = Math.max(1, Math.ceil(list.length / size)), page = Math.min(s.page, pages - 1);
+var rows = list.slice(page * size, page * size + size);
+var from = list.length ? page * size + 1 : 0, to = page * size + rows.length;
+var c = { total: all.length, present: all.length - cnt('absent'), submitted: cnt('viva') + cnt('done'), done: cnt('done'), flagged: cnt('flag') };
+var fname = defs.filter(function (d) { return d[0] === s.filter; })[0][1];
+return {
+isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', hasData: st === 'normal' || st === 'error',
+skeleton: [1, 2, 3, 4, 5, 6, 7, 8],
+c: c, filters: filters, rows: rows, query: s.query, filterName: fname === 'All' ? 'all students' : '“' + fname + '”',
+noMatch: list.length === 0,
+range: from + '–' + to, shown: list.length, page: page + 1, pages: pages,
+atStart: page === 0, atEnd: page >= pages - 1,
+prev: function () { self.setState({ page: Math.max(0, page - 1) }); },
+next: function () { self.setState({ page: Math.min(pages - 1, page + 1) }); },
+clear: function () { self.setState({ query: '', filter: 'all', page: 0 }); },
+onQuery: function (e) { self.setState({ query: e.target.value, page: 0 }); }
+};
+}
+}
+</script>
+</body>
+</html>

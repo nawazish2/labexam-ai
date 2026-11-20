@@ -1,19 +1,26 @@
-import { Plus, Sparkles } from 'lucide-react'
+// The problem bank (docs/design/screens/Problems.dc.html). Each problem is a base question with
+// the teacher's solution and tests; its variants are what students get. A problem is ready once
+// enough variants are approved and pass their own tests.
+
 import { useState } from 'react'
 import { Link } from 'react-router'
 
-import { Pill } from '@/components/Pill'
-import { Note, Panel } from '@/components/Surface'
-import { FilterChips, PageTitle, SearchBox } from '@/components/teacher/Bits'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
+import { Button, Chip, ChipGroup, StatePanel, Table, Td, TextField, Th } from '@/components/paper'
+import { TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
 import { dayOrToday } from '@/lib/format'
 import { POOL_TARGET, type ProblemState, problemState } from '@/lib/problems'
+import { LANGUAGE_NAMES } from '@/lib/student'
 import { type ProblemSummary, useProblems } from '@/lib/teacher'
-import { cn } from '@/lib/utils'
 
 type Filter = 'all' | ProblemState
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'review', label: 'To review' },
+  { key: 'ready', label: 'Ready' },
+  { key: 'not_ready', label: 'Not ready' },
+]
 
 export function ProblemsPage() {
   const problems = useProblems()
@@ -21,170 +28,157 @@ export function ProblemsPage() {
   const [search, setSearch] = useState('')
 
   const all = problems.data ?? []
-  const count = (state: ProblemState) => all.filter((problem) => problemState(problem) === state).length
+  const count = (key: Filter) => (key === 'all' ? all.length : all.filter((problem) => problemState(problem) === key).length)
   const needle = search.trim().toLowerCase()
   const shown = all.filter(
-    (problem) =>
-      (filter === 'all' || problemState(problem) === filter) && (!needle || problem.title.toLowerCase().includes(needle)),
+    (problem) => (filter === 'all' || problemState(problem) === filter) && (!needle || problem.title.toLowerCase().includes(needle)),
+  )
+  const write = (
+    <Button asChild>
+      <Link to={`${HOME.teacher}/problems/new`}>Write a problem</Link>
+    </Button>
   )
 
   return (
-    <TeacherShell>
-      <PageTitle
-        title="Problems"
-        sub={
-          <span className="block max-w-[640px]">
-            Each problem gets {POOL_TARGET - 5} to {POOL_TARGET} versions, so neighbours never share one. Only versions
-            you approve, and that pass their own tests, are handed out.
-          </span>
-        }
-        actions={
-          <Button asChild>
-            <Link to={`${HOME.teacher}/problems/new`}>
-              <Plus />
-              New problem
-            </Link>
-          </Button>
-        }
-      />
+    <TeacherPage>
+      <div className="flex flex-wrap items-end gap-x-7 gap-y-4 pt-7 pb-6">
+        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-2">
+          <span className="paper-cap">Problem bank</span>
+          <h1 className="m-0 text-[46px] leading-[1.08] font-medium tracking-[-0.025em]">Problems</h1>
+          <p className="m-0 max-w-[680px] text-[19px] leading-normal text-muted">
+            Each problem gets {POOL_TARGET - 5} to {POOL_TARGET} variants, so students next to each other never share
+            one. Only variants you approve, and that pass their own tests, are handed out.
+          </p>
+        </div>
+        {all.length > 0 && write}
+      </div>
 
-      {all.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <FilterChips<Filter>
-            label="Show"
-            value={filter}
-            onChange={setFilter}
-            chips={[
-              { key: 'all', label: 'All', count: all.length },
-              { key: 'ready', label: 'Ready', count: count('ready') },
-              { key: 'review', label: 'To review', count: count('review') },
-              { key: 'not_ready', label: 'Not ready', count: count('not_ready') },
-            ]}
-          />
-          <SearchBox value={search} onChange={setSearch} placeholder="Search problems" className="w-full sm:ml-auto sm:w-[280px]" />
+      {problems.isPending ? (
+        <StatePanel kind="loading" title="Loading problems…" />
+      ) : problems.isError ? (
+        <StatePanel kind="error" title="Couldn’t load the problems." action={<Button onClick={() => problems.refetch()}>Try again</Button>}>
+          {problems.error.message}
+        </StatePanel>
+      ) : all.length === 0 ? (
+        <StatePanel kind="empty" title="No problems yet." action={write}>
+          Write a base problem with your solution and its tests. Once your solution passes them, the AI drafts variants
+          for you to approve.
+        </StatePanel>
+      ) : (
+        <div className="flex flex-col gap-3 pb-14">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div className="flex flex-col gap-2">
+              <span className="paper-cap">Show</span>
+              <ChipGroup label="Show">
+                {FILTERS.map(({ key, label }) => (
+                  <Chip key={key} label={label} count={count(key)} selected={filter === key} onClick={() => setFilter(key)} />
+                ))}
+              </ChipGroup>
+            </div>
+            <div className="flex-1" />
+            <TextField
+              label="Find"
+              type="search"
+              value={search}
+              placeholder="Problem title"
+              onChange={(event) => setSearch(event.target.value)}
+              wrapperClassName="w-full sm:w-[280px]"
+            />
+          </div>
+          <Table label="Problems">
+            <thead>
+              <tr>
+                <Th>Problem</Th>
+                <Th>Type</Th>
+                <Th className="text-right">Hidden tests</Th>
+                <Th className="text-right">Variants ready</Th>
+                <Th>Your solution</Th>
+                <Th>Updated</Th>
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <Td colSpan={7}>
+                    <span className="flex flex-wrap items-center gap-4">
+                      <span className="text-muted italic">No problems match.</span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setFilter('all')
+                          setSearch('')
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    </span>
+                  </Td>
+                </tr>
+              ) : (
+                shown.map((problem) => <Row key={problem.id} problem={problem} />)
+              )}
+            </tbody>
+          </Table>
+          <p className="m-0 text-base text-muted">
+            Variants are written by the AI model on the lab server, then checked by running their own solution against
+            their own tests. Nothing leaves the college.
+          </p>
         </div>
       )}
-
-      <Panel aria-label="Problems">
-        {problems.isPending ? (
-          <div className="m-[22px] h-48 animate-pulse rounded-lg bg-g1" />
-        ) : problems.isError ? (
-          <p className="p-[22px] text-sm text-fail">Couldn't load the problems: {problems.error.message}</p>
-        ) : all.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 px-[22px] py-6">
-            <p className="text-sm font-semibold">No problems yet</p>
-            <p className="max-w-[560px] text-13 text-tx2">
-              Write one with your solution and its tests. Once your solution passes them, the model can write versions
-              of it for you to approve.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-xs whitespace-nowrap text-tx3">
-                  <th className="py-3 pr-3.5 pl-[22px] font-semibold">Problem</th>
-                  <th className="px-3.5 font-semibold">Ready versions</th>
-                  <th className="px-3.5 font-semibold">Waiting for review</th>
-                  <th className="px-3.5 font-semibold">Your solution</th>
-                  <th className="px-3.5 font-semibold">Updated</th>
-                  <th className="pr-[22px]" />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((problem) => (
-                  <Row key={problem.id} problem={problem} />
-                ))}
-              </tbody>
-            </table>
-            {shown.length === 0 && <p className="px-[22px] py-5 text-13 text-tx3">No problem matches.</p>}
-          </div>
-        )}
-      </Panel>
-
-      <Note icon={<Sparkles className="size-4" />}>
-        Versions are written by the local AI model on the lab server, then checked by running their own solution against
-        their own tests. Nothing leaves the college.
-      </Note>
-    </TeacherShell>
+    </TeacherPage>
   )
 }
 
 function Row({ problem }: { problem: ProblemSummary }) {
   const state = problemState(problem)
   const to = `${HOME.teacher}/problems/${problem.id}`
-  const fill = Math.min(1, problem.pool / POOL_TARGET)
   return (
-    <tr className="border-b border-g1 last:border-0">
-      <td className="py-3 pr-3.5 pl-[22px]">
-        <span className="flex items-center gap-3.5">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'mono grid size-10 shrink-0 place-items-center rounded-md text-13 font-semibold',
-              state === 'not_ready' ? 'bg-flag-tint text-[#c2410c]' : 'bg-g1 text-ink-2',
-            )}
-          >
-            {monogram(problem.title)}
-          </span>
-          <span className="flex min-w-0 flex-col leading-5">
-            <Link to={to} className="font-semibold whitespace-nowrap hover:underline">
-              {problem.title}
-            </Link>
-            <span className="text-13 whitespace-nowrap text-tx3">
-              {problem.language === 'sql' && 'SQL · '}
-              {problem.data_files > 0 && `${problem.data_files} data ${problem.data_files === 1 ? 'file' : 'files'} · `}
-              {problem.hidden_tests} hidden {problem.hidden_tests === 1 ? 'test' : 'tests'}
-              {problem.exams > 0 && ` · used by ${problem.exams === 1 ? 'an exam' : `${problem.exams} exams`}`}
-            </span>
-          </span>
+    <tr>
+      <Td>
+        <span className="flex flex-col">
+          <Link to={to} className="block max-w-[340px] truncate font-medium" title={problem.title}>
+            {problem.title}
+          </Link>
+          {problem.exams > 0 && (
+            <span className="text-base text-muted">used by {problem.exams === 1 ? 'one exam' : `${problem.exams} exams`}</span>
+          )}
         </span>
-      </td>
-      <td className="px-3.5">
-        <span className="flex items-center gap-2.5">
-          <span className="h-1.5 w-[90px] overflow-hidden rounded-full bg-g1">
-            <span
-              className={cn('block h-full rounded-full', problem.pool >= POOL_TARGET - 5 ? 'bg-pass' : 'bg-running')}
-              style={{ width: `${fill * 100}%` }}
-            />
-          </span>
-          <span className="whitespace-nowrap tabular-nums">
-            <b className="font-semibold">{problem.pool}</b> <span className="text-tx3">/ {POOL_TARGET}</span>
-          </span>
+      </Td>
+      <Td className="text-ink-2">
+        {problem.language === 'sql' ? 'SQL' : `Code · ${LANGUAGE_NAMES[problem.language]}`}
+        {problem.data_files > 0 && ` · ${problem.data_files} ${problem.data_files === 1 ? 'file' : 'files'}`}
+      </Td>
+      <Td mono className="text-right">
+        {problem.hidden_tests}
+      </Td>
+      <Td mono className="text-right">
+        {problem.pool} <span className="text-muted">/ {POOL_TARGET}</span>
+        {problem.waiting > 0 && <span className="block font-serif text-base text-ink-2">{problem.waiting} to review</span>}
+      </Td>
+      <Td className="text-ink-2">
+        {problem.check === null
+          ? 'Not checked'
+          : problem.check.status === 'checking'
+            ? 'Checking…'
+            : problem.check.status === 'passed'
+              ? 'Passes its tests'
+              : <span className="font-semibold text-ink">Fails its tests</span>}
+      </Td>
+      <Td className="text-ink-2">{dayOrToday(problem.updated_at)}</Td>
+      <Td className="text-right">
+        <span className="inline-flex gap-1">
+          <Button asChild variant="text" size="sm">
+            <Link to={to}>{state === 'not_ready' && problem.check?.status !== 'passed' ? 'Fix' : 'Edit'}</Link>
+          </Button>
+          <Button asChild variant="text" size="sm">
+            <Link to={`${to}/versions`}>{state === 'review' ? 'Review variants' : 'Variants'}</Link>
+          </Button>
         </span>
-      </td>
-      <td className="px-3.5 whitespace-nowrap">
-        {problem.waiting > 0 ? <Pill tone="amber">{problem.waiting} to review</Pill> : <span className="text-tx3">None</span>}
-      </td>
-      <td className="px-3.5 whitespace-nowrap">
-        {problem.check === null ? (
-          <Pill tone="grey">Not checked</Pill>
-        ) : problem.check.status === 'checking' ? (
-          <Pill tone="grey">Checking…</Pill>
-        ) : problem.check.status === 'passed' ? (
-          <Pill tone="green">Passes all tests</Pill>
-        ) : (
-          <Pill tone="red">Fails its tests</Pill>
-        )}
-      </td>
-      <td className="px-3.5 whitespace-nowrap text-tx2">{dayOrToday(problem.updated_at)}</td>
-      <td className="py-2.5 pr-[22px] text-right">
-        {state === 'not_ready' ? (
-          <Button size="sm" asChild>
-            <Link to={to}>Fix</Link>
-          </Button>
-        ) : (
-          <Button size="sm" variant={state === 'review' ? 'default' : 'light'} asChild>
-            <Link to={`${to}/versions`}>{state === 'review' ? 'Review' : 'Versions'}</Link>
-          </Button>
-        )}
-      </td>
+      </Td>
     </tr>
   )
-}
-
-/** Two letters for the problem's tile: the first letters of its first two words. */
-function monogram(title: string): string {
-  const words = title.split(/\s+/).filter((word) => /^\w/.test(word))
-  return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? words[0]?.[1] ?? '')).toUpperCase() || '·'
 }
