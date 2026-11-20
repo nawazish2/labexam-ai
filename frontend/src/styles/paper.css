@@ -1,0 +1,134 @@
+/*
+ * The exam-paper look (docs/design/DESIGN.md, sections 2 to 4): cream paper, serif headings,
+ * mono labels, thin ink rules, hard offset shadows. Red pen is for teacher flags and marks only;
+ * the highlighter marks code lines only.
+ *
+ * Pages rebuilt in this look wrap themselves in <Page> (components/paper), which sets the paper
+ * background. Pages not rebuilt yet keep the older look until their phase.
+ */
+
+@theme {
+  --font-serif: 'Newsreader Variable', Georgia, serif;
+
+  --color-paper: #f3eee3; /* page background */
+  --color-sheet: #fbf8f1; /* cards, tables, panels */
+  --color-sheet-input: #fffdf8; /* text inputs, canvases */
+  --color-ink: #1d1b16; /* text, rules, borders, primary buttons */
+  --color-ink-2: #33302a; /* secondary body text */
+  --color-muted: #5e584c; /* captions and labels; 4.5:1 on paper */
+  --color-faint: #8a8272; /* line numbers, disabled fill */
+  --color-rule: #cfc5b0; /* thin dividers */
+  --color-rule-soft: #d8cfbc; /* table row dividers */
+  --color-ruled-line: #e4dccb; /* an answer sheet's ruled lines, skeleton bars */
+  --color-margin-red: #d98a82; /* the margin line beside line numbers */
+  --color-red-pen: #b3261e; /* teacher flags and marks only, and printed error text */
+  --color-blue-ink: #1f3a93; /* pass ticks, focus ring */
+  --color-highlighter: #f4df7a; /* highlighted code lines only */
+
+  --shadow-sheet: 6px 6px 0 var(--color-ink);
+  --shadow-sheet-lg: 8px 8px 0 var(--color-ink);
+  --shadow-sheet-sm: 5px 5px 0 var(--color-ink);
+}
+
+@layer components {
+  /* A small mono label in capitals, above a value or as a table head */
+  .paper-cap {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  /* Numbers line up in columns: roll numbers, scores, times */
+  .paper-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+  }
+
+  /* Red handwriting: a teacher's flag or mark. Never used on a student's exam screens. */
+  .red-pen {
+    font-family: var(--font-hand);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-red-pen);
+  }
+
+  /* The lined paper behind the answer sheet's code, one line per row of code */
+  .ruled {
+    background-color: var(--color-sheet);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--ruled-step, 28px) - 1px),
+      var(--color-ruled-line) calc(var(--ruled-step, 28px) - 1px),
+      var(--color-ruled-line) var(--ruled-step, 28px)
+    );
+    background-position: 0 var(--ruled-offset, 0px);
+  }
+
+  /* Monaco on the answer sheet: see-through, with the red margin line beside the numbers */
+  .paper-editor .monaco-editor,
+  .paper-editor .monaco-editor-background,
+  .paper-editor .monaco-editor .margin {
+    background: transparent;
+  }
+  /* The line sits between the numbers and the 16px gap before the code */
+  .paper-editor .monaco-editor .margin {
+    background: linear-gradient(
+      to left,
+      transparent 14.5px,
+      var(--color-margin-red) 14.5px,
+      var(--color-margin-red) 16px,
+      transparent 16px
+    );
+  }
+
+  /* One focus ring for every control on paper */
+  .paper-focus:focus-visible,
+  .paper :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-blue-ink);
+    outline-offset: 1px;
+  }
+
+  @keyframes paper-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .paper-spinner {
+    display: inline-block;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 2.5px solid var(--color-ink);
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: paper-spin 0.8s linear infinite;
+  }
+
+  @keyframes paper-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+  .paper-pulse {
+    animation: paper-blink 1.2s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-spinner {
+    animation-duration: 2.4s;
+  }
+  .paper-pulse {
+    animation: none;
+  }
+}

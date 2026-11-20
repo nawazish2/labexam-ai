@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Spoken viva</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.row{display:flex;white-space:pre;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:28px;color:#1D1B16}
+.no{width:44px;flex:none;text-align:right;padding-right:12px;color:#8A8272;border-right:1.5px solid #D98A82;margin-right:16px}
+@keyframes wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.bar{width:5px;height:52px;background:#1D1B16;border-radius:1px;transform-origin:center;animation:wave 1.1s ease-in-out infinite}
+.bar.still{animation:none;transform:scaleY(.12)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Spoken viva</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<nav aria-label="Viva progress" style="display:flex;align-items:center;gap:6px">
+<span class="cap" style="margin-right:8px">Question</span>
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<sc-if value="{{s.current}}" hint-placeholder-val="{{false}}">
+<span aria-current="step" style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;font-style:italic;color:#FBF8F1;background:#1D1B16;border-radius:999px">{{s.n}}</span>
+</sc-if>
+<sc-if value="{{s.done}}" hint-placeholder-val="{{false}}">
+<span style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;font-style:italic;color:#5E584C;text-decoration:line-through">{{s.n}}</span>
+</sc-if>
+<sc-if value="{{s.todo}}" hint-placeholder-val="{{true}}">
+<span style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;font-style:italic;color:#1D1B16">{{s.n}}</span>
+</sc-if>
+</sc-for>
+</nav>
+<a href="Main.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Answer sheet</a>
+</header>
+
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 36px;padding:16px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta · 2323541</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Variant</span><span style="font-size:19px;font-weight:500">07 — Reverse in groups of k</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Submitted</span><span style="font-size:19px;font-weight:500">10:47 · 5 of 6 hidden tests</span></div>
+</div>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:28px;font-weight:500">Reading your code to prepare questions…</span>
+<span style="font-size:18px;color:#5E584C">This takes a few seconds. Please stay on this page.</span>
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:34px;font-weight:500">This exam has no viva.</span>
+<span style="font-size:19px;color:#5E584C;max-width:520px">Your teacher turned the viva off for this practical. Your answer is handed in and you can leave.</span>
+<a href="MyExams.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.6" stroke-linecap="square"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M3 3l18 18"/></svg>
+<span style="font-size:34px;font-weight:500">We can’t hear your microphone.</span>
+<span style="font-size:19px;color:#5E584C;max-width:560px">Allow microphone access in the browser bar, or plug the headset in again. If it still fails, raise your hand and the invigilator will help.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try the microphone again</button>
+</div>
+</sc-if>
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:48px;padding-top:32px;align-items:flex-start">
+
+<section aria-label="Your submitted code" style="flex:1 1 420px;max-width:540px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600">solution.py</span>
+<span class="cap">as submitted · read-only</span>
+</div>
+<div style="padding:14px 0;overflow-x:auto">
+<sc-for list="{{code}}" as="l" hint-placeholder-count="12">
+<sc-if value="{{l.hl}}" hint-placeholder-val="{{false}}">
+<div class="row" style="background:#F4DF7A"><span class="no" style="color:#1D1B16;font-weight:600">{{l.n}}</span><span>{{l.t}}</span></div>
+</sc-if>
+<sc-if value="{{l.plain}}" hint-placeholder-val="{{true}}">
+<div class="row"><span class="no">{{l.n}}</span><span>{{l.t}}</span></div>
+</sc-if>
+</sc-for>
+</div>
+<div style="padding:12px 18px;border-top:1px solid #CFC5B0;font-size:15px;font-style:italic;color:#5E584C">Highlighted: the lines this question is about.</div>
+</section>
+
+<section aria-label="Viva" style="flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:28px">
+
+<sc-if value="{{inViva}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<span class="cap" style="color:#1D1B16">The examiner asks · lines {{q.lines}}</span>
+<h1 style="margin:0;font-size:44px;line-height:1.14;font-weight:500;letter-spacing:-0.02em;text-wrap:balance;max-width:780px">“{{q.text}}”</h1>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<button type="button" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2" stroke-linecap="square"><path d="M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 010 6"/></svg>Hear again</button>
+<button type="button" class="btn" onClick="{{toggleLang}}" aria-pressed="{{hindi}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">{{langLabel}}</button>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:22px;padding:28px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:22px">
+<button type="button" aria-label="{{micLabel}}" onClick="{{toggleRec}}" style="width:84px;height:84px;flex:none;border-radius:999px;border:2px solid #1D1B16;background:{{micBg}};display:flex;align-items:center;justify-content:center;cursor:pointer">
+<sc-if value="{{recording}}" hint-placeholder-val="{{false}}"><span style="width:24px;height:24px;background:#FBF8F1"></span></sc-if>
+<sc-if value="{{notRecording}}" hint-placeholder-val="{{true}}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.8" stroke-linecap="square"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></sc-if>
+</button>
+<div style="display:flex;flex-direction:column;gap:4px;flex:none;min-width:210px;white-space:nowrap">
+<span style="font-size:21px;font-weight:600">{{statusText}}</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:15px;color:#5E584C">{{clock}} / 01:30</span>
+</div>
+<div aria-hidden="true" style="flex:1 1 200px;display:flex;align-items:center;gap:5px;height:56px;overflow:hidden">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="28">
+<sc-if value="{{recording}}" hint-placeholder-val="{{false}}"><span class="bar" style="animation-delay:{{b.d}}"></span></sc-if>
+<sc-if value="{{notRecording}}" hint-placeholder-val="{{true}}"><span class="bar still"></span></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid #CFC5B0;min-height:96px">
+<span class="cap">Transcript</span>
+<sc-if value="{{hasWords}}" hint-placeholder-val="{{true}}">
+<p style="margin:0;font-size:21px;line-height:1.5;font-style:italic;text-wrap:pretty">{{transcript}}<sc-if value="{{recording}}" hint-placeholder-val="{{false}}"><span class="pulse" style="font-style:normal">▍</span></sc-if></p>
+</sc-if>
+<sc-if value="{{noWords}}" hint-placeholder-val="{{false}}">
+<p style="margin:0;font-size:19px;line-height:1.5;color:#5E584C">Press the microphone and explain in your own words. English or Hindi, both are fine.</p>
+</sc-if>
+</div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+<button type="button" class="btn" onClick="{{next}}" disabled="{{cantNext}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16;min-height:50px;padding:0 24px">{{nextLabel}}
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+<button type="button" class="btn" onClick="{{redo}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16;min-height:50px">Record again</button>
+<span style="font-size:16px;font-style:italic;color:#5E584C;max-width:360px">Marked on whether you understand the logic and can explain your own code.</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{finished}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:20px;padding:40px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<span class="cap" style="color:#1D1B16">All four questions answered</span>
+<h1 style="margin:0;font-size:40px;line-height:1.15;font-weight:500;letter-spacing:-0.02em">Your viva is with the examiner.</h1>
+<p style="margin:0;font-size:20px;line-height:1.55;max-width:620px">Results for your code and your viva come out together, once your teacher has reviewed them. You can leave the lab now.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<button type="button" class="btn" onClick="{{restart}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Restart the demo</button>
+<a href="VivaDone.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Continue</a>
+</div>
+</div>
+</sc-if>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.src = [
+[6, 'def reverse_k(head, k):'],
+[7, '    prev, curr = None, head'],
+[8, '    count = 0'],
+[9, '    while curr and count < k:'],
+[10, '        nxt = curr.next'],
+[11, '        curr.next = prev'],
+[12, '        prev = curr'],
+[13, '        curr = nxt'],
+[14, '        count += 1'],
+[15, '    if curr:'],
+[16, '        head.next = reverse_k(curr, k)'],
+[17, '    return prev']
+];
+this.qs = [
+{ lines: '9–14', from: 9, to: 14, text: 'Walk me through the loop on lines 9 to 14. What is count keeping track of?', a: 'Count tells me how many nodes I have reversed in this group. The loop stops when I reach k nodes or the list ends, and each step I point the current node back to prev.' },
+{ lines: '15–16', from: 15, to: 16, text: 'On line 16, why do you attach the rest of the list to head.next and not to prev.next?', a: 'Because after the loop this group is reversed, so the old head is now the last node of the group. The next group has to come after it, so I connect head.next to the result of the recursive call.' },
+{ lines: '17', from: 17, to: 17, text: 'What is prev pointing to when you return it on line 17?', a: 'Prev is the last node I reversed, which is now the first node of this group, so it becomes the new head that the caller receives.' },
+{ lines: '9–16', from: 9, to: 16, text: 'One hidden test failed. What input breaks this code, and how would you fix it?', a: 'If fewer than k nodes are left at the end, my loop still reverses them. I should first count k nodes ahead, and if there are not enough, return head without reversing.' }
+];
+this.state = { q: 1, phase: 'done', secs: 34, hindi: false };
+}
+componentWillUnmount() { clearInterval(this.tick); }
+stopTimer() { clearInterval(this.tick); this.tick = null; }
+renderVals() {
+var self = this, s = this.state;
+var finished = s.q >= this.qs.length;
+var q = this.qs[Math.min(s.q, this.qs.length - 1)];
+var recording = s.phase === 'rec';
+var words = q.a.split(' ');
+var shown = s.phase === 'idle' ? 0 : (s.phase === 'done' ? words.length : Math.min(words.length, s.secs * 3));
+var mm = String(Math.floor(s.secs / 60)).padStart(2, '0');
+var ss = String(s.secs % 60).padStart(2, '0');
+var bars = [];
+for (var i = 0; i < 28; i++) bars.push({ d: ((i * 137) % 1000) / 1000 + 's' });
+var steps = this.qs.map(function (_, i) {
+return { n: i + 1, current: !finished && i === s.q, done: i < s.q, todo: !finished && i > s.q };
+});
+var code = this.src.map(function (r) {
+var hl = !finished && r[0] >= q.from && r[0] <= q.to;
+return { n: r[0], t: r[1], hl: hl, plain: !hl };
+});
+var st = this.props.state || 'normal';
+return {
+isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error',
+steps: steps, code: code, q: q, bars: bars,
+inViva: !finished, finished: finished,
+recording: recording, notRecording: !recording,
+micBg: recording ? '#1D1B16' : '#FBF8F1',
+micLabel: recording ? 'Stop recording' : 'Start recording your answer',
+statusText: recording ? 'Listening…' : (s.phase === 'done' ? 'Answer recorded' : 'Ready when you are'),
+clock: mm + ':' + ss,
+transcript: words.slice(0, shown).join(' '),
+hasWords: shown > 0, noWords: shown === 0,
+hindi: s.hindi, langLabel: s.hindi ? 'Answering in Hindi' : 'Answer in Hindi',
+cantNext: s.phase !== 'done',
+nextLabel: s.q === this.qs.length - 1 ? 'Finish viva' : 'Next question',
+toggleLang: function () { self.setState({ hindi: !self.state.hindi }); },
+toggleRec: function () {
+if (self.state.phase === 'rec') { self.stopTimer(); self.setState({ phase: 'done' }); return; }
+self.stopTimer();
+self.setState({ phase: 'rec', secs: 0 });
+self.tick = setInterval(function () {
+var n = self.state.secs + 1;
+if (n >= 90) { self.stopTimer(); self.setState({ secs: 90, phase: 'done' }); return; }
+self.setState({ secs: n });
+}, 1000);
+},
+redo: function () { self.stopTimer(); self.setState({ phase: 'idle', secs: 0 }); },
+next: function () { if (self.state.phase !== 'done') return; self.stopTimer(); self.setState({ q: self.state.q + 1, phase: 'idle', secs: 0 }); },
+restart: function () { self.stopTimer(); self.setState({ q: 0, phase: 'idle', secs: 0 }); }
+};
+}
+}
+</script>
+</body>
+</html>
