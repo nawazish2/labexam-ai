@@ -37,7 +37,7 @@ Use Kaggle Notebooks for everything, and keep Google Colab as the backup. Neithe
 
 Setup, once:
 
-1. Make one Kaggle account for the team (Sharanjit's), verify the phone number to unlock GPUs and internet in notebooks.
+1. Make a Kaggle account (Nawazish's) and verify the phone number to unlock GPUs and internet in notebooks.
 2. Create a private Kaggle dataset `labexam-detector-data` for the cleaned files, so every notebook reads the same version.
 3. The two notebooks are in the repo under `detector/`: `01_build_dataset.ipynb` (own AI samples, then the dataset) and `02_train_eval.ipynb` (training, calibration, evaluation, export). Each writes to Kaggle's output folder; notebook 1's `data` folder becomes the private dataset.
 4. Save the final model, tokenizer, threshold and calibration value as a private Kaggle dataset or a private Hugging Face repo, so FastAPI can download it.

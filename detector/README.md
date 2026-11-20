@@ -2,7 +2,9 @@
 
 The AI-code detector: the pipeline that builds its data, trains and compares the models,
 calibrates the winner and exports it for the app. Owner: Nawazish. The method and the reasons
-behind each step are in [docs/detector-training.md](../docs/detector-training.md).
+behind each step are in [docs/detector-training.md](../docs/detector-training.md). A beginner's
+step-by-step guide to running it on Kaggle is in
+[docs/detector-kaggle-guide.md](../docs/detector-kaggle-guide.md).
 
 The detector's score is only a hint for the viva and the teacher. It never changes marks.
 
@@ -23,19 +25,23 @@ scripts in `labdetect/`. Each notebook runs start to finish with **Save Version 
 
 ### On Kaggle, step by step
 
-1. **Notebook 1.** Kaggle > Create > Notebook > File > Import Notebook, pick
-   `detector/01_build_dataset.ipynb`. In the right panel set Accelerator to **GPU T4 x1** and
-   turn **Internet on** (the account needs a verified phone number). Save Version > Save & Run
-   All. Optional inputs: a dataset with `lab_problems.txt` (one lab problem per paragraph) and
-   the team lab set (`human/` and `ai/` folders, file names like `sum-of-digits_1.py`).
-2. When it finishes, open the version's Output and make a **private dataset named
-   `labexam-detector-data`** from the `data` folder. Read `data_card.md` there: every row count,
-   and any source that failed to load.
-3. **Notebook 2.** Import `detector/02_train_eval.ipynb`, same settings, Add Input >
-   `labexam-detector-data`, Save Version > Save & Run All. If it stops part way, add its own
-   output as an input and run it again; finished runs are skipped.
-4. Download `labexam-detector-model.zip` and the `results/` folder from its Output. Put
-   `results/` in `docs/results/` (the report's tables and charts) and unzip the model into
+The full beginner's version, with every click, is
+[docs/detector-kaggle-guide.md](../docs/detector-kaggle-guide.md). In short:
+
+1. The repo is private, so add two Kaggle secrets (Add-ons > Secrets): **GITHUB_TOKEN**, a
+   read-only GitHub token for this repo, and **HF_TOKEN**, a Hugging Face read token. The
+   notebooks clone `main`, so this code must be merged first.
+2. **Notebook 1.** Import `detector/01_build_dataset.ipynb`, set Accelerator to **GPU T4** (x1 or x2),
+   turn **Internet on** (needs a verified phone number), Save Version > Save & Run All. Optional
+   inputs: a dataset with `lab_problems.txt` (one lab problem per paragraph) and the team lab set
+   (`human/` and `ai/` folders, file names like `sum-of-digits_1.py`). Read `data/data_card.md`
+   in its Output: every row count, and any source that failed to load.
+3. **Notebook 2.** Import `detector/02_train_eval.ipynb`, same settings, Add Input > notebook 1's
+   output (or a private dataset `labexam-detector-data` made from its `data` folder), Save
+   Version > Save & Run All. If it stops part way, add its own output as an input and run it
+   again; finished runs are skipped.
+4. Download `labexam-detector-model.zip` and `labexam-detector-results.zip` from its Output.
+   Unzip the results into `docs/results/` (the report's tables and charts) and the model into
    `detector/model/` on the server laptop (below).
 
 If a dataset changed its columns, a loader stops with the real column names; `python -m
