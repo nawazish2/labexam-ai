@@ -3,7 +3,7 @@
 // drafts coming up, and whether every part of the server is running.
 
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Button, Card, CardHeader, Cross, StatePanel, Table, Td, Th, Tick } from '@/components/paper'
@@ -177,9 +177,13 @@ function LiveCard({ exam }: { exam: ExamSummary }) {
 }
 
 function Left({ endsAt }: { endsAt: string }) {
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
   const left = Math.max(0, Math.floor((new Date(endsAt).getTime() - now) / 1000))
-  return <> · about {countdown(left)} left</>
+  return <> · {countdown(left)} left</>
 }
 
 function Count({ label, value }: { label: string; value: string }) {
