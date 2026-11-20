@@ -2,16 +2,12 @@
 // CSV dataset, and how outputs are compared, since a model's score is a number near the expected
 // one rather than exactly it.
 
-import { FileText, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { Panel } from '@/components/Surface'
-import { Field } from '@/components/teacher/ProblemParts'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button, TextField } from '@/components/paper'
+import { Segmented } from '@/components/teacher/ProblemParts'
 import { fileName, type FormFile, MAX_FILE, MAX_FILES, MAX_FILES_TOTAL, pickedFile } from '@/lib/problems'
 import { type Checker, comparedBy, fileSize } from '@/lib/student'
-import { cn } from '@/lib/utils'
 
 const CHECKERS: { key: Checker; label: string }[] = [
   { key: 'exact', label: 'Exactly' },
@@ -51,20 +47,10 @@ export function DataFilesPanel({
   }
 
   return (
-    <Panel aria-label="Data files" className="flex flex-col gap-3.5 p-[22px]">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold tracking-tight">Data files</h2>
-        <span className="text-13 text-tx3">for ML labs: a CSV the program reads, next to it on every run</span>
-        <Button
-          variant="light"
-          size="sm"
-          className="ml-auto self-center"
-          disabled={files.length >= MAX_FILES}
-          onClick={() => picker.current?.click()}
-        >
-          <Upload />
-          Add file
-        </Button>
+        <h3 className="m-0 text-lg font-semibold">Data files</h3>
+        <span className="paper-cap">for ML labs · next to the program on every run</span>
         <input
           ref={picker}
           type="file"
@@ -79,43 +65,40 @@ export function DataFilesPanel({
         />
       </div>
       {error && (
-        <p role="alert" className="rounded-lg bg-fail-tint px-3.5 py-2.5 text-13 text-fail">
+        <p role="alert" className="m-0 text-base text-red-pen">
           {error}
         </p>
       )}
       {files.length === 0 ? (
-        <p className="text-13 text-tx2">
-          None. A program reads a file by its name, such as <span className="mono">pd.read_csv(&quot;marks.csv&quot;)</span>.
-          Every version of the problem gets the same files, and students see their first lines.
+        <p className="m-0 text-base text-muted">
+          None. A program reads a file by its name, such as <span className="font-mono text-sm">pd.read_csv(&quot;marks.csv&quot;)</span>.
+          Every variant gets the same files, and students see their first lines.
         </p>
       ) : (
         files.map((file) => (
-          <div key={file.name} className="overflow-hidden rounded-lg shadow-line">
-            <div className="flex items-center gap-2.5 bg-g2 py-1.5 pr-1.5 pl-3">
-              <FileText className="size-4 shrink-0 text-tx3" />
-              <span className="mono truncate text-13 font-semibold">{file.name}</span>
-              <span className="text-xs whitespace-nowrap text-tx3">
+          <div key={file.name} className="border-[1.5px] border-ink bg-sheet">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule py-1.5 pr-1.5 pl-3">
+              <span className="truncate font-mono text-13 font-semibold">{file.name}</span>
+              <span className="paper-cap">
                 {fileSize(file.size)} · {file.lines} {file.lines === 1 ? 'line' : 'lines'}
                 {file.content !== undefined && ' · not saved'}
               </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="ml-auto size-7"
-                aria-label={`Remove ${file.name}`}
-                onClick={() => onChange(files.filter((other) => other.name !== file.name), false)}
-              >
-                <X />
+              <div className="flex-1" />
+              <Button variant="text" size="sm" aria-label={`Remove ${file.name}`} onClick={() => onChange(files.filter((other) => other.name !== file.name), false)}>
+                Remove
               </Button>
             </div>
-            <pre className="mono max-h-36 overflow-auto border-t border-line px-3 py-2 text-xs leading-[18px] text-ink-2">
+            <pre className="m-0 max-h-36 overflow-auto px-3 py-2 font-mono text-xs leading-[18px] text-ink-2">
               {file.preview || '(empty)'}
-              {file.lines > 6 && <span className="text-tx3">{'\n'}… {file.lines - 6} more lines</span>}
+              {file.lines > 6 && <span className="text-muted">{'\n'}… {file.lines - 6} more lines</span>}
             </pre>
           </div>
         ))
       )}
-    </Panel>
+      <Button variant="secondary" size="sm" className="self-start" disabled={files.length >= MAX_FILES} onClick={() => picker.current?.click()}>
+        Add a data file
+      </Button>
+    </div>
   )
 }
 
@@ -131,42 +114,27 @@ export function CheckerFields({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Outputs must match">
-          <span role="radiogroup" aria-label="Outputs must match" className="inline-flex self-start rounded-full bg-g1 p-[3px]">
-            {CHECKERS.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                role="radio"
-                aria-checked={checker === option.key}
-                onClick={() => onChange({ checker: option.key })}
-                className={cn(
-                  'h-[30px] rounded-full px-3.5 text-13 whitespace-nowrap text-tx3',
-                  checker === option.key && 'bg-white font-medium text-ink shadow-[0_1px_3px_rgb(0_0_0/0.1)]',
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </span>
-        </Field>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-13 font-semibold tracking-[0.04em]">Outputs must match</span>
+          <Segmented label="Outputs must match" value={checker} options={CHECKERS} onChange={(key) => onChange({ checker: key })} />
+        </div>
         {checker !== 'exact' && (
-          <Field label="Tolerance">
-            <Input
-              type="number"
-              min={0}
-              step={0.001}
-              value={tolerance}
-              onChange={(event) => onChange({ tolerance: Math.max(0, Number(event.target.value)) })}
-            />
-          </Field>
+          <TextField
+            label="Tolerance"
+            type="number"
+            min={0}
+            step={0.001}
+            value={tolerance}
+            onChange={(event) => onChange({ tolerance: Math.max(0, Number(event.target.value)) })}
+            wrapperClassName="w-[160px]"
+          />
         )}
       </div>
-      <p className="text-xs text-tx3">
+      <p className="m-0 text-base text-muted">
         {comparedBy(checker, tolerance)}
-        {checker === 'close' && ' For a model\'s loss or a fitted value.'}
-        {checker === 'at_least' && ' For a model\'s accuracy or score: a better model passes too.'}
+        {checker === 'close' && ' For a model’s loss or a fitted value.'}
+        {checker === 'at_least' && ' For a model’s accuracy or score: a better model passes too.'}
       </p>
     </div>
   )
