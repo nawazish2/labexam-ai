@@ -23,11 +23,6 @@ morning. You can close the browser and turn off your Mac while they run.
 
 **Cost:** free. Kaggle gives about 30 GPU hours a week; this uses about 10.
 
-## Step 0: merge PR #57 first
-
-The notebooks download the code from the `main` branch on GitHub. The training code is in PR
-#57, so review and merge it before you start. If you don't, notebook 1 fails in its first cell.
-
 ## Step 1: Kaggle account and phone number
 
 1. Sign up at [kaggle.com](https://www.kaggle.com) (signing in with Google is fine).
@@ -36,21 +31,24 @@ The notebooks download the code from the `main` branch on GitHub. The training c
    let notebooks use the internet, and both notebooks need both.
 4. On the same Settings page, check that GPU quota shows about 30 hours.
 
-## Step 2: a GitHub token (so Kaggle can read the private repo)
+## Step 2: upload the code as a private Kaggle dataset
 
-The repo is private, so Kaggle needs a key that can only read it.
+The repo is private, so Kaggle can't download the code from GitHub by itself. Instead you upload
+the code once as a small private dataset, and both notebooks read it from there.
 
-1. On GitHub open **Settings > Developer settings > Personal access tokens > Fine-grained tokens >
-   Generate new token** ([direct link](https://github.com/settings/personal-access-tokens/new)).
-2. Name: `kaggle-labexam`. Expiration: 30 days.
-3. Repository access: **Only select repositories** > `nawazish2/labexam-ai`.
-4. Permissions > Repository permissions > **Contents: Read-only**. Leave everything else as is.
-5. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
+1. Download **`labexam-code.zip`** (about 50 KB). Claude attaches it in the project thread; it
+   holds `detector/` and the one backend file the training uses.
+2. On Kaggle, left menu > **Datasets** > **+ New Dataset**.
+3. Drag `labexam-code.zip` into the upload box. Kaggle may unpack it; that's fine.
+4. Title: **`labexam-code`**. Leave it **Private**. Click **Create**.
 
-## Step 3: a Hugging Face token
+If the code changes later, make a new zip on your Mac with `sh scripts/kaggle-code-zip.sh` (or
+ask Claude), then open the dataset > **New Version**, upload it, and save.
 
-Most of the datasets and models come from Hugging Face. A token makes downloads faster and lets
-you open datasets that ask you to accept their terms.
+## Step 3: a Hugging Face token (optional)
+
+Most of the datasets and models come from Hugging Face. They're public, so this works without a
+token, but a token makes downloads faster and opens any dataset that asks you to accept its terms.
 
 1. Sign up at [huggingface.co](https://huggingface.co).
 2. Profile picture > **Settings > Access Tokens > Create new token**.
@@ -58,16 +56,9 @@ you open datasets that ask you to accept their terms.
 
 ## Step 4: get the two notebook files
 
-On your Mac, after the merge:
-
-```bash
-cd ~/labexam-ai
-git checkout main && git pull
-ls detector/*.ipynb    # 01_build_dataset.ipynb  02_train_eval.ipynb
-```
-
-Or on GitHub open each file under `detector/` and click the **Download raw file** button (the
-down-arrow icon above the file).
+Download `01_build_dataset.ipynb` and `02_train_eval.ipynb`. Claude attaches them in the project
+thread, and they're also in the repo under `detector/` (on your Mac: `git checkout main && git
+pull`).
 
 ## Step 5: set up and run notebook 1
 
@@ -79,17 +70,17 @@ down-arrow icon above the file).
    - **Accelerator: GPU T4 x1** or **GPU T4 x2**, whichever is offered (the notebook uses one
      GPU either way). Pick T4, not P100 or TPU.
    - **Internet: On.** If you can't switch it on, the phone isn't verified yet (step 1).
-5. Add the two secrets: **Add-ons > Secrets > Add a new secret** (or **Add Secret**):
-   - Label `GITHUB_TOKEN`, value: the GitHub token from step 2.
-   - Label `HF_TOKEN`, value: the Hugging Face token from step 3.
-   - Make sure **both have their tick box on** for this notebook. A secret that isn't ticked is
-     invisible to the notebook.
-6. **Optional quick check (2 minutes).** Click in the first code cell and press **Shift+Enter**.
-   It should download the code and install a few packages with no red error. If you get
-   "Couldn't get the code from GitHub", see [If something fails](#if-something-fails). Then
-   click **Stop session** (or the power icon) so it doesn't use GPU time while idle.
-7. Top right, click **Save Version**. Choose **Save & Run All (Commit)** and click **Save**.
-8. That's it. Kaggle runs the whole notebook on its own servers. You can close the tab.
+5. **Add the code:** right panel > **Add Input** (or **+ Add data**) > **Datasets** > **Your
+   Datasets** > `labexam-code` > click the **+**. It now shows under Input.
+6. **Optional, the Hugging Face token:** top menu **Add-ons > Secrets > Add Secret**, label
+   `HF_TOKEN`, paste the token, save, and make sure its tick box is on. A secret belongs to one
+   notebook, so tick it in each notebook that should use it.
+7. **Optional quick check (2 minutes).** Click in the first code cell and press **Shift+Enter**.
+   It should print `Code from the dataset input: ...`, then install a few packages with no red
+   error. If it doesn't, see [If something fails](#if-something-fails). Then click **Stop
+   session** (or the power icon) so it doesn't use GPU time while idle.
+8. Top right, click **Save Version**. Choose **Save & Run All (Commit)** and click **Save**.
+9. That's it. Kaggle runs the whole notebook on its own servers. You can close the tab.
 
 ### How to know notebook 1 is done
 
@@ -104,11 +95,10 @@ down-arrow icon above the file).
 
 1. **Create > New Notebook** again, **File > Import Notebook**, pick `02_train_eval.ipynb`.
 2. Rename it to `labexam 02 train detector`.
-3. Same settings as before: **GPU T4**, **Internet On**, and tick both secrets
-   (`GITHUB_TOKEN`, `HF_TOKEN`). Secrets you added once are offered again; just tick them.
-4. Give it notebook 1's results: right panel > **Add Input** (or **+ Add data**). Switch the
-   filter to **Notebooks** (or **Your Work**), find `labexam 01 build dataset`, and click the +
-   to add it. It now appears under Input.
+3. Same settings as before: **GPU T4** and **Internet On**. Tick `HF_TOKEN` again if you use it.
+4. **Add two inputs** (right panel > **Add Input**):
+   - **Datasets** > **Your Datasets** > `labexam-code` (the code, as before).
+   - **Notebooks** (or **Your Work**) > `labexam 01 build dataset` (notebook 1's results).
 5. **Save Version > Save & Run All (Commit) > Save**, and close the tab.
 6. It takes about 6 to 9 hours. Kaggle stops any run at 12 hours, so this fits.
 
@@ -160,8 +150,8 @@ Git ignores the model files, so only `docs/results/` goes into a pull request. T
 files are there and I'll open that PR and write the results into the report (#29). The main
 table is `docs/results/results.md`.
 
-Last, delete the GitHub token (GitHub > Settings > Developer settings > Fine-grained tokens >
-`kaggle-labexam` > Delete). Kaggle doesn't need it any more.
+If you made a GitHub token for the earlier version of these notebooks, delete it now (GitHub >
+Settings > Developer settings > Fine-grained tokens). Nothing needs it any more.
 
 ## If something fails
 
@@ -170,11 +160,11 @@ says what went wrong. Look it up here, or copy the last 50 lines and paste them 
 
 | You see | What it means | Fix |
 | --- | --- | --- |
-| `Couldn't get the code from GitHub` | Kaggle couldn't download the repo | Check Internet is On, the `GITHUB_TOKEN` secret is added **and ticked**, the token has access to `labexam-ai` with Contents read, and it hasn't expired |
-| `No such file` for `requirements.txt` or `No module named labdetect` | The training code isn't on `main` yet | Merge PR #57 (step 0), then run again |
+| `No labexam-code input found` and then `HTTP 404` | The notebook can't see the code | Right panel > Add Input > Datasets > Your Datasets > `labexam-code` (step 2 and step 5) |
+| `No module named labdetect` | The code input is missing or an old version | Add `labexam-code` as an input, or upload the newest zip as a New Version |
 | Internet switch greyed out, or no GPU option | Phone not verified | Step 1 |
 | "GPU quota exceeded" | You used the week's 30 hours | Settings shows when it resets; run again then. A stopped notebook 2 resumes (see above) |
-| `401`, `403`, `gated` or `accept the conditions` for a dataset or model | Hugging Face wants you to accept its terms | Open that dataset or model's page on huggingface.co while signed in, click agree, run again. Check `HF_TOKEN` is ticked |
+| `401`, `403`, `gated` or `accept the conditions` for a dataset or model | Hugging Face wants you to accept its terms | Open that dataset or model's page on huggingface.co while signed in, click agree, run again. Add the `HF_TOKEN` secret (step 3, step 5) and tick it |
 | `SchemaError` | A dataset changed its column names | Send me the log; it's a one-line fix in `labdetect/sources.py` |
 | `CUDA out of memory` | The GPU ran out of memory | Send me the log; I'll lower the batch size |
 | Stopped at 12 hours | Kaggle's time limit | Resume notebook 2 (see above) |
