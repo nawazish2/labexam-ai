@@ -1,14 +1,11 @@
-import { FileText, KeyRound, Loader2, Plus, Printer, Upload } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+// The class list (docs/design/screens/Students.dc.html): import students from a CSV file, fix a
+// typo, give someone a new password, and print the sign-in slips. Passwords are shown once,
+// straight after they are made, because nobody can look them up again.
+
 import { type ReactNode, useRef, useState } from 'react'
 
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Panel } from '@/components/Surface'
-import { PageTitle, SearchBox } from '@/components/teacher/Bits'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { initials } from '@/lib/format'
+import { Button, Card, CardHeader, Dialog, DialogClose, Pager, StatePanel, Table, Td, TextField, Th } from '@/components/paper'
+import { TeacherPage } from '@/components/teacher/Paper'
 import {
   type ImportResult,
   type NewLogin,
@@ -21,61 +18,48 @@ import {
 import { type StudentSummary, useStudents } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
+const PAGE = 12
+
 export function StudentsPage() {
   const students = useStudents()
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<StudentSummary | null>(null)
   const [resetting, setResetting] = useState<StudentSummary | null>(null)
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [logins, setLogins] = useState<NewLogin[] | null>(null)
-  const picker = useRef<HTMLInputElement>(null)
   // Passwords can't be looked up again, so new ones join those still on screen; a student's newer
   // password replaces their older one
   const addLogins = (fresh: NewLogin[]) =>
-    setLogins((shown) => [
-      ...(shown ?? []).filter((old) => !fresh.some((login) => login.roll_no === old.roll_no)),
-      ...fresh,
-    ])
+    setLogins((shown) => [...(shown ?? []).filter((old) => !fresh.some((login) => login.roll_no === old.roll_no)), ...fresh])
   const actions = useStudentActions()
 
+  const all = students.data ?? []
   const needle = search.trim().toLowerCase()
-  const shown = (students.data ?? []).filter(
-    (student) =>
-      !needle || student.name.toLowerCase().includes(needle) || student.roll_no.toLowerCase().includes(needle),
+  const shown = all.filter(
+    (student) => !needle || student.name.toLowerCase().includes(needle) || student.roll_no.toLowerCase().includes(needle),
   )
-  const count = students.data?.length ?? 0
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
+  const current = Math.min(page, pages - 1)
+
+  const importCard = <ImportCard onFile={setFile} busy={file !== null} />
 
   return (
-    <TeacherShell>
-      <PageTitle
-        title="Students"
-        sub={`${count} ${count === 1 ? 'student' : 'students'} · they sign in with their roll number`}
-        actions={
-          <>
-            <Button variant="light" onClick={() => setAdding(true)}>
-              <Plus />
-              Add one student
-            </Button>
-            <Button onClick={() => picker.current?.click()}>
-              <Upload />
-              Import CSV
-            </Button>
-            <input
-              ref={picker}
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              className="hidden"
-              aria-label="CSV file of students"
-              onChange={async (event) => {
-                const chosen = event.target.files?.[0]
-                event.target.value = ''
-                if (chosen) setFile({ name: chosen.name, text: await chosen.text() })
-              }}
-            />
-          </>
-        }
-      />
+    <TeacherPage>
+      <div className="flex flex-wrap items-end gap-x-7 gap-y-4 pt-7 pb-6">
+        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-2">
+          <span className="paper-cap">Class list</span>
+          <h1 className="m-0 text-[46px] leading-[1.08] font-medium tracking-[-0.025em]">Students</h1>
+          <p className="m-0 text-[19px] text-muted">
+            {students.isSuccess &&
+              `${all.length} ${all.length === 1 ? 'student' : 'students'} · they sign in with their roll number`}
+          </p>
+        </div>
+        <Button variant="secondary" onClick={() => setAdding(true)}>
+          Add one student
+        </Button>
+      </div>
 
       {file && (
         <ImportCheck
@@ -90,77 +74,116 @@ export function StudentsPage() {
       )}
       {logins && <Passwords logins={logins} onDone={() => setLogins(null)} />}
 
-      <Panel aria-label="All students">
-        <div className="flex flex-wrap items-center gap-3 px-[22px] pt-[18px] pb-3.5">
-          <h2 className="text-lg font-semibold tracking-tight">All students</h2>
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder="Search by name or roll number"
-            className="ml-auto w-full sm:w-[260px]"
-          />
+      {students.isPending ? (
+        <StatePanel kind="loading" title="Loading the class…" />
+      ) : students.isError ? (
+        <StatePanel kind="error" title="Couldn’t load the class." action={<Button onClick={() => students.refetch()}>Try again</Button>}>
+          {students.error.message}
+        </StatePanel>
+      ) : all.length === 0 ? (
+        <div className="flex flex-wrap items-start gap-10 pb-14">
+          <StatePanel kind="empty" title="No students yet." className="flex-[1_1_480px] py-16">
+            Import the class from a CSV file with name, roll number and email columns. A sheet saved as CSV works. Each
+            student gets a password you can print on a slip.
+          </StatePanel>
+          <div className="w-full max-w-[360px] flex-[1_1_300px]">{importCard}</div>
         </div>
-        {students.isPending ? (
-          <div className="m-[22px] mt-0 h-48 animate-pulse rounded-lg bg-g1" />
-        ) : students.isError ? (
-          <p className="px-[22px] pb-6 text-sm text-fail">Couldn't load the students: {students.error.message}</p>
-        ) : count === 0 ? (
-          <div className="flex flex-col items-start gap-2 border-t border-g1 px-[22px] py-6">
-            <p className="text-sm font-semibold">No students yet</p>
-            <p className="max-w-[560px] text-13 text-tx2">
-              Import the class from a CSV file with name, roll number and email columns (a sheet saved as CSV
-              works). Each student gets a password you can print on a slip.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+      ) : (
+        <div className="flex flex-wrap items-start gap-10 pb-14">
+          <section aria-label="All students" className="flex min-w-0 flex-[1_1_640px] flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+              <h2 className="m-0 text-[26px] font-semibold">
+                All students{' '}
+                <span className="paper-cap align-middle">
+                  {all.length} {all.length === 1 ? 'student' : 'students'}
+                </span>
+              </h2>
+              <div className="flex-1" />
+              <TextField
+                label="Find"
+                type="search"
+                value={search}
+                placeholder="Name or roll number"
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(0)
+                }}
+                wrapperClassName="w-full sm:w-[280px]"
+              />
+            </div>
+            <Table label="Students">
               <thead>
-                <tr className="border-y border-line text-left text-xs text-tx3">
-                  <th className="py-2.5 pr-3.5 pl-[22px] font-semibold">Name</th>
-                  <th className="px-3.5 font-semibold">Roll number</th>
-                  <th className="px-3.5 font-semibold">Email</th>
-                  <th className="px-3.5 font-semibold">Exams</th>
-                  <th className="pr-[22px]" />
+                <tr>
+                  <Th>Roll no.</Th>
+                  <Th>Name</Th>
+                  <Th>Email</Th>
+                  <Th className="text-right">Exams</Th>
+                  <Th>
+                    <span className="sr-only">Actions</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((student) => (
-                  <tr key={student.id} className="border-b border-g1 last:border-0">
-                    <td className="py-2.5 pr-3.5 pl-[22px]">
-                      <span className="flex items-center gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-line text-cap font-semibold text-ink">
-                          {initials(student.name)}
-                        </span>
-                        <span className="font-semibold whitespace-nowrap">{student.name}</span>
-                      </span>
-                    </td>
-                    <td className="mono px-3.5 text-13">{student.roll_no}</td>
-                    <td className="px-3.5 text-tx2">{student.email}</td>
-                    <td className="px-3.5 tabular-nums">{student.exams}</td>
-                    <td className="py-2 pr-[22px]">
-                      <span className="flex justify-end gap-1.5">
-                        <Button variant="light" size="sm" onClick={() => setEditing(student)}>
-                          Edit
-                        </Button>
-                        <Button variant="light" size="sm" onClick={() => setResetting(student)}>
-                          Reset password
-                        </Button>
-                      </span>
-                    </td>
+                {shown.length === 0 ? (
+                  <tr>
+                    <Td colSpan={5} className="text-muted italic">
+                      No student matches “{search.trim()}”.
+                    </Td>
                   </tr>
-                ))}
+                ) : (
+                  shown.slice(current * PAGE, (current + 1) * PAGE).map((student) => (
+                    <tr key={student.id}>
+                      <Td mono>{student.roll_no}</Td>
+                      <Td className="font-medium">
+                        <span className="block max-w-[260px] truncate" title={student.name}>
+                          {student.name}
+                        </span>
+                      </Td>
+                      <Td className="text-ink-2">
+                        <span className="block max-w-[260px] truncate" title={student.email}>
+                          {student.email}
+                        </span>
+                      </Td>
+                      <Td mono className="text-right">
+                        {student.exams}
+                      </Td>
+                      <Td className="text-right">
+                        <span className="inline-flex gap-1">
+                          <Button variant="text" size="sm" onClick={() => setEditing(student)}>
+                            Edit
+                          </Button>
+                          <Button variant="text" size="sm" onClick={() => setResetting(student)}>
+                            New password
+                          </Button>
+                        </span>
+                      </Td>
+                    </tr>
+                  ))
+                )}
               </tbody>
-            </table>
-          </div>
-        )}
-        {count > 0 && (
-          <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
-            Showing {shown.length} of {count}. A student who has sat an exam can't be removed, so their marks stay on
-            record.
-          </p>
-        )}
-      </Panel>
+            </Table>
+            <Pager page={current} pageSize={PAGE} total={shown.length} onPage={setPage} />
+            <p className="m-0 text-base text-muted">
+              A student who has sat an exam can’t be removed, so their marks stay on record.
+            </p>
+          </section>
+          <aside aria-label="Import and passwords" className="flex w-full max-w-[360px] min-w-0 flex-[1_1_300px] flex-col gap-6">
+            {importCard}
+            <Card>
+              <CardHeader title="Passwords" />
+              <div className="flex flex-col gap-3 px-5 py-4 text-[17px] leading-normal">
+                <p className="m-0">
+                  A new password is shown once, right after it is made, with slips to print, cut and hand out before
+                  the exam.
+                </p>
+                <p className="m-0 text-base text-muted">
+                  A student who forgets theirs gets a new one from New password. The old one stops working at once.
+                </p>
+              </div>
+            </Card>
+          </aside>
+        </div>
+      )}
 
       {adding && (
         <AddStudent
@@ -172,7 +195,7 @@ export function StudentsPage() {
         />
       )}
       {editing && <EditStudent student={editing} onClose={() => setEditing(null)} />}
-      <ConfirmDialog
+      <Dialog
         open={resetting !== null}
         onOpenChange={(open) => {
           // Not while the new password is on its way: it is shown only once
@@ -182,22 +205,91 @@ export function StudentsPage() {
           }
         }}
         title={`A new password for ${resetting?.name}?`}
-        confirm="Make a new password"
-        pending={actions.resetPassword.isPending}
-        error={actions.resetPassword.error?.message}
-        onConfirm={() =>
-          resetting &&
-          actions.resetPassword.mutate(resetting.id, {
-            onSuccess: (login) => {
-              setResetting(null)
-              addLogins([login])
-            },
-          })
+        description="The old password stops working at once. The new one is shown only once, so you can hand it over."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={actions.resetPassword.isPending}>
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={actions.resetPassword.isPending}
+              onClick={() =>
+                resetting &&
+                actions.resetPassword.mutate(resetting.id, {
+                  onSuccess: (login) => {
+                    setResetting(null)
+                    addLogins([login])
+                  },
+                })
+              }
+            >
+              {actions.resetPassword.isPending ? 'Making it…' : 'Make a new password'}
+            </Button>
+          </>
         }
       >
-        <p>The old password stops working at once. The new one is shown only once, so you can hand it over.</p>
-      </ConfirmDialog>
-    </TeacherShell>
+        {actions.resetPassword.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {actions.resetPassword.error.message}
+          </p>
+        )}
+      </Dialog>
+    </TeacherPage>
+  )
+}
+
+/** Drop a CSV file here or choose one; the rows are checked on the server before anything is saved. */
+function ImportCard({ onFile, busy }: { onFile: (file: { name: string; text: string }) => void; busy: boolean }) {
+  const picker = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const read = async (chosen: File | undefined) => {
+    if (chosen) onFile({ name: chosen.name, text: await chosen.text() })
+  }
+  return (
+    <Card>
+      <CardHeader title="Import a class list" />
+      <div className="flex flex-col gap-3 px-5 py-4">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+          onDragOver={(event) => {
+            event.preventDefault()
+            setOver(true)
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => {
+            event.preventDefault()
+            setOver(false)
+            void read(event.dataTransfer.files[0])
+          }}
+          className={cn(
+            'paper-focus flex min-h-[140px] cursor-pointer flex-col items-center justify-center gap-1 border-[1.5px] border-dashed border-ink bg-transparent px-4 text-center disabled:cursor-not-allowed disabled:border-faint disabled:text-faint',
+            over && 'bg-sheet-input',
+          )}
+        >
+          <span className="text-lg font-semibold">Drop a CSV, or choose a file</span>
+          <span className="text-base text-muted">Columns: name, roll number, email</span>
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-label="CSV file of students"
+          onChange={(event) => {
+            const chosen = event.target.files?.[0]
+            event.target.value = ''
+            void read(chosen)
+          }}
+        />
+        <p className="m-0 text-base text-muted">
+          Students already in the class are skipped, not added twice. Nothing is saved until you press Import.
+        </p>
+      </div>
+    </Card>
   )
 }
 
@@ -218,78 +310,75 @@ function ImportCheck({
   const ready = result && result.problems.length === 0 && result.added.length > 0
 
   return (
-    <section
-      aria-label="Check before importing"
-      className="flex flex-col gap-4 rounded-xl bg-white p-[22px] shadow-[0_0_0_2px_#1d1d1f,0_20px_40px_-28px_rgb(0_0_0/0.25)]"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-md bg-g1">
-          <FileText className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-col leading-5">
-          <span className="text-base font-semibold">Check before importing</span>
-          <span className="truncate text-13 text-tx3">{file.name} · columns: name, roll no, email</span>
-        </span>
-        <span className="ml-auto flex gap-2">
+    <Card lift="hero" aria-label="Check before importing" className="mb-8">
+      <CardHeader
+        title="Check before importing"
+        aside={<span className="max-w-full truncate font-mono text-13 text-muted">{file.name}</span>}
+      />
+      <div className="flex flex-col gap-4 px-5 py-4">
+        {check.isPending && <p className="m-0 text-lg text-muted">Checking the file…</p>}
+        {check.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {check.error.message}
+          </p>
+        )}
+        {result && (
+          <div className="flex flex-wrap gap-x-10 gap-y-3">
+            <Count value={result.problems.length ? '–' : result.added.length} label="new students" />
+            <Count value={result.already_there.length} label="already here, skipped" />
+            <Count value={result.problems.length} label={result.problems.length === 1 ? 'row to fix' : 'rows to fix'} />
+          </div>
+        )}
+        {result && result.problems.length > 0 && (
+          <ul className="m-0 flex max-h-56 list-none flex-col gap-2 overflow-y-auto border-t border-rule p-0 pt-3">
+            {result.problems.map((problem, i) => (
+              <li key={i} className="flex items-baseline gap-3 text-[17px]">
+                <span className="paper-num w-16 flex-none text-sm">Line {problem.line}</span>
+                <span>{problem.message}</span>
+              </li>
+            ))}
+            <li className="text-base text-muted">Fix the file and choose it again. Nothing is added until every row is right.</li>
+          </ul>
+        )}
+        {save.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {save.error.message}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-4">
+          <span className="flex-[1_1_240px] text-base text-muted">Passwords are shown once, right after importing.</span>
           {/* Once Import is pressed the accounts are being made, and their passwords must not be lost */}
-          <Button variant="light" onClick={onCancel} disabled={save.isPending}>
+          <Button variant="secondary" onClick={onCancel} disabled={save.isPending}>
             Cancel
           </Button>
           <Button
             disabled={!ready || save.isPending}
-            onClick={() => save.mutate({ csv: file.text, dry_run: false }, { onSuccess: (done) => done.problems.length === 0 && onDone(done.added) })}
+            onClick={() =>
+              save.mutate(
+                { csv: file.text, dry_run: false },
+                { onSuccess: (done) => done.problems.length === 0 && onDone(done.added) },
+              )
+            }
           >
-            {save.isPending && <Loader2 className="animate-spin" />}
-            {result && result.problems.length === 0
-              ? result.added.length
-                ? `Import ${result.added.length} ${result.added.length === 1 ? 'student' : 'students'}`
-                : 'Nothing new to import'
-              : 'Import'}
+            {save.isPending
+              ? 'Importing…'
+              : result && result.problems.length === 0
+                ? result.added.length
+                  ? `Import ${result.added.length} ${result.added.length === 1 ? 'student' : 'students'}`
+                  : 'Nothing new to import'
+                : 'Import'}
           </Button>
-        </span>
-      </div>
-      {check.isPending && (
-        <p className="flex items-center gap-2 text-13 text-tx2">
-          <Loader2 className="size-4 animate-spin" />
-          Checking the file…
-        </p>
-      )}
-      {check.isError && <p className="text-13 text-fail">{check.error.message}</p>}
-      {result && (
-        <div className="grid gap-2.5 md:grid-cols-[repeat(3,minmax(0,150px))_minmax(0,1fr)]">
-          <Count value={result.problems.length ? '–' : result.added.length} label="new students" tone="text-[#15803d]" />
-          <Count value={result.already_there.length} label="already here, skipped" />
-          <Count value={result.problems.length} label={result.problems.length === 1 ? 'row to fix' : 'rows to fix'} tone={result.problems.length ? 'text-fail' : undefined} bad={result.problems.length > 0} />
-          {result.problems.length > 0 ? (
-            <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-lg p-3.5 shadow-[inset_0_0_0_1px_#fecaca]">
-              {result.problems.map((problem, i) => (
-                <li key={i} className="flex items-start gap-3 text-13">
-                  <span className="shrink-0 rounded-full bg-fail-tint px-2 py-0.5 text-xs font-medium text-fail">
-                    Line {problem.line}
-                  </span>
-                  <span>{problem.message}</span>
-                </li>
-              ))}
-              <li className="text-xs text-tx3">Fix the file and choose it again. Nothing is added until every row is right.</li>
-            </ul>
-          ) : (
-            <p className="self-center text-13 text-tx2">Every row is fine.</p>
-          )}
         </div>
-      )}
-      {save.isError && <p className="text-13 text-fail">{save.error.message}</p>}
-      <p className="text-13 text-tx3">
-        Nothing is saved until you press Import. Passwords are shown once, right after importing, so you can print slips.
-      </p>
-    </section>
+      </div>
+    </Card>
   )
 }
 
-function Count({ value, label, tone, bad = false }: { value: ReactNode; label: string; tone?: string; bad?: boolean }) {
+function Count({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className={cn('flex flex-col gap-0.5 rounded-lg bg-g1 px-4 py-3', bad && 'bg-[#fef2f2]')}>
-      <span className={cn('text-2xl font-semibold tracking-tight', tone)}>{value}</span>
-      <span className="text-13 text-tx2">{label}</span>
+    <div className="flex items-baseline gap-2">
+      <span className="paper-num text-[32px] leading-none">{value}</span>
+      <span className="text-lg text-ink-2">{label}</span>
     </div>
   )
 }
@@ -298,67 +387,73 @@ function Count({ value, label, tone, bad = false }: { value: ReactNode; label: s
 function Passwords({ logins, onDone }: { logins: NewLogin[]; onDone: () => void }) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <Panel aria-label="New passwords" className="flex flex-col gap-4 p-[22px]">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-md bg-pass-tint text-[#15803d]">
-          <KeyRound className="size-4" />
-        </span>
-        <span className="flex flex-col leading-5">
-          <span className="text-base font-semibold">
-            {logins.length === 1 ? 'A new password' : `${logins.length} new passwords`}
+    <Card lift="hero" aria-label="New passwords" className="mb-8">
+      <CardHeader
+        title={logins.length === 1 ? 'A new password' : `${logins.length} new passwords`}
+        aside={
+          <span className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => printSlips(logins)}>
+              Print slips
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(true)}>
+              Done
+            </Button>
           </span>
-          <span className="text-13 text-tx3">Shown only now. Print the slips or copy them before you leave this page.</span>
-        </span>
-        <span className="ml-auto flex gap-2">
-          <Button variant="light" onClick={() => printSlips(logins)}>
-            <Printer />
-            Print slips
-          </Button>
-          <Button onClick={() => setConfirming(true)}>Done</Button>
-        </span>
-      </div>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        }
+      />
+      <p className="m-0 px-5 pt-4 text-base text-muted">Shown only now. Print the slips or copy them before you leave this page.</p>
+      <ul className="m-0 grid list-none gap-0 p-5 sm:grid-cols-2 lg:grid-cols-3">
         {logins.map((login) => (
-          <li key={login.roll_no} className="flex flex-col rounded-lg bg-g1 px-4 py-3">
-            <span className="text-13 font-semibold">{login.name}</span>
-            <span className="mono text-xs text-tx3">{login.roll_no}</span>
-            <span className="mono mt-1 text-base font-semibold tracking-wide">{login.password}</span>
+          <li key={login.roll_no} className="-mt-px -ml-px flex flex-col gap-0.5 border border-dashed border-rule px-4 py-3">
+            <span className="truncate text-[17px] font-semibold" title={login.name}>
+              {login.name}
+            </span>
+            <span className="paper-num text-13 text-muted">{login.roll_no}</span>
+            <span className="paper-num mt-1 text-lg font-semibold tracking-wide">{login.password}</span>
           </li>
         ))}
       </ul>
-      <ConfirmDialog
+      <Dialog
         open={confirming}
         onOpenChange={setConfirming}
         title="Hide these passwords?"
-        confirm="Hide them"
-        cancel="Keep showing"
-        onConfirm={() => {
-          setConfirming(false)
-          onDone()
-        }}
-      >
-        <p>They can't be shown again. A student who loses theirs gets a new one from Reset password.</p>
-      </ConfirmDialog>
-    </Panel>
+        description="They can’t be shown again. A student who loses theirs gets a new one from New password."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">Keep showing</Button>
+            </DialogClose>
+            <Button
+              onClick={() => {
+                setConfirming(false)
+                onDone()
+              }}
+            >
+              Hide them
+            </Button>
+          </>
+        }
+      />
+    </Card>
   )
 }
 
 function printSlips(logins: NewLogin[]) {
   const page = window.open('', '_blank', 'width=800,height=900')
   if (!page) return
-  const escape = (text: string) =>
-    text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+  const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
   const slips = logins
     .map(
-      (login) => `<div class="slip"><b>${escape(login.name)}</b><span>Roll number</span><code>${escape(login.roll_no)}</code><span>Password</span><code>${escape(login.password ?? '')}</code></div>`,
+      (login) =>
+        `<div class="slip"><b>${escape(login.name)}</b><span>Roll number</span><code>${escape(login.roll_no)}</code><span>Password</span><code>${escape(login.password ?? '')}</code></div>`,
     )
     .join('')
   page.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>LabExam AI sign-in slips</title><style>
-    body{font:14px system-ui,sans-serif;margin:24px;color:#1d1d1f}
-    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0}
-    .slip{border:1px dashed #86868b;padding:14px 16px;display:flex;flex-direction:column;gap:2px;break-inside:avoid}
-    b{font-size:15px;margin-bottom:6px}span{font-size:11px;color:#6e6e73;text-transform:uppercase;letter-spacing:.06em}
-    code{font:600 16px ui-monospace,monospace;margin-bottom:4px}
+    body{font:15px Georgia,serif;margin:24px;color:#1D1B16}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr)}
+    .slip{border:1px dashed #5E584C;padding:14px 16px;display:flex;flex-direction:column;gap:2px;break-inside:avoid}
+    b{font-size:16px;margin-bottom:6px}span{font:11px ui-monospace,monospace;color:#5E584C;text-transform:uppercase;letter-spacing:.1em}
+    code{font:600 17px ui-monospace,monospace;margin-bottom:4px}
   </style></head><body><div class="grid">${slips}</div></body></html>`)
   page.document.close()
   page.focus()
@@ -370,13 +465,14 @@ function StudentForm({
   submit,
   pending,
   error,
-  children,
+  extra,
 }: {
   initial: StudentIn
   submit: (student: StudentIn) => void
   pending: boolean
   error?: ReactNode
-  children?: ReactNode
+  /** A button on the left of the row, such as Remove */
+  extra?: ReactNode
 }) {
   const [form, setForm] = useState(initial)
   const ready = form.name.trim() && form.roll_no.trim() && form.email.trim()
@@ -388,71 +484,51 @@ function StudentForm({
         if (ready) submit({ name: form.name.trim(), roll_no: form.roll_no.trim(), email: form.email.trim() })
       }}
     >
-      {(
-        [
-          ['name', 'Name', 'Simran Kaur', 'text'],
-          ['roll_no', 'Roll number', '2323512', 'text'],
-          ['email', 'Email', 'simran.k@college.edu', 'email'],
-        ] as const
-      ).map(([key, label, placeholder, type]) => (
-        <label key={key} className="flex flex-col gap-[7px]">
-          <span className="text-13 font-semibold">{label}</span>
-          <Input
-            type={type}
-            value={form[key]}
-            placeholder={placeholder}
-            onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-          />
-        </label>
-      ))}
+      <TextField label="Name" value={form.name} placeholder="Simran Kaur" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      <TextField
+        label="Roll number"
+        value={form.roll_no}
+        placeholder="2323512"
+        className="font-mono tracking-[0.06em]"
+        onChange={(e) => setForm({ ...form, roll_no: e.target.value })}
+      />
+      <TextField
+        label="Email"
+        type="email"
+        value={form.email}
+        placeholder="simran.k@college.edu"
+        onChange={(e) => setForm({ ...form, email: e.target.value })}
+      />
       {error}
-      <div className="flex items-center gap-2.5">
-        {children}
-        <Dialog.Close asChild>
-          <Button variant="light" className="ml-auto" disabled={pending}>
+      <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-4">
+        {extra}
+        <div className="flex-1" />
+        <DialogClose asChild>
+          <Button variant="secondary" disabled={pending}>
             Cancel
           </Button>
-        </Dialog.Close>
+        </DialogClose>
         <Button type="submit" disabled={!ready || pending}>
-          {pending && <Loader2 className="animate-spin" />}
-          Save
+          {pending ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </form>
   )
 }
 
-function FormDialog({
-  title,
-  onClose,
-  busy = false,
-  children,
-}: {
-  title: string
-  onClose: () => void
-  /** Saving: the dialog stays open, so the answer (a new password) isn't lost */
-  busy?: boolean
-  children: ReactNode
-}) {
+/** A dialog that holds a form; it stays open while saving, so a new password isn't lost. */
+function FormDialog({ title, onClose, busy, children }: { title: string; onClose: () => void; busy: boolean; children: ReactNode }) {
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && !busy && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-50 flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-white p-6 shadow-hero"
-        >
-          <Dialog.Title className="text-xl font-semibold tracking-tight">{title}</Dialog.Title>
-          {children}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()} title={title}>
+      {children}
+    </Dialog>
   )
 }
 
 function AddStudent({ onClose, onAdded }: { onClose: () => void; onAdded: (added: NewLogin[]) => void }) {
   const add = useImport()
   const problems = add.data?.problems ?? []
+  const message = add.error?.message ?? problems[0]?.message ?? (add.data?.already_there.length ? 'This student is already in the class.' : null)
   return (
     <FormDialog title="Add one student" onClose={onClose} busy={add.isPending}>
       <StudentForm
@@ -461,19 +537,13 @@ function AddStudent({ onClose, onAdded }: { onClose: () => void; onAdded: (added
         submit={(student) =>
           add.mutate(
             { csv: oneStudentCsv(student), dry_run: false },
-            {
-              onSuccess: (result) => {
-                if (result.problems.length === 0 && result.added.length) onAdded(result.added)
-              },
-            },
+            { onSuccess: (result) => result.problems.length === 0 && result.added.length && onAdded(result.added) },
           )
         }
         error={
-          (add.isError || problems.length > 0 || add.data?.already_there.length) && (
-            <p role="alert" className="text-13 text-fail">
-              {add.error?.message ??
-                problems[0]?.message ??
-                'This student is already in the class.'}
+          message && (
+            <p role="alert" className="m-0 text-base text-red-pen">
+              {message}
             </p>
           )
         }
@@ -485,30 +555,53 @@ function AddStudent({ onClose, onAdded }: { onClose: () => void; onAdded: (added
 function EditStudent({ student, onClose }: { student: StudentSummary; onClose: () => void }) {
   const { update, remove } = useStudentActions()
   const [removing, setRemoving] = useState(false)
+  if (removing) {
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => !open && !remove.isPending && setRemoving(false)}
+        title={`Remove ${student.name}?`}
+        description="Their account goes. A student who has sat an exam can’t be removed, so their marks stay on record."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={remove.isPending}>
+                Keep them
+              </Button>
+            </DialogClose>
+            <Button disabled={remove.isPending} onClick={() => remove.mutate(student.id, { onSuccess: onClose })}>
+              {remove.isPending ? 'Removing…' : 'Remove'}
+            </Button>
+          </>
+        }
+      >
+        {remove.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {remove.error.message}
+          </p>
+        )}
+      </Dialog>
+    )
+  }
   return (
     <FormDialog title={`Edit ${student.name}`} onClose={onClose} busy={update.isPending}>
       <StudentForm
         initial={{ name: student.name, roll_no: student.roll_no, email: student.email }}
         pending={update.isPending}
         submit={(changes) => update.mutate({ id: student.id, ...changes }, { onSuccess: onClose })}
-        error={update.isError && <p role="alert" className="text-13 text-fail">{update.error.message}</p>}
-      >
-        <Button type="button" variant="ghost" className="text-fail" onClick={() => setRemoving(true)}>
-          Remove
-        </Button>
-      </StudentForm>
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={`Remove ${student.name}?`}
-        confirm="Remove"
-        danger
-        pending={remove.isPending}
-        error={remove.error?.message}
-        onConfirm={() => remove.mutate(student.id, { onSuccess: onClose })}
-      >
-        <p>Their account goes. A student who has sat an exam can't be removed, so their marks stay on record.</p>
-      </ConfirmDialog>
+        error={
+          update.isError && (
+            <p role="alert" className="m-0 text-base text-red-pen">
+              {update.error.message}
+            </p>
+          )
+        }
+        extra={
+          <Button type="button" variant="text" onClick={() => setRemoving(true)}>
+            Remove student
+          </Button>
+        }
+      />
     </FormDialog>
   )
 }

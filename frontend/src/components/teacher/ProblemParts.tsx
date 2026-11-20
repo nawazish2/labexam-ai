@@ -1,17 +1,15 @@
-// Pieces the problem editor and the version review share: the header with its two tabs, the
-// tests table, the solution editor and the card that shows how the solution did on its tests.
+// Pieces the problem editor and the variant review share, in the exam-paper look
+// (docs/design/screens/ProblemEditor.dc.html): the title block with its two tabs, numbered form
+// sections, the tests table, the solution editor and the card that shows how the solution did.
 
-import { Check as CheckIcon, Loader2, Play, Plus, X } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useId, useState } from 'react'
 import { NavLink } from 'react-router'
 
-import { Pill } from '@/components/Pill'
-import { Panel } from '@/components/Surface'
-import { PageTitle } from '@/components/teacher/Bits'
-import { Button } from '@/components/ui/button'
+import { AnswerSheet, Button, Card, CardHeader, Cross, Spinner, Tick } from '@/components/paper'
 import { HOME } from '@/lib/auth'
 import {
   inPool,
+  MAX_VIVA_INPUTS,
   POOL_TARGET,
   type Problem,
   SOLUTION_LANGUAGES,
@@ -25,34 +23,43 @@ import { type Checker, comparedBy, type Language, LANGUAGE_NAMES, VERDICTS } fro
 import { type Check, useSubmission } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
-const CodeEditor = lazy(() => import('@/components/CodeEditor'))
+const RuledEditor = lazy(() => import('@/components/paper/RuledEditor'))
 
+/** The title block: what the page is, the problem's name, its check, and the two tabs. */
 export function ProblemHeader({
   problem,
   title,
+  label,
   actions,
 }: {
   problem: Problem | null
   title: string
+  label: string
   actions?: ReactNode
 }) {
   const original = problem?.variants.find((variant) => variant.number === 0)
   const pool = problem?.variants.filter(inPool).length ?? 0
   const base = `${HOME.teacher}/problems/${problem?.id ?? 'new'}`
-  const tab = 'mr-[22px] -mb-px border-b-2 px-1 py-2.5 text-sm font-medium whitespace-nowrap'
+  const tab = '-mb-px flex min-h-11 items-center border-b-[3px] py-2 font-mono text-sm font-semibold no-underline'
   return (
-    <>
-      <PageTitle
-        crumbs={[{ to: `${HOME.teacher}/problems`, label: 'Problems' }, { label: title || 'New problem' }]}
-        title={title || 'New problem'}
-        pill={original && <CheckPill check={original.check} />}
-        actions={actions}
-      />
-      <nav aria-label="Problem" className="flex overflow-x-auto border-b border-line">
+    <div className="flex flex-col gap-5 pt-7 pb-6">
+      <div className="flex flex-wrap items-end gap-x-7 gap-y-4">
+        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-2">
+          <span className="paper-cap">{label}</span>
+          <h1 className="m-0 text-[40px] leading-[1.1] font-medium tracking-[-0.025em] text-balance break-words">
+            {title || 'Write a problem'}
+          </h1>
+          <p className="m-0 text-lg text-muted">
+            {original ? <CheckLine check={original.check} /> : 'Write the base problem once. Variants are made from it.'}
+          </p>
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+      </div>
+      <nav aria-label="Problem" className="flex flex-wrap gap-x-6 border-b border-rule">
         <NavLink
           to={base}
           end
-          className={({ isActive }) => cn(tab, isActive ? 'border-ink text-ink' : 'border-transparent text-tx3 hover:text-ink')}
+          className={({ isActive }) => cn('paper-focus', tab, isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink')}
         >
           Problem and tests
         </NavLink>
@@ -60,50 +67,141 @@ export function ProblemHeader({
           <NavLink
             to={`${base}/versions`}
             className={({ isActive }) =>
-              cn(tab, isActive ? 'border-ink text-ink' : 'border-transparent text-tx3 hover:text-ink')
+              cn('paper-focus', tab, isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink')
             }
           >
-            Versions · {pool} of {POOL_TARGET}
+            Variants · {pool} of {POOL_TARGET}
           </NavLink>
         ) : (
-          <span aria-disabled="true" title="Save the problem first" className={cn(tab, 'border-transparent text-line2')}>
-            Versions
+          <span aria-disabled="true" title="Save the problem first" className={cn(tab, 'border-transparent text-faint')}>
+            Variants
           </span>
         )}
       </nav>
-    </>
+    </div>
   )
 }
 
-function CheckPill({ check }: { check: Check | null }) {
-  if (check?.status === 'passed') {
-    return (
-      <Pill tone="green">
-        <CheckIcon className="size-3" />
-        Ready for exams
-      </Pill>
-    )
-  }
-  if (check?.status === 'failed') return <Pill tone="red">Not ready · your solution fails</Pill>
-  return <Pill tone="grey">Checking your solution…</Pill>
+function CheckLine({ check }: { check: Check | null }) {
+  if (check?.status === 'passed') return 'Your solution passes its tests, so the problem is ready for exams.'
+  if (check?.status === 'failed') return <b className="font-semibold text-ink">Not ready: your solution fails its tests.</b>
+  return 'Checking your solution against its tests…'
 }
 
-/** A labelled field, the label above */
+/** A numbered part of the form, drawn like a box on an exam paper with its title in the rule. */
+export function Section({
+  number,
+  title,
+  aside,
+  children,
+  className,
+}: {
+  number?: number
+  title: string
+  aside?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className={cn('relative min-w-0 border-[1.5px] border-ink bg-sheet px-5 pt-7 pb-5', className)}>
+      <h2 id={id} className="absolute -top-[15px] left-4 m-0 bg-paper px-2 text-[21px] leading-7 font-semibold">
+        {number !== undefined && `${number} · `}
+        {title}
+      </h2>
+      {aside && <div className="absolute -top-[13px] right-4 bg-paper px-2">{aside}</div>}
+      <div className="flex flex-col gap-5">{children}</div>
+    </section>
+  )
+}
+
+/** A labelled field, the label above, the hint under */
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-[7px]">
-      <span className="text-13 font-semibold">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="font-mono text-13 font-semibold tracking-[0.04em]">{label}</span>
       {children}
-      {hint && <span className="text-xs text-tx3">{hint}</span>}
+      {hint && <span className="text-base text-muted">{hint}</span>}
     </label>
   )
 }
 
+/** A text box on paper, for the statement and other long text */
 export const textArea =
-  'w-full min-w-0 rounded-lg bg-white px-3.5 py-3 text-sm leading-[23px] text-ink shadow-[inset_0_0_0_1px_#d2d2d7] outline-none placeholder:text-tx3 focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f,0_0_0_4px_rgb(0_0_0/0.07)]'
+  'paper-focus box-border w-full min-w-0 rounded-xs border-[1.5px] border-ink bg-sheet-input px-3.5 py-2.5 font-serif text-lg leading-normal text-ink placeholder:text-faint'
 
-const cellArea =
-  'mono block max-h-40 min-h-[34px] w-full resize-none rounded-md bg-transparent px-2 py-1.5 text-13 leading-5 outline-none [field-sizing:content] hover:bg-g2 focus-visible:bg-white focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f]'
+/** The same, for inputs and outputs that must keep their spacing */
+const monoArea =
+  'paper-focus box-border block max-h-40 min-h-[38px] w-full resize-none rounded-xs border border-rule bg-sheet-input px-2.5 py-1.5 font-mono text-13 leading-5 text-ink [field-sizing:content] placeholder:text-faint focus-visible:border-ink'
+
+/** One choice out of a few, as square buttons: Sample or Hidden, the solution's language */
+export function Segmented<T extends string | boolean>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: { key: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <span role="radiogroup" aria-label={label} className="inline-flex flex-wrap">
+      {options.map((option) => (
+        <button
+          key={String(option.key)}
+          type="button"
+          role="radio"
+          aria-checked={value === option.key}
+          onClick={() => onChange(option.key)}
+          className={cn(
+            'paper-focus -ml-[1.5px] min-h-[38px] cursor-pointer border-[1.5px] border-ink px-3 font-mono text-13 font-semibold whitespace-nowrap first:ml-0',
+            value === option.key ? 'bg-ink text-sheet' : 'bg-transparent text-ink hover:bg-sheet-input',
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** Spare inputs for the viva: the student says what their own code prints for one of them. */
+export function VivaInputsEditor({ inputs, onChange }: { inputs: string[]; onChange: (inputs: string[]) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="m-0 text-lg font-semibold">Viva inputs</h3>
+        <span className="paper-cap">optional · never shown before the viva</span>
+      </div>
+      {inputs.map((input, index) => (
+        <div key={index} className="flex items-start gap-2">
+          <textarea
+            aria-label={`Viva input ${index + 1}`}
+            value={input}
+            rows={1}
+            maxLength={10_000}
+            placeholder={'5\n3 1 4 1 5'}
+            onChange={(event) => onChange(inputs.map((old, i) => (i === index ? event.target.value : old)))}
+            className={monoArea}
+          />
+          <Button variant="text" size="sm" aria-label={`Remove viva input ${index + 1}`} onClick={() => onChange(inputs.filter((_, i) => i !== index))}>
+            Remove
+          </Button>
+        </div>
+      ))}
+      <p className="m-0 text-base text-muted">
+        In the viva each student is asked what their own code prints for one of these, and the answer is checked by
+        running their code. Keep them small enough to work out by hand. Without any, the question uses an input the model
+        picks, or a sample.
+      </p>
+      <Button variant="secondary" size="sm" className="self-start" disabled={inputs.length >= MAX_VIVA_INPUTS} onClick={() => onChange([...inputs, ''])}>
+        Add a viva input
+      </Button>
+    </div>
+  )
+}
 
 /** The tests, each with its input and expected output, shown to students as a sample or hidden. */
 export function TestsEditor({
@@ -115,7 +213,7 @@ export function TestsEditor({
 }: {
   tests: TestIn[]
   onChange: (tests: TestIn[]) => void
-  /** Each test's tile colour from the last check, when it matches what is shown */
+  /** Each test's tick or cross from the last check, when it matches what is shown */
   verdicts?: (boolean | undefined)[]
   /** The solution as it is in the form, to fill the expected outputs from */
   solution: SolutionRun
@@ -132,7 +230,7 @@ export function TestsEditor({
       { ...solution, inputs: tests.map((test) => test.input) },
       {
         onSuccess: ({ compile_error, outputs }) => {
-          if (compile_error) return setFillError(`Your solution doesn't compile: ${compile_error}`)
+          if (compile_error) return setFillError(`Your solution doesn’t compile: ${compile_error}`)
           // A run that failed keeps the output that was there, and says which test it was
           const failed = outputs.findIndex((run) => run.status !== 'Accepted')
           onChange(tests.map((test, i) => (outputs[i]?.status === 'Accepted' ? { ...test, expected_output: outputs[i].output } : test)))
@@ -146,136 +244,134 @@ export function TestsEditor({
       },
     )
   }
-  const set = (index: number, change: Partial<TestIn>) =>
-    onChange(tests.map((test, i) => (i === index ? { ...test, ...change } : test)))
+  const set = (index: number, change: Partial<TestIn>) => onChange(tests.map((test, i) => (i === index ? { ...test, ...change } : test)))
+  const th = 'paper-cap border-b-[1.5px] border-ink px-2.5 py-2.5 text-left tracking-[0.1em] whitespace-nowrap'
   return (
-    <Panel aria-label="Tests">
-      <div className="flex flex-wrap items-center gap-3 px-[22px] pt-[18px] pb-3.5">
-        <h2 className="text-lg font-semibold tracking-tight">Tests</h2>
-        <span className="text-13 text-tx3">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+        <h3 className="m-0 text-lg font-semibold">Tests</h3>
+        <span className="paper-cap">
           {samples} {samples === 1 ? 'sample' : 'samples'} · {tests.length - samples} hidden
         </span>
+        <div className="flex-1" />
         <Button
-          variant="light"
+          variant="secondary"
           size="sm"
-          className="ml-auto"
           disabled={fill.isPending || !solution.solution.trim()}
-          title="Runs your solution on every input and puts what it prints in Output"
+          title="Runs your solution on every input and puts what it prints in Expected"
           onClick={fillOutputs}
         >
-          {fill.isPending ? <Loader2 className="animate-spin" /> : <Play />}
-          Fill outputs from solution
-        </Button>
-        <Button
-          variant="light"
-          size="sm"
-          disabled={tests.length >= 50 || fill.isPending}
-          onClick={() => onChange([...tests, { input: '', expected_output: '', sample: false }])}
-        >
-          <Plus />
-          Add test
+          {fill.isPending ? 'Running your solution…' : 'Fill expected from my solution'}
         </Button>
       </div>
       {fillError && (
-        <p role="alert" className="mx-[22px] mb-3 rounded-lg bg-fail-tint px-3.5 py-2.5 text-13 whitespace-pre-wrap text-fail">
+        <p role="alert" className="m-0 text-base whitespace-pre-wrap text-red-pen">
           {fillError}
         </p>
       )}
       {/* Locked while outputs are filled, so the answer can't overwrite edits made meanwhile */}
-      <fieldset disabled={fill.isPending} className="min-w-0 overflow-x-auto disabled:opacity-60">
-        <table className="w-full min-w-[560px] text-sm">
-          <thead>
-            <tr className="border-y border-line text-left text-xs text-tx3">
-              <th className="w-10 py-2.5 pl-[22px] font-semibold">#</th>
-              <th className="px-2 font-semibold">{sql ? 'Database: SQL that makes and fills the tables' : 'Input'}</th>
-              <th className="px-2 font-semibold">{sql ? 'Rows the query returns' : 'Output'}</th>
-              <th className="w-[150px] px-2 font-semibold">Shown as</th>
-              <th className="w-12 pr-[22px]" />
-            </tr>
-          </thead>
-          <tbody>
-            {tests.map((test, index) => (
-              <tr key={index} className="border-b border-g1 align-top last:border-0">
-                <td className="py-3.5 pl-[22px]">
-                  <span
-                    className={cn(
-                      'text-13 tabular-nums',
-                      verdicts?.[index] === true && 'text-[#15803d]',
-                      verdicts?.[index] === false && 'font-semibold text-fail',
-                    )}
-                  >
-                    {index + 1}
-                  </span>
-                </td>
-                <td className="px-0.5 py-1.5">
-                  <textarea
-                    aria-label={`Test ${index + 1} input`}
-                    value={test.input}
-                    rows={1}
-                    wrap="off"
-                    placeholder={sql ? 'CREATE TABLE …; INSERT INTO … VALUES …;' : '(nothing)'}
-                    onChange={(event) => set(index, { input: event.target.value })}
-                    className={cellArea}
-                  />
-                </td>
-                <td className="px-0.5 py-1.5">
-                  <textarea
-                    aria-label={`Test ${index + 1} expected output`}
-                    value={test.expected_output}
-                    rows={1}
-                    wrap="off"
-                    onChange={(event) => set(index, { expected_output: event.target.value })}
-                    className={cellArea}
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  <span role="radiogroup" aria-label={`Test ${index + 1} shown as`} className="inline-flex rounded-full bg-g1 p-[3px]">
-                    {[true, false].map((sample) => (
-                      <button
-                        key={String(sample)}
-                        type="button"
-                        role="radio"
-                        aria-checked={test.sample === sample}
-                        onClick={() => set(index, { sample })}
-                        className={cn(
-                          'h-[26px] rounded-full px-3 text-13 text-tx3',
-                          test.sample === sample && 'bg-white font-medium text-ink shadow-[0_1px_3px_rgb(0_0_0/0.1)]',
-                        )}
-                      >
-                        {sample ? 'Sample' : 'Hidden'}
-                      </button>
-                    ))}
-                  </span>
-                </td>
-                <td className="py-2 pr-[22px] text-right">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label={`Remove test ${index + 1}`}
-                    disabled={tests.length === 1}
-                    onClick={() => onChange(tests.filter((_, i) => i !== index))}
-                  >
-                    <X />
-                  </Button>
-                </td>
+      <div className="relative min-w-0 overflow-x-auto border-[1.5px] border-ink bg-sheet" tabIndex={0} role="region" aria-label="Tests">
+        <fieldset disabled={fill.isPending} className="m-0 border-0 p-0 disabled:opacity-60">
+          <table className="w-full min-w-[640px] border-collapse">
+            <thead>
+              <tr>
+                <th className={cn(th, 'w-12')}>Test</th>
+                <th className={th}>{sql ? 'Database: SQL that makes the tables' : 'Input'}</th>
+                <th className={th}>{sql ? 'Rows the query returns' : 'Expected'}</th>
+                <th className={cn(th, 'w-[170px]')}>Shown to students</th>
+                <th className={cn(th, 'w-20')}>
+                  <span className="sr-only">Remove</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </fieldset>
-      <p className="border-t border-g1 px-[22px] py-3.5 text-13 text-tx3">
+            </thead>
+            <tbody>
+              {tests.map((test, index) => (
+                <tr key={index} className="border-b border-rule-soft align-top last:border-0">
+                  <td className="px-2.5 py-3">
+                    <span className="flex items-center gap-1.5">
+                      <span className="paper-num text-sm">{index + 1}</span>
+                      {verdicts?.[index] === true && <Tick className="size-4" />}
+                      {verdicts?.[index] === false && <Cross className="size-4" />}
+                    </span>
+                  </td>
+                  <td className="px-1.5 py-2">
+                    <textarea
+                      aria-label={`Test ${index + 1} input`}
+                      value={test.input}
+                      rows={1}
+                      wrap="off"
+                      placeholder={sql ? 'CREATE TABLE …; INSERT INTO … VALUES …;' : '(nothing)'}
+                      onChange={(event) => set(index, { input: event.target.value })}
+                      className={monoArea}
+                    />
+                  </td>
+                  <td className="px-1.5 py-2">
+                    <textarea
+                      aria-label={`Test ${index + 1} expected output`}
+                      value={test.expected_output}
+                      rows={1}
+                      wrap="off"
+                      onChange={(event) => set(index, { expected_output: event.target.value })}
+                      className={monoArea}
+                    />
+                  </td>
+                  <td className="px-2.5 py-2">
+                    <Segmented
+                      label={`Test ${index + 1} shown to students`}
+                      value={test.sample}
+                      options={[
+                        { key: true, label: 'Sample' },
+                        { key: false, label: 'Hidden' },
+                      ]}
+                      onChange={(sample) => set(index, { sample })}
+                    />
+                  </td>
+                  <td className="px-1.5 py-2 text-right">
+                    <Button
+                      variant="text"
+                      size="sm"
+                      aria-label={`Remove test ${index + 1}`}
+                      disabled={tests.length === 1}
+                      onClick={() => onChange(tests.filter((_, i) => i !== index))}
+                    >
+                      Remove
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </fieldset>
+      </div>
+      <p className="m-0 text-base text-muted">
         {sql
           ? 'Each test is its own database. Rows print one per line with values split by " | ", sorted unless the query has ORDER BY. Samples are shown to students; only hidden tests give marks.'
           : `Samples are shown to students; only hidden tests give marks. ${comparedBy(compare.checker, compare.tolerance)}`}
       </p>
-    </Panel>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        disabled={tests.length >= 50 || fill.isPending}
+        onClick={() => onChange([...tests, { input: '', expected_output: '', sample: false }])}
+      >
+        Add a test
+      </Button>
+    </div>
   )
 }
 
-/** The solution in Monaco, with the language switch in its header. */
+const FILE_NAMES: Record<Language, string> = {
+  cpp: 'solution.cpp',
+  c: 'solution.c',
+  java: 'Main.java',
+  python: 'solution.py',
+  sql: 'query.sql',
+}
+
+/** The solution on a ruled answer sheet, with the language switch above it. */
 export function SolutionCard({
-  title = 'Your solution',
+  title = 'Reference solution',
   language,
   solution,
   onChange,
@@ -289,55 +385,46 @@ export function SolutionCard({
   onChange: (change: { language?: Language; solution?: string }) => void
 }) {
   return (
-    <Panel aria-label={title} className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-g1 px-[22px] py-3.5">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        <span role="radiogroup" aria-label="Language" className="ml-auto inline-flex rounded-full bg-g1 p-[3px]">
-          {languages.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={language === option}
-              onClick={() =>
-                onChange({
-                  language: option,
-                  // An untouched starter follows the language
-                  ...(solution.trim() === '' || solution === STARTERS[language] ? { solution: STARTERS[option] } : {}),
-                })
-              }
-              className={cn(
-                'h-[26px] rounded-full px-3 text-13 whitespace-nowrap text-tx3',
-                language === option && 'bg-white font-medium text-ink shadow-[0_1px_3px_rgb(0_0_0/0.1)]',
-              )}
-            >
-              {LANGUAGE_NAMES[option].replace(/ \d+$/, '')}
-            </button>
-          ))}
-        </span>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h3 className="m-0 text-lg font-semibold">{title}</h3>
+        <div className="flex-1" />
+        <Segmented
+          label="Language"
+          value={language}
+          options={languages.map((option) => ({ key: option, label: LANGUAGE_NAMES[option].replace(/ \d+$/, '') }))}
+          onChange={(option) =>
+            onChange({
+              language: option,
+              // An untouched starter follows the language
+              ...(solution.trim() === '' || solution === STARTERS[language] ? { solution: STARTERS[option] } : {}),
+            })
+          }
+        />
       </div>
-      <div className="h-[440px]">
+      <AnswerSheet fileName={FILE_NAMES[language]} meta={LANGUAGE_NAMES[language]}>
         <Suspense
           fallback={
-            <div className="flex h-full items-center justify-center gap-2 text-13 text-tx3">
-              <Loader2 className="size-4 animate-spin" />
+            <div className="flex h-[300px] items-center justify-center gap-3 text-lg text-muted">
+              <Spinner />
               Loading the editor…
             </div>
           }
         >
-          <CodeEditor
+          <RuledEditor
             language={language}
             value={solution}
             onChange={(next) => onChange({ solution: next })}
             label={`${title}, in ${LANGUAGE_NAMES[language]}`}
+            minLines={12}
           />
         </Suspense>
-      </div>
-    </Panel>
+      </AnswerSheet>
+    </div>
   )
 }
 
-/** How the saved solution did on the saved tests, one tile per test. */
+/** How the saved solution did on the saved tests: a tick or cross per test. */
 export function CheckCard({ variant, changed }: { variant: Variant | null; changed: boolean }) {
   const check = variant?.check ?? null
   const submission = useSubmission(check?.submission_id)
@@ -358,82 +445,74 @@ export function CheckCard({ variant, changed }: { variant: Variant | null; chang
     head = `Passes all ${results.length} tests`
     sub = `Checked in the sandbox · slowest ${slowest} ms`
   } else if (submission.data?.status === 'compile_error') {
-    head = "Your solution doesn't compile"
+    head = 'Your solution doesn’t compile'
     sub = 'Fix it and save again.'
   } else if (firstFail) {
     head = `Fails test ${firstFail.position + 1}`
-    sub = `${VERDICTS[firstFail.verdict]}. Either the solution or the test's expected output is wrong.`
+    sub = `${VERDICTS[firstFail.verdict]}. Either the solution or the test’s expected output is wrong.`
   } else {
-    head = "The check couldn't run"
+    head = 'The check couldn’t run'
     sub = submission.data?.error ?? 'Save again to retry.'
   }
-  const passed = graded && check?.status === 'passed'
-  const failed = graded && check?.status === 'failed'
 
   return (
-    <Panel aria-label="Solution check" aria-live="polite" className="flex flex-col gap-4 p-[22px]">
-      <div className="flex items-start gap-3.5">
-        <span
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-md',
-            passed ? 'bg-pass-tint text-[#15803d]' : failed ? 'bg-fail-tint text-fail' : 'bg-g1 text-tx3',
-          )}
-        >
-          {passed ? (
-            <CheckIcon className="size-5" />
-          ) : failed ? (
-            <X className="size-5" />
+    <Card aria-label="Solution check" aria-live="polite">
+      <CardHeader title="Solution check" />
+      <div className="flex flex-col gap-3 px-5 py-4">
+        <div className="flex items-start gap-3">
+          {graded && check?.status === 'passed' ? (
+            <Tick label={null} className="mt-1" />
+          ) : graded && check?.status === 'failed' ? (
+            <Cross label={null} className="mt-1" />
           ) : check ? (
-            <Loader2 className="size-5 animate-spin" />
-          ) : (
-            <CheckIcon className="size-5" />
-          )}
-        </span>
-        <span className="flex flex-col leading-5">
-          <span className="text-base font-semibold">{head}</span>
-          <span className="text-13 text-tx2">{sub}</span>
-        </span>
-      </div>
-      {graded && results.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {results.map((result) => (
-            <span
-              key={result.test_case_id}
-              title={`Test ${result.position + 1}: ${VERDICTS[result.verdict]} · ${result.time_ms} ms`}
-              className={cn(
-                'grid h-8 min-w-10 place-items-center rounded-md px-2 text-xs font-semibold tabular-nums',
-                result.verdict === 'passed' ? 'bg-pass-tint text-[#15803d]' : 'bg-fail-tint text-fail',
-              )}
-            >
-              {result.position + 1}
+            <Spinner className="mt-1" />
+          ) : null}
+          <span className="flex flex-col">
+            <span className="text-lg font-semibold">{head}</span>
+            <span className="text-base text-ink-2">{sub}</span>
+          </span>
+        </div>
+        {graded && results.length > 0 && (
+          <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1.5 p-0">
+            {results.map((result) => (
+              <li
+                key={result.test_case_id}
+                title={`Test ${result.position + 1}: ${VERDICTS[result.verdict]} · ${result.time_ms} ms`}
+                className="flex items-center gap-1"
+              >
+                <span className="paper-num text-sm">{result.position + 1}</span>
+                {result.verdict === 'passed' ? <Tick className="size-4" /> : <Cross className="size-4" />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {graded && submission.data?.status === 'compile_error' && submission.data.compile_output && (
+          <pre className="m-0 max-h-48 overflow-auto border border-rule bg-sheet-input p-3 font-mono text-xs leading-5 whitespace-pre-wrap">
+            {submission.data.compile_output}
+          </pre>
+        )}
+        {graded && firstFail && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="paper-cap">Expected</span>
+              <pre className="m-0 max-h-32 overflow-auto border border-rule bg-sheet-input p-2.5 font-mono text-xs leading-5">
+                {firstFail.expected_output || ' '}
+              </pre>
             </span>
-          ))}
-        </div>
-      )}
-      {graded && submission.data?.status === 'compile_error' && submission.data.compile_output && (
-        <pre className="mono max-h-48 overflow-auto rounded-lg bg-g1 p-3 text-xs leading-5 whitespace-pre-wrap">
-          {submission.data.compile_output}
-        </pre>
-      )}
-      {graded && firstFail && (
-        <div className="grid gap-2 text-xs sm:grid-cols-2">
-          <span className="flex flex-col gap-1">
-            <span className="font-semibold text-tx3">Expected</span>
-            <pre className="mono max-h-32 overflow-auto rounded-md bg-g1 p-2.5 leading-5">{firstFail.expected_output || ' '}</pre>
-          </span>
-          <span className="flex flex-col gap-1">
-            <span className="font-semibold text-tx3">The solution printed</span>
-            <pre className="mono max-h-32 overflow-auto rounded-md bg-fail-tint/50 p-2.5 leading-5">
-              {firstFail.output || firstFail.stderr || ' '}
-            </pre>
-          </span>
-        </div>
-      )}
-      <p className="text-13 text-tx3">
-        {changed
-          ? 'You have changes that are not saved. Saving checks them again.'
-          : 'Students only get a problem once its solution passes every test. Versions are checked the same way.'}
-      </p>
-    </Panel>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="paper-cap">The solution printed</span>
+              <pre className="m-0 max-h-32 overflow-auto border border-ink bg-sheet-input p-2.5 font-mono text-xs leading-5">
+                {firstFail.output || firstFail.stderr || ' '}
+              </pre>
+            </span>
+          </div>
+        )}
+        <p className="m-0 text-base text-muted">
+          {changed
+            ? 'You have changes that aren’t saved. Saving checks them again.'
+            : 'Students only get a problem once its solution passes every test. Variants are checked the same way.'}
+        </p>
+      </div>
+    </Card>
   )
 }

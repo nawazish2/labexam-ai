@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Variant review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1100px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" class="btn" style="border:none;color:#5E584C">Exams</a>
+<a href="Problems.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Problems · Reverse a linked list in groups of k</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Review the variants</h1>
+<span style="font-size:19px;color:#5E584C">The AI drafted 14 variants and ran your reference solution and tests on each. Approve 10 to 15.</span>
+</div>
+
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Drafting variants…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No variants drafted yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Save the base problem with its solution and tests, then draft variants.</span>
+<a href="ProblemEditor.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to the problem</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">The variants couldn’t be drafted.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your base problem is saved. Try again, or write variants yourself.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<section aria-label="Variants" style="flex:999 1 640px;min-width:0;border:1.5px solid #1D1B16;background:#FBF8F1">
+<sc-for list="{{vars}}" as="v" hint-placeholder-count="14">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:14px 18px;border-bottom:1px solid #D8CFBC">
+<label style="display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer"><input type="checkbox" checked="{{v.on}}" onChange="{{v.toggle}}" aria-label="Approve variant {{v.id}}" style="width:20px;height:20px;accent-color:#1D1B16;margin:0"><span class="mono" style="font-size:15px;font-weight:600">V{{v.id}}</span></label>
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:19px;font-weight:500">{{v.title}}</span><span class="mono" style="font-size:13px;color:#5E584C">{{v.params}}</span></div>
+<sc-if value="{{v.ok}}" hint-placeholder-val="{{true}}"><span style="display:inline-flex;align-items:center;gap:8px;font-size:16px;width:230px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg>Solution passes 9 / 9</span></sc-if>
+<sc-if value="{{v.fail}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex;align-items:center;gap:8px;font-size:16px;width:230px;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2.4" stroke-linecap="square"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/></svg>Tests disagree · 7 / 9</span></sc-if>
+<sc-if value="{{v.dup}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex;align-items:center;gap:8px;font-size:16px;width:230px;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2.2"><rect x="8" y="8" width="12" height="12"/><path d="M4 16V4h12"/></svg>Same as V07</span></sc-if>
+<button type="button" class="btn" style="min-height:38px;padding:0 4px;border:none;text-decoration:underline;text-underline-offset:4px">Preview</button>
+</div>
+</sc-for>
+</section>
+<aside aria-label="Approval" style="flex:1 1 300px;max-width:380px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:16px 20px;border-bottom:3px double #1D1B16;display:flex;flex-direction:column;gap:4px"><span class="cap">Approved</span><span style="font-size:56px;line-height:1;font-weight:500">{{count}}<span style="font-size:24px;color:#5E584C"> / 10–15</span></span></div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
+<span style="font-size:17px;line-height:1.5;color:#33302A">{{hint}}</span>
+<span style="font-size:16px;line-height:1.5;color:#5E584C">Two variants need a look: V13’s tests disagree with your solution, and V14 repeats V07.</span>
+<a href="ExamSetup.dc.html" class="btn" aria-disabled="{{bad}}" style="min-height:50px;background:{{btnBg}};color:#FBF8F1;border:1.5px solid {{btnBg}};pointer-events:{{pe}}">Approve {{count}} variants</a>
+<button type="button" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Draft 5 more</button>
+</div>
+</aside>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.vs = [{"id": "01", "title": "Reverse every group of k, k read from input", "params": "k from 1 to 50", "chk": 1, "on": true}, {"id": "02", "title": "Reverse only alternate groups of k", "params": "k = 2", "chk": 1, "on": true}, {"id": "03", "title": "Reverse groups of k, counting from the end", "params": "k = 3", "chk": 1, "on": true}, {"id": "04", "title": "Reverse groups of k; leftover group is also reversed", "params": "k = 4", "chk": 1, "on": true}, {"id": "05", "title": "Reverse groups whose size grows 1, 2, 3, …", "params": "—", "chk": 1, "on": true}, {"id": "06", "title": "Reverse every group of k, return the new tail too", "params": "k = 2", "chk": 1, "on": true}, {"id": "07", "title": "Reverse every group of k (leftover stays)", "params": "k = 3", "chk": 1, "on": true}, {"id": "08", "title": "Reverse alternate groups of k, starting from the second", "params": "k = 3", "chk": 1, "on": true}, {"id": "09", "title": "Reverse groups of k in a doubly linked list", "params": "k = 2", "chk": 1, "on": true}, {"id": "10", "title": "Reverse groups of k, skip one node between groups", "params": "k = 2", "chk": 1, "on": true}, {"id": "11", "title": "Reverse groups of k using a stack, O(k) space", "params": "k = 3", "chk": 1, "on": true}, {"id": "12", "title": "Reverse groups of k in place, iterative only", "params": "k = 4", "chk": 1, "on": true}, {"id": "13", "title": "Reverse groups of k, then rotate the list by k", "params": "k = 2", "chk": 0, "on": false}, {"id": "14", "title": "Reverse every group of k (same as 07, k = 3)", "params": "k = 3", "chk": 2, "on": false}]; var on = {}; this.vs.forEach(function (v) { on[v.id] = v.on; }); this.state = { on: on }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var count = 0; Object.keys(s.on).forEach(function (k) { if (s.on[k]) count++; });
+var bad = count < 10 || count > 15;
+return Object.assign(S, { count: count, bad: bad, btnBg: bad ? '#8A8272' : '#1D1B16', pe: bad ? 'none' : 'auto',
+hint: count < 10 ? 'Approve ' + (10 - count) + ' more. With fewer than 10, neighbouring seats can’t all get different variants.' : (count > 15 ? 'Untick ' + (count - 15) + '. More than 15 makes marking harder to compare.' : 'Enough for a 40-seat lab with no neighbours sharing a variant.'),
+vars: this.vs.map(function (v) { return { id: v.id, title: v.title, params: v.params, on: !!s.on[v.id], ok: v.chk === 1, fail: v.chk === 0, dup: v.chk === 2,
+toggle: function () { var o = Object.assign({}, self.state.on); o[v.id] = !o[v.id]; self.setState({ on: o }); } }; })
+}); }
+}
+</script>
+</body>
+</html>

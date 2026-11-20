@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Handed in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="MyExams.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Student</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="MyExams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">My exams</a>
+<a href="Marks.dc.html"  class="btn" style="border:none;color:#5E584C">My marks</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Aarav Mehta · <span class="mono" style="font-size:15px">2323541</span></span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Locking your answer…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Saving the final copy of your code before the hidden tests run.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Nothing handed in yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your paper is still open. Go back and hand it in when you’re ready.</span>
+<a href="Main.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to my paper</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">The hidden tests couldn’t run.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your answer is handed in and safe. Your teacher has been told and will run the tests again. You won’t lose marks for this. You can still do your viva.</span>
+<a href="Viva.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Start my viva</a>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:48px;padding-top:40px;align-items:flex-start">
+<section aria-label="Handed in" style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:18px">
+<span class="cap">Data Structures Lab · Variant 07 · Seat 14</span>
+<h1 style="margin:0;font-size:52px;line-height:1.06;font-weight:500;letter-spacing:-0.03em">Handed in at 10:47.</h1>
+<p style="margin:0;font-size:21px;line-height:1.5;max-width:520px;text-wrap:pretty">Your answer is locked and can’t be changed. The hidden tests are running on it now.</p>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16;display:flex;flex-direction:column;gap:14px;padding:24px;margin-top:12px;max-width:520px">
+<span style="font-size:24px;font-weight:600">Next: your spoken viva</span>
+<span style="font-size:18px;line-height:1.5;color:#33302A">4 short questions about the code you wrote. About 6 minutes. Answer in English or Hindi.</span>
+<sc-if value="{{done}}" hint-placeholder-val="{{true}}">
+<a href="Viva.dc.html" class="btn" style="align-self:flex-start;min-height:50px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Start my viva
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</sc-if>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}">
+<button type="button" class="btn" disabled style="align-self:flex-start;min-height:50px;background:#8A8272;color:#FBF8F1;border:1.5px solid #8A8272;cursor:not-allowed">Start my viva</button>
+<span style="font-size:15px;color:#5E584C;margin-top:-6px">Ready once the tests finish.</span>
+</sc-if>
+</div>
+</section>
+
+<section aria-label="Hidden tests" style="flex:1 1 460px;max-width:560px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;padding:16px 20px;border-bottom:1.5px solid #1D1B16">
+<span style="font-size:22px;font-weight:600">Hidden tests</span>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}"><span class="cap pulse" style="color:#1D1B16">Running {{finished}} of 6</span></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{true}}"><span class="cap" style="color:#1D1B16">{{passed}} of 6 passed</span></sc-if>
+</div>
+<sc-for list="{{tests}}" as="t" hint-placeholder-count="6">
+<div style="display:flex;align-items:center;gap:14px;padding:15px 20px;border-bottom:1px solid #D8CFBC">
+<sc-if value="{{t.pass}}" hint-placeholder-val="{{true}}"><svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Passed" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg></sc-if>
+<sc-if value="{{t.fail}}" hint-placeholder-val="{{false}}"><svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Failed" fill="none" stroke="#1D1B16" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></sc-if>
+<sc-if value="{{t.wait}}" hint-placeholder-val="{{false}}"><span class="spin" aria-label="Running" style="width:16px;height:16px;margin:3px"></span></sc-if>
+<span class="mono" style="font-size:15px;font-weight:600;width:110px;flex:none">Hidden {{t.n}}</span>
+<span style="font-size:17px;color:#5E584C">{{t.note}}</span>
+</div>
+</sc-for>
+<p style="margin:0;padding:16px 20px;font-size:16px;line-height:1.5;color:#5E584C">Inputs stay hidden. Your teacher sees the full results when marking.</p>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { n: 6 }; }
+componentWillUnmount() { clearInterval(this.t); }
+renderVals() {
+var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var tests = [1, 2, 3, 4, 5, 6].map(function (i) {
+var fin = i <= s.n, failed = i === 6;
+return { n: i, pass: fin && !failed, fail: fin && failed, wait: !fin, note: !fin ? 'waiting' : (failed ? 'wrong output' : 'passed · 0.0' + (i + 1) + ' s') };
+});
+return Object.assign(S, {
+tests: tests, finished: s.n, passed: Math.min(s.n, 5), running: s.n < 6, done: s.n >= 6,
+replay: function () { clearInterval(self.t); self.setState({ n: 0 }); self.t = setInterval(function () { if (self.state.n >= 6) { clearInterval(self.t); return; } self.setState({ n: self.state.n + 1 }); }, 700); }
+});
+}
+componentDidMount() { var self = this; this.setState({ n: 0 }); this.t = setInterval(function () { if (self.state.n >= 6) { clearInterval(self.t); return; } self.setState({ n: self.state.n + 1 }); }, 700); }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — My exams</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="MyExams.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Student</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="MyExams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">My exams</a>
+<a href="Marks.dc.html"  class="btn" style="border:none;color:#5E584C">My marks</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Aarav Mehta · <span class="mono" style="font-size:15px">2323541</span></span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+
+<div style="display:flex;flex-direction:column;gap:8px;padding:28px 0 24px">
+<span class="cap">CSE · Section C · Semester 7</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em">My exams</h1>
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Loading your exams…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Checking today’s timetable.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No lab exams yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">When your teacher schedules a practical for your class, it shows up here with its date, lab and seat.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load your exams.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check the lab network and try again. If it keeps failing, tell the invigilator.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:40px">
+<section aria-labelledby="today-h" style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;padding:32px">
+<div style="flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:10px">
+<span class="cap" style="color:#1D1B16">Today · 19 Nov · 10:00 – 12:00</span>
+<h2 id="today-h" style="margin:0;font-size:36px;line-height:1.12;font-weight:500;letter-spacing:-0.02em;text-wrap:balance">Data Structures Lab — practical exam</h2>
+<div style="display:flex;flex-wrap:wrap;gap:6px 28px;font-size:18px;color:#33302A">
+<span>Lab 3 · Seat 14</span><span>Code question · Python or C++</span><span>Spoken viva after hand-in</span>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px">
+<span style="font-size:17px;color:#5E584C">Waiting room is open</span>
+<a href="WaitingRoom.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Go to the waiting room
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</div>
+</section>
+
+<section aria-labelledby="up-h" style="display:flex;flex-direction:column">
+<h2 id="up-h" style="margin:0 0 12px;font-size:26px;font-weight:600">Coming up</h2>
+<div style="border-top:1.5px solid #1D1B16">
+<sc-for list="{{upcoming}}" as="e" hint-placeholder-count="3">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;padding:18px 0;border-bottom:1px solid #CFC5B0">
+<span class="mono" style="font-size:15px;font-weight:600;width:110px;flex:none">{{e.date}}</span>
+<span style="flex:1 1 320px;min-width:0;font-size:22px;font-weight:500">{{e.name}}</span>
+<span class="cap" style="color:#1D1B16;width:110px">{{e.type}}</span>
+<span style="font-size:17px;color:#5E584C;width:160px">{{e.where}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="past-h" style="display:flex;flex-direction:column">
+<h2 id="past-h" style="margin:0 0 12px;font-size:26px;font-weight:600">Finished</h2>
+<div style="border-top:1.5px solid #1D1B16">
+<sc-for list="{{past}}" as="e" hint-placeholder-count="2">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:14px 0;border-bottom:1px solid #CFC5B0">
+<span class="mono" style="font-size:15px;font-weight:600;width:110px;flex:none">{{e.date}}</span>
+<span style="flex:1 1 320px;min-width:0;font-size:22px;font-weight:500">{{e.name}}</span>
+<span style="font-size:17px;color:#5E584C;width:200px">{{e.status}}</span>
+<a href="Marks.dc.html" class="btn" style="border:none;text-decoration:underline;text-underline-offset:4px;padding:0 4px">See marks</a>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+return Object.assign(S, {
+upcoming: [
+{ date: '26 Nov', name: 'DBMS Lab — practical exam', type: 'SQL', where: 'Lab 2 · 10:00' },
+{ date: '03 Dec', name: 'Computer Networks Lab — practical exam', type: 'Network', where: 'Lab 5 · 14:00' },
+{ date: '10 Dec', name: 'Machine Learning Lab — practical exam', type: 'Notebook', where: 'Lab 4 · 10:00' }
+],
+past: [
+{ date: '05 Nov', name: 'Object Oriented Programming Lab (Java)', status: 'Final mark 36 / 40' },
+{ date: '29 Oct', name: 'Operating Systems Lab — scheduling and paging', status: 'Final mark 31 / 40' }
+]
+});
+}
+}
+</script>
+</body>
+</html>

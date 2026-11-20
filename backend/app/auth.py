@@ -22,13 +22,22 @@ def find_user(db: Session, login: str) -> User | None:
     return db.scalar(select(User).where(User.roll_no == login))
 
 
+def user_for(db: Session, token: str | None) -> User | None:
+    """Who a login cookie belongs to. Looked up on every request, so a deleted account, or a
+    login made before the password was reset, stops working at once."""
+    claims = read_token(token) if token else None
+    if claims is None:
+        return None
+    user_id, version = claims
+    user = db.get(User, user_id)
+    return user if user is not None and user.token_version == version else None
+
+
 def current_user(
     db: Annotated[Session, Depends(get_db)],
     token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> User:
-    user_id = read_token(token) if token else None
-    # Looked up on every request, so a deleted account stops working at once
-    user = db.get(User, user_id) if user_id is not None else None
+    user = user_for(db, token)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in.")
     return user

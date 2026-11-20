@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1150px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Exams</a>
+<a href="Problems.dc.html" class="btn" style="border:none;color:#5E584C">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Results · 19 Nov</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Data Structures Lab — CSE, Section C</h1>
+
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn" onClick="{{exportCsv}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">{{csvLabel}}</button><button type="button" class="btn" disabled="{{cantPublish}}" style="background:{{pubBg}};color:#FBF8F1;border:1.5px solid {{pubBg}}">Publish to students</button></div>
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Loading results…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No results yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Results appear here as students hand in and you confirm their marks.</span>
+<a href="Teacher.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Open the register</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load this page.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check your connection and try again. Nothing has been lost.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));border-top:1.5px solid #1D1B16;border-bottom:1.5px solid #1D1B16">
+<div style="display:flex;flex-direction:column;gap:4px;padding:16px 22px 16px 0"><span class="cap">Confirmed</span><span style="font-size:46px;line-height:1;font-weight:500">{{c.ok}}<span style="font-size:22px;color:#5E584C"> / {{c.present}}</span></span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:16px 22px;border-left:1px solid #CFC5B0"><span class="cap">Waiting for you</span><span style="font-size:46px;line-height:1;font-weight:500">{{c.pending}}</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:16px 22px;border-left:1px solid #CFC5B0"><span class="cap">Absent</span><span style="font-size:46px;line-height:1;font-weight:500">{{c.absent}}</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:16px 22px;border-left:1px solid #CFC5B0"><span class="cap">Class average</span><span style="font-size:46px;line-height:1;font-weight:500">{{c.avg}}<span style="font-size:22px;color:#5E584C"> / 40</span></span></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px">
+<div role="group" aria-label="Show" style="display:flex;flex-wrap:wrap;gap:6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" class="btn chip" style="background:{{f.bg}};color:{{f.fg}}">{{f.label}}</button>
+</sc-for>
+</div>
+<div style="flex:1"></div>
+<span style="font-size:16px;color:#5E584C">{{pubNote}}</span>
+</div>
+<div style="overflow-x:auto;background:#FBF8F1;border:1.5px solid #1D1B16">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Roll no.</th><th class="th">Name</th><th class="th">Tests /30</th><th class="th">Viva /10</th><th class="th">Suggested /40</th><th class="th">Final /40</th><th class="th">Status</th><th class="th"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Action</span></th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><tr>
+<td class="tdm">{{r.roll}}</td><td class="td"><span class="clip" title="{{r.name}}" style="font-weight:500">{{r.name}}</span></td><td class="tdm">{{r.t}}</td><td class="tdm">{{r.v}}</td><td class="tdm">{{r.s}}</td><td class="tdm" style="font-weight:600">{{r.f}}</td><td><span class="cap" style="color:#1D1B16;padding:0 14px">{{r.label}}</span></td>
+<td style="text-align:right;padding-right:14px;border-bottom:1px solid #D8CFBC"><a href="StudentDetail.dc.html" class="btn" style="min-height:38px;padding:0 4px;border:none;text-decoration:underline;text-underline-offset:4px">{{r.cta}}</a></td>
+</tr></sc-for></tbody></table>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between"><span class="cap">Showing {{range}} of {{shown}}</span>
+<div style="display:flex;gap:8px"><button type="button" class="btn" onClick="{{prev}}" disabled="{{atStart}}" aria-label="Previous page" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">←</button><span class="mono" style="display:inline-flex;align-items:center;padding:0 10px;font-size:14px">Page {{page}} of {{pages}}</span><button type="button" class="btn" onClick="{{next}}" disabled="{{atEnd}}" aria-label="Next page" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">→</button></div></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.all = [{"roll": "2323501", "name": "Sai Venkata Lakshmi Narasimha Rao", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323502", "name": "Harpreet Singh Gill", "t": "30", "v": "9", "s": "39", "f": "39", "st": "ok"}, {"roll": "2323503", "name": "Ananya Iyer", "t": "20", "v": "6", "s": "26", "f": "—", "st": "pending"}, {"roll": "2323504", "name": "Mohammed Faizan Ansari", "t": "30", "v": "6", "s": "36", "f": "36", "st": "ok"}, {"roll": "2323505", "name": "Kavya Reddy", "t": "15", "v": "8", "s": "23", "f": "23", "st": "ok"}, {"roll": "2323506", "name": "Vikram Chauhan", "t": "30", "v": "7", "s": "37", "f": "—", "st": "pending"}, {"roll": "2323507", "name": "Riya Bansal", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323508", "name": "Aditya Kulkarni", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323509", "name": "Sneha Patil", "t": "30", "v": "9", "s": "39", "f": "—", "st": "pending"}, {"roll": "2323510", "name": "Gurleen Kaur Sandhu", "t": "30", "v": "9", "s": "39", "f": "—", "st": "pending"}, {"roll": "2323511", "name": "Rahul Mishra", "t": "30", "v": "7", "s": "37", "f": "37", "st": "ok"}, {"roll": "2323512", "name": "Tanvi Joshi", "t": "25", "v": "8", "s": "33", "f": "33", "st": "ok"}, {"roll": "2323513", "name": "Abdul Rehman Qureshi", "t": "—", "v": "—", "s": "—", "f": "Absent", "st": "absent"}, {"roll": "2323514", "name": "Priyanka Thakur", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323515", "name": "Manish Kumar Paswan", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323516", "name": "Divya Nair", "t": "30", "v": "9", "s": "39", "f": "—", "st": "pending"}, {"roll": "2323517", "name": "Yash Agarwal", "t": "30", "v": "9", "s": "39", "f": "39", "st": "ok"}, {"roll": "2323518", "name": "Jaspreet Kaur", "t": "30", "v": "6", "s": "36", "f": "36", "st": "ok"}, {"roll": "2323519", "name": "Siddharth Menon", "t": "15", "v": "8", "s": "23", "f": "—", "st": "pending"}, {"roll": "2323520", "name": "Nikita Saini", "t": "30", "v": "7", "s": "37", "f": "37", "st": "ok"}, {"roll": "2323521", "name": "Deepak Rawat", "t": "15", "v": "5", "s": "20", "f": "20", "st": "ok"}, {"roll": "2323522", "name": "Ayesha Siddiqui", "t": "25", "v": "7", "s": "32", "f": "32", "st": "ok"}, {"roll": "2323523", "name": "Kunal Arora", "t": "25", "v": "7", "s": "32", "f": "32", "st": "ok"}, {"roll": "2323524", "name": "Meenakshi Sundaram", "t": "20", "v": "6", "s": "26", "f": "26", "st": "ok"}, {"roll": "2323525", "name": "Rajat Bhardwaj", "t": "20", "v": "6", "s": "26", "f": "26", "st": "ok"}, {"roll": "2323526", "name": "Shruti Pandey", "t": "15", "v": "8", "s": "23", "f": "23", "st": "ok"}, {"roll": "2323527", "name": "Amandeep Singh", "t": "25", "v": "5", "s": "30", "f": "30", "st": "ok"}, {"roll": "2323528", "name": "Lakshmi Priya Subramanian", "t": "15", "v": "5", "s": "20", "f": "20", "st": "ok"}, {"roll": "2323529", "name": "Karan Singh", "t": "30", "v": "7", "s": "37", "f": "—", "st": "pending"}, {"roll": "2323530", "name": "Varun Malik", "t": "25", "v": "7", "s": "32", "f": "32", "st": "ok"}, {"roll": "2323531", "name": "Sakshi Dhillon", "t": "30", "v": "9", "s": "39", "f": "39", "st": "ok"}, {"roll": "2323532", "name": "Imran Khan", "t": "—", "v": "—", "s": "—", "f": "Absent", "st": "absent"}, {"roll": "2323533", "name": "Arjun Yadav", "t": "25", "v": "8", "s": "33", "f": "33", "st": "ok"}, {"roll": "2323534", "name": "Bhavya Goel", "t": "30", "v": "7", "s": "37", "f": "37", "st": "ok"}, {"roll": "2323538", "name": "Rohit Verma", "t": "30", "v": "4", "s": "34", "f": "—", "st": "pending"}, {"roll": "2323541", "name": "Aarav Mehta", "t": "25", "v": "8", "s": "33", "f": "34", "st": "ok"}, {"roll": "2323547", "name": "Ishita Sharma", "t": "25", "v": "7", "s": "32", "f": "32", "st": "ok"}, {"roll": "2323555", "name": "Neha Gupta", "t": "20", "v": "9", "s": "29", "f": "29", "st": "ok"}, {"roll": "2323562", "name": "Simran Kaur", "t": "30", "v": "8", "s": "38", "f": "38", "st": "ok"}, {"roll": "2323568", "name": "Pooja Rani", "t": "25", "v": "7", "s": "32", "f": "32", "st": "ok"}]; this.state = { f: 'All', page: 0, csv: false }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var mkChips = function (self, key, opts) { return opts.map(function (o) { var on = self.state[key] === o; return { label: o, on: on, bg: on ? '#1D1B16' : 'transparent', fg: on ? '#FBF8F1' : '#1D1B16', pick: function () { var u = {}; u[key] = o; u.page = 0; self.setState(u); } }; }); };
+var labels = { ok: 'Confirmed', pending: 'Needs you', absent: 'Absent' };
+var map = { 'All': null, 'Needs you': 'pending', 'Confirmed': 'ok', 'Absent': 'absent' };
+var cnt = function (k) { return self.all.filter(function (r) { return r.st === k; }).length; };
+var oks = this.all.filter(function (r) { return r.st === 'ok'; });
+var avg = oks.length ? (oks.reduce(function (a, r) { return a + parseInt(r.f, 10); }, 0) / oks.length).toFixed(1) : '—';
+var list = this.all.filter(function (r) { return !map[s.f] || r.st === map[s.f]; }).map(function (r) { return Object.assign({}, r, { label: labels[r.st], cta: r.st === 'pending' ? 'Mark' : 'Open' }); });
+var size = 12, pages = Math.max(1, Math.ceil(list.length / size)), page = Math.min(s.page, pages - 1);
+var rows = list.slice(page * size, page * size + size);
+var pending = cnt('pending');
+return Object.assign(S, { rows: rows, filters: mkChips(this, 'f', ['All', 'Needs you', 'Confirmed', 'Absent']),
+c: { ok: cnt('ok'), pending: pending, absent: cnt('absent'), present: this.all.length - cnt('absent'), avg: avg },
+cantPublish: pending > 0, pubBg: pending > 0 ? '#8A8272' : '#1D1B16', pubNote: pending > 0 ? 'Confirm the ' + pending + ' marks waiting for you before publishing.' : 'Ready to publish.',
+csvLabel: s.csv ? 'Downloaded results.csv' : 'Export CSV', exportCsv: function () { self.setState({ csv: true }); },
+range: (list.length ? page * size + 1 : 0) + '–' + (page * size + rows.length), shown: list.length, page: page + 1, pages: pages, atStart: page === 0, atEnd: page >= pages - 1,
+prev: function () { self.setState({ page: Math.max(0, page - 1) }); }, next: function () { self.setState({ page: Math.min(pages - 1, page + 1) }); }
+}); }
+}
+</script>
+</body>
+</html>

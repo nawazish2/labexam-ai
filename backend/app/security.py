@@ -32,18 +32,19 @@ def needs_rehash(password_hash: str) -> bool:
     return _hasher.check_needs_rehash(password_hash)
 
 
-def create_token(user_id: int) -> str:
+def create_token(user_id: int, version: int = 0) -> str:
+    """`version` is the user's token_version when they signed in (see app.auth.user_for)."""
     settings = get_settings()
     now = datetime.now(UTC)
     expires = now + timedelta(hours=settings.session_hours)
-    payload = {"sub": str(user_id), "iat": now, "exp": expires}
+    payload = {"sub": str(user_id), "ver": version, "iat": now, "exp": expires}
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
 
 
-def read_token(token: str) -> int | None:
-    """The user id in a valid, unexpired token, or None for anything else."""
+def read_token(token: str) -> tuple[int, int] | None:
+    """The user id and token version in a valid, unexpired token, or None for anything else."""
     try:
         payload = jwt.decode(token, get_settings().jwt_secret, algorithms=[ALGORITHM])
-        return int(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return int(payload["sub"]), int(payload.get("ver", 0))
+    except (jwt.InvalidTokenError, KeyError, ValueError, TypeError):
         return None

@@ -42,6 +42,27 @@ services:
       interval: 5s
       retries: 10
 
+  # Copies the database to ./backups every 5 minutes and keeps the newest 48 (four hours), so
+  # an exam survives a lost or damaged database. Bringing one back: README.md, "Backups".
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-labexam}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-labexam}
+      PGDATABASE: ${POSTGRES_DB:-labexam}
+      BACKUP_EVERY: ${BACKUP_EVERY:-300}
+      BACKUP_KEEP: ${BACKUP_KEEP:-48}
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    depends_on:
+      # The API creates the tables first, so the first copy is never an empty database
+      api:
+        condition: service_healthy
+
   sandbox:
     build: ./sandbox
     # go-judge needs privileged mode to build a locked-down container for each program.
@@ -101,6 +122,8 @@ services:
     profiles: ["lan"]
     environment:
       LAN_HOSTS: ${LAN_HOSTS:-}
+      # Only whether the login key is set, never the key: nginx won't start for the lab without it
+      JWT_SECRET_SET: ${JWT_SECRET:+yes}
       LAN_HTTPS_PORT: ${LAN_HTTPS_PORT:-443}
     ports:
       # On every network, unlike the other ports: these are the ones the lab's laptops use.

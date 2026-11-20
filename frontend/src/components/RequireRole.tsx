@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 
-import { Button } from '@/components/ui/button'
+import { Button, Page, StatePanel } from '@/components/paper'
 import type { Role } from '@/lib/api'
 import { HOME, useMe } from '@/lib/auth'
 
@@ -15,20 +15,17 @@ export function RequireRole({ role }: { role: Role }) {
 
   if (me.isPending) return null
   if (me.isError) return <ServerUnreachable onRetry={() => me.refetch()} />
-  if (!me.data) return <Navigate to="/" replace state={{ from: location.pathname }} />
+  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (me.data.role !== role) return <Navigate to={HOME[me.data.role]} replace />
   return <Outlet />
 }
 
 function ServerUnreachable({ onRetry }: { onRetry: () => void }) {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="max-w-sm text-muted-foreground">
-        Can't reach the LabExam AI server. Check that it is running, then try again.
-      </p>
-      <Button variant="outline" onClick={onRetry}>
-        Try again
-      </Button>
-    </main>
+    <Page>
+      <StatePanel kind="error" title="Can’t reach the LabExam AI server." action={<Button onClick={onRetry}>Try again</Button>}>
+        Check that it is running, then try again. Nothing you wrote has been lost.
+      </StatePanel>
+    </Page>
   )
 }

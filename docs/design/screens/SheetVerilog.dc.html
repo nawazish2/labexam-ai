@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Verilog answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · Hardware simulation</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">0:58:30</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Digital Electronics Lab (ECE)</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Harini Venkatesh</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2324117"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">4</span><span class="box">1</span><span class="box">1</span><span class="box">7</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 6 / 09</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up the simulator.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 03</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">4-bit up counter with enable</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Write a module <span class="mono" style="font-size:16px">counter4</span> with inputs <span class="mono" style="font-size:16px">clk, rst, en</span> and output <span class="mono" style="font-size:16px">q[3:0]</span>. On each rising clock edge: if <i>rst</i> is high, <i>q</i> becomes 0; else if <i>en</i> is high, <i>q</i> counts up by 1 and wraps after 15.</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">How it’s checked</span>
+<p style="margin:0;font-size:17px;line-height:1.55">A sample testbench runs 12 clock cycles here. The hidden testbench checks reset in the middle of counting, enable held low, and the wrap from 15 to 0.</p>
+</div>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span class="mono" style="font-size:14px;font-weight:600">counter4.v</span>
+<span class="cap">Verilog-2005 · Icarus simulator</span>
+</div>
+<div class="ruled" style="display:flex">
+<div class="gut" aria-hidden="true"><sc-for list="{{lines}}" as="l" hint-placeholder-count="10"><div style="padding-right:10px">{{l.n}}</div></sc-for></div>
+<div style="flex:1;min-width:0"><label for="v" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Your Verilog</label>
+<textarea id="v" class="code" spellcheck="false" rows="{{lineCount}}" value="{{code}}" onChange="{{onCode}}"></textarea></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 18px;border-top:1.5px solid #1D1B16">
+<button type="button" class="btn" onClick="{{run}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="#FBF8F1"><path d="M6 3l15 9-15 9z"/></svg>{{runLabel}}</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;border-bottom:1px solid #1D1B16;padding-bottom:10px">
+<h2 style="margin:0;font-size:24px;font-weight:600">Waveform · sample testbench</h2>
+<span class="cap">{{simStatus}}</span>
+</div>
+<figure aria-label="Waveform for clk, rst, en and q over 12 cycles" style="margin:0;border:1px solid #CFC5B0;background:#FBF8F1;padding:14px 16px;overflow-x:auto">
+<sc-if value="{{simDone}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:10px;min-width:640px">
+<sc-for list="{{waves}}" as="wv" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:12px">
+<span class="mono" style="width:56px;flex:none;font-size:13px;font-weight:600">{{wv.name}}</span>
+<div style="flex:1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));height:30px">
+<sc-for list="{{wv.cells}}" as="c" hint-placeholder-count="12">
+<div style="position:relative;border-left:1px dotted #CFC5B0;height:30px">
+<sc-if value="{{c.bus}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:3px 1px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:12px;background:{{c.fill}}">{{c.v}}</div></sc-if>
+<sc-if value="{{c.hi}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:0;right:0;top:3px;border-top:2px solid #1D1B16"></div></sc-if>
+<sc-if value="{{c.lo}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:0;right:0;bottom:3px;border-bottom:2px solid #1D1B16"></div></sc-if>
+<sc-if value="{{c.clk}}" hint-placeholder-val="{{true}}"><div style="position:absolute;left:0;width:50%;top:3px;bottom:3px;border-top:2px solid #1D1B16;border-right:2px solid #1D1B16"></div><div style="position:absolute;left:50%;right:0;bottom:3px;border-bottom:2px solid #1D1B16"></div></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{simBusy}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:center;gap:12px;padding:30px 0"><span class="spin" aria-hidden="true"></span><span style="font-size:18px">Simulating 12 cycles…</span></div></sc-if>
+</figure>
+<sc-if value="{{simDone}}" hint-placeholder-val="{{true}}"><div style="display:flex;align-items:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Passed" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg><span style="font-size:17px">12 of 12 cycles match the sample testbench.</span></div></sc-if>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props);
+this.saved = "module counter4 (\n  input  wire clk, rst, en,\n  output reg  [3:0] q\n);\n  always @(posedge clk) begin\n    if (rst)      q <= 4'd0;\n    else if (en)  q <= q + 4'd1;\n  end\nendmodule";
+this.state = { code: this.saved, busy: false }; }
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var lines = s.code.split('\n').map(function (_, i) { return { n: i + 1 }; });
+var rst = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], en = [0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1], q = [];
+var v = 0; for (var i = 0; i < 12; i++) { if (rst[i]) v = 0; else if (en[i]) v = (v + 1) % 16; q.push(v); }
+var bit = function (arr) { return arr.map(function (b) { return { hi: !!b, lo: !b, clk: false, bus: false }; }); };
+var waves = [
+{ name: 'clk', cells: rst.map(function () { return { clk: true, hi: false, lo: false, bus: false }; }) },
+{ name: 'rst', cells: bit(rst) }, { name: 'en', cells: bit(en) },
+{ name: 'q', cells: q.map(function (x, i) { return { bus: true, clk: false, hi: false, lo: false, v: x.toString(16).toUpperCase(), fill: 'transparent' }; }) }
+];
+return Object.assign(S, {
+code: s.code, lines: lines, lineCount: lines.length, waves: waves,
+simDone: !s.busy, simBusy: s.busy, simStatus: s.busy ? 'Simulating…' : 'Sample testbench · passed',
+runLabel: s.busy ? 'Simulating…' : 'Run sample testbench',
+onCode: function (e) { self.setState({ code: e.target.value }); },
+run: function () { if (s.busy) return; self.setState({ busy: true }); clearTimeout(self.t); self.t = setTimeout(function () { self.setState({ busy: false }); }, 1200); }
+}); }
+}
+</script>
+</body>
+</html>

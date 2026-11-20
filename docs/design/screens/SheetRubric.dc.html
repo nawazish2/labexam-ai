@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Upload and rubric answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:1300px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · Upload + rubric</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">0:47:20</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Software Engineering Lab</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2323541"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">3</span><span class="box">5</span><span class="box">4</span><span class="box">1</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 1 / 14</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up your answer space.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 02</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Library system: use cases and test cases</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty"><b>(a)</b> Draw the use-case diagram for a college library: students borrow and return books, the librarian adds books and collects fines.</p><p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty"><b>(b)</b> Write three test cases for <i>Return a book</i>, one of them for a late return.</p><p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty"><b>(c)</b> In two or three lines: why is <i>Pay fine</i> an «extend» of <i>Return a book</i>?</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">How it’s marked</span>
+<table style="width:100%;border-collapse:collapse">
+<sc-for list="{{rubric}}" as="r" hint-placeholder-count="4"><tr><td style="padding:6px 0;font-size:16px;line-height:1.4;border-bottom:1px solid #E4DCCB">{{r.t}}</td><td class="mono" style="padding:6px 0 6px 12px;font-size:14px;text-align:right;white-space:nowrap;border-bottom:1px solid #E4DCCB">{{r.m}}</td></tr></sc-for>
+</table>
+<span style="font-size:15px;color:#5E584C">Your teacher marks this against the rubric.</span>
+</div>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;padding:0 0 0 18px;border-bottom:1.5px solid #1D1B16">
+<span style="font-size:20px;font-weight:600;padding:12px 0">(a) Diagram</span>
+<div role="tablist" aria-label="How to answer (a)" style="display:flex;border-left:1.5px solid #1D1B16">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{m.on}}" onClick="{{m.pick}}" class="tab" style="background:{{m.bg}};color:{{m.fg}};border-right:none;border-left:1px solid #1D1B16">{{m.label}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{draw}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:0">
+<div role="toolbar" aria-label="Shapes" style="display:flex;flex-direction:column;gap:6px;padding:12px;border-right:1px solid #D8CFBC">
+<button type="button" aria-label="Actor" class="btn" style="min-height:44px;width:44px;padding:0;background:transparent;border:1.5px solid #1D1B16"><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.6"><circle cx="9" cy="4" r="3"/><path d="M9 7v8M3 10h12M9 15l-5 6M9 15l5 6"/></svg></button>
+<button type="button" aria-label="Use case" class="btn" style="min-height:44px;width:44px;padding:0;background:transparent;border:1.5px solid #1D1B16"><svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.6"><ellipse cx="13" cy="8" rx="11" ry="6"/></svg></button>
+<button type="button" aria-label="Connector" class="btn" style="min-height:44px;width:44px;padding:0;background:transparent;border:1.5px solid #1D1B16"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.6"><path d="M3 19L19 3"/></svg></button>
+<button type="button" aria-label="Text" class="btn" style="min-height:44px;width:44px;padding:0;background:transparent;border:1.5px solid #1D1B16;font-family:Newsreader,serif;font-size:20px">T</button>
+</div>
+<div aria-label="Diagram canvas" style="flex:1;min-width:0;position:relative;height:330px;background-color:#FFFDF8;background-image:radial-gradient(#D8CFBC 1px,transparent 1px);background-size:18px 18px;overflow:hidden">
+<div style="position:absolute;left:150px;top:24px;width:360px;height:282px;border:1.5px solid #1D1B16"><span class="cap" style="position:absolute;left:10px;top:8px;color:#1D1B16">College library</span></div>
+<div style="position:absolute;left:36px;top:70px;display:flex;flex-direction:column;align-items:center;gap:4px"><svg width="30" height="44" viewBox="0 0 18 22" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.3"><circle cx="9" cy="4" r="3"/><path d="M9 7v8M3 10h12M9 15l-5 6M9 15l5 6"/></svg><span style="font-size:15px">Student</span></div>
+<div style="position:absolute;left:560px;top:150px;display:flex;flex-direction:column;align-items:center;gap:4px"><svg width="30" height="44" viewBox="0 0 18 22" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.3"><circle cx="9" cy="4" r="3"/><path d="M9 7v8M3 10h12M9 15l-5 6M9 15l5 6"/></svg><span style="font-size:15px">Librarian</span></div>
+<div style="position:absolute;left:220px;top:56px;width:150px;height:46px;border:1.5px solid #1D1B16;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#FFFDF8">Borrow a book</div>
+<div style="position:absolute;left:220px;top:136px;width:150px;height:46px;border:1.5px solid #1D1B16;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#FFFDF8">Return a book</div>
+<div style="position:absolute;left:330px;top:226px;width:150px;height:46px;border:1.5px dashed #1D1B16;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#FFFDF8">Pay fine</div>
+<div style="position:absolute;left:96px;top:96px;width:126px;border-top:1.5px solid #1D1B16;transform:rotate(-8deg);transform-origin:left"></div>
+<div style="position:absolute;left:96px;top:104px;width:128px;border-top:1.5px solid #1D1B16;transform:rotate(26deg);transform-origin:left"></div>
+<div style="position:absolute;left:300px;top:182px;width:66px;border-top:1.5px dashed #1D1B16;transform:rotate(58deg);transform-origin:left"></div>
+<span class="mono" style="position:absolute;left:340px;top:194px;font-size:11px">«extend»</span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{upload}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:14px;padding:20px">
+<label for="file" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;border:1.5px dashed #1D1B16;background:#FFFDF8;cursor:pointer;text-align:center;padding:20px">
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="1.8" stroke-linecap="square"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+<span style="font-size:19px;font-weight:600">Drop your diagram here, or choose a file</span>
+<span style="font-size:15px;color:#5E584C">PNG, JPG or PDF · up to 10 MB · from draw.io, StarUML or a photo of paper</span>
+</label>
+<input id="file" type="file" accept=".png,.jpg,.jpeg,.pdf" style="position:absolute;width:1px;height:1px;opacity:0">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid #CFC5B0;background:#FBF8F1">
+<span class="mono" style="font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis">library_usecase_final_v2.png</span>
+<span class="cap">412 KB · uploaded 10:31</span>
+<div style="flex:1"></div>
+<button type="button" class="btn" style="min-height:38px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Replace</button>
+</div>
+</div>
+</sc-if>
+</div>
+
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1.5px solid #1D1B16"><label for="b" style="font-size:20px;font-weight:600">(b) Test cases</label><span class="cap">{{bWords}} words</span></div>
+<textarea id="b" value="{{bText}}" onChange="{{onB}}" rows="6" style="display:block;width:100%;box-sizing:border-box;border:none;resize:vertical;padding:14px 18px;background:#FBF8F1;font:17px/1.6 Newsreader,Georgia,serif;color:#1D1B16"></textarea>
+</div>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1.5px solid #1D1B16"><label for="c" style="font-size:20px;font-weight:600">(c) Short answer</label><span class="cap">{{cWords}} words</span></div>
+<textarea id="c" value="{{cText}}" onChange="{{onC}}" rows="3" style="display:block;width:100%;box-sizing:border-box;border:none;resize:vertical;padding:14px 18px;background:#FBF8F1;font:17px/1.6 Newsreader,Georgia,serif;color:#1D1B16"></textarea>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { mode: 'draw',
+b: "TC1  Return on time: book due 20 Nov, returned 19 Nov. Expected: status Available, fine 0.\nTC2  Late return: due 10 Nov, returned 15 Nov. Expected: fine Rs 25 (Rs 5 a day), Pay fine opens.\nTC3  Wrong book ID: returned ID does not exist. Expected: error, nothing changes.",
+c: "Pay fine happens only when the return is late, so it adds optional behaviour to Return a book instead of being part of every return." }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var wc = function (t) { var m = t.trim().match(/\S+/g); return m ? m.length : 0; };
+return Object.assign(S, {
+draw: s.mode === 'draw', upload: s.mode === 'upload',
+modes: [['draw', 'Draw here'], ['upload', 'Upload a file']].map(function (m) { var on = s.mode === m[0]; return { label: m[1], on: on, bg: on ? '#1D1B16' : 'transparent', fg: on ? '#FBF8F1' : '#1D1B16', pick: function () { self.setState({ mode: m[0] }); } }; }),
+rubric: [{ t: 'Actors and system boundary correct', m: '3' }, { t: 'All four use cases, linked to the right actor', m: '3' }, { t: 'Test cases: clear input and expected result, includes late return', m: '3' }, { t: 'Short answer explains «extend»', m: '1' }],
+bText: s.b, cText: s.c, bWords: wc(s.b), cWords: wc(s.c),
+onB: function (e) { self.setState({ b: e.target.value }); }, onC: function (e) { self.setState({ c: e.target.value }); }
+}); }
+}
+</script>
+</body>
+</html>

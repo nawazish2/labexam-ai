@@ -1,6 +1,7 @@
 from sqlalchemy.exc import OperationalError
 
 from app.api.health import get_llm, get_sandbox
+from app.config import get_settings
 from app.db import get_db
 from app.main import app
 from tests.fakes import FakeLLM
@@ -21,7 +22,9 @@ class BrokenSession:
         raise OperationalError("SELECT 1", {}, Exception("database unreachable"))
 
 
-def test_health_ok(client, sqlite_db):
+def test_health_ok(client, sqlite_db, tmp_path, monkeypatch):
+    # An empty model folder, whatever this machine has downloaded
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
     app.dependency_overrides[get_db] = lambda: sqlite_db
     app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
     app.dependency_overrides[get_llm] = lambda: FakeLLM()
@@ -37,7 +40,22 @@ def test_health_ok(client, sqlite_db):
         "ollama": "ok",
         "ollama_model": "fake-coder",
         "detector": "off",
+        "speech": "no_model",
     }
+
+
+def test_health_says_when_the_speech_model_is_downloaded(client, sqlite_db, tmp_path, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: sqlite_db
+    app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    # The model this machine is set to use (CI uses "tiny")
+    name = get_settings().whisper_model
+    snapshot = tmp_path / "hub" / f"models--Systran--faster-whisper-{name}" / "snapshots" / "abc"
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.bin").write_bytes(b"model")
+
+    assert client.get("/api/health").json()["speech"] == "ok"
 
 
 def test_health_reports_sandbox_down(client, sqlite_db):

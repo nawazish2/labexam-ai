@@ -1,10 +1,14 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app import viva
 from app.models import ScoreChange, utcnow
 from tests.fakes import FakeLLM, FakeSandbox, viva_questions
 
 CODE = "a, b = map(int, input().split())\nprint(a + b)\n"
+
+
+def when(text: str) -> datetime:
+    return datetime.fromisoformat(text)
 
 
 def review_path(live, session) -> str:
@@ -24,7 +28,9 @@ def test_the_student_waits_then_answers(sqlite_db, simran, exam_path, handed_in)
     # Neither what a good answer covers nor the real output reaches the student
     assert "expected" not in body["questions"][0]
     assert "Both numbers come on one line" not in response.text
-    assert "15" not in response.text
+    assert all("15" not in str(value) for q in body["questions"] for value in q.values())
+    # The clock is the server's: two minutes a question from when the questions appeared
+    assert when(body["deadline"]) - when(body["now"]) <= timedelta(minutes=6)
 
 
 def test_answering_and_finishing(sqlite_db, simran, exam_path, answering):
@@ -211,3 +217,26 @@ def test_marks_are_only_ever_your_own(sign_in, students, exam_path, scored):
 
     # Another student in the same exam asks for marks and gets only their own, not ready yet
     assert other.get(f"{exam_path}/marks").status_code == 409
+
+
+def test_an_answer_after_the_time_is_up_is_refused_and_the_viva_ends(
+    sqlite_db, simran, exam_path, answering
+):
+    first = answering.viva[0].id
+    assert simran.put(f"{exam_path}/viva/{first}", json={"answer": "In time"}).status_code == 200
+    answering.viva_ready_at = utcnow() - timedelta(minutes=7)
+    sqlite_db.commit()
+
+    late = simran.put(f"{exam_path}/viva/{first}", json={"answer": "Too late"})
+
+    assert late.status_code == 409
+    assert late.json()["detail"].startswith("Time is up.")
+    after = simran.get(f"{exam_path}/viva").json()
+    assert (after["state"], after["deadline"]) == ("done", None)
+    assert after["questions"][0]["answer"] == "In time"
+
+
+def test_the_waiting_student_sees_their_place_in_the_queue(simran, exam_path, handed_in):
+    waiting = simran.get(f"{exam_path}/viva").json()
+
+    assert (waiting["state"], waiting["ahead"]) == ("waiting", 0)

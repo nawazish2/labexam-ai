@@ -88,7 +88,10 @@ def test_a_good_candidate_becomes_a_variant_waiting_for_approval(sqlite_db, vari
     assert (new.number, new.title, new.approved) == (1, "Sum of three", False)
     assert new.solution_language == "python"
     # The original has one sample, so the variant's first test is its sample
-    assert [test.sample for test in new.tests] == [True] + [False] * 7
+    assert [test.sample for test in new.tests] == [True] + [False] * 5
+    # Its last two tests' inputs are kept for the viva rather than as hidden tests
+    assert len(new.viva_inputs) == 2
+    assert not set(new.viva_inputs) & {test.input for test in new.tests}
     [attempt] = attempts(sqlite_db, problem.id)
     assert (attempt.accepted, attempt.variant_id, attempt.reason) == (True, new.id, None)
     assert attempt.tokens == measure("python", THREE).tokens

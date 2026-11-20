@@ -1,16 +1,15 @@
-import { Check, ChevronDown, Loader2, Pencil, Plus, ShieldCheck, Sparkles, X } from 'lucide-react'
+// Review the variants (docs/design/screens/VariantReview.dc.html). The AI drafts variants of the
+// base problem, each with its own solution and tests, and the sandbox checks that the solution
+// passes them. The teacher reads each one, approves it, edits it, or writes their own.
+
 import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Pill } from '@/components/Pill'
-import { Note, Panel } from '@/components/Surface'
-import { CheckCard, Field, ProblemHeader, SolutionCard, TestsEditor, textArea } from '@/components/teacher/ProblemParts'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { apiGet, type Health } from '@/lib/api'
+import { Button, Card, CardHeader, Cross, Dialog, DialogClose, Spinner, StatePanel, TextField, Tick } from '@/components/paper'
+import { TeacherPage } from '@/components/teacher/Paper'
+import { CheckCard, Field, ProblemHeader, Section, SolutionCard, TestsEditor, textArea, VivaInputsEditor } from '@/components/teacher/ProblemParts'
+import { apiGet, ApiError, type Health } from '@/lib/api'
 import { HOME } from '@/lib/auth'
 import {
   type Generation,
@@ -28,28 +27,47 @@ import {
 import { LANGUAGE_NAMES } from '@/lib/student'
 import { cn } from '@/lib/utils'
 
-/** The versions tab: asking the model for more, then reviewing and approving each one. */
+/** The fewest approved variants an exam should have, so neighbours never share one */
+const POOL_MIN = POOL_TARGET - 5
+
 export function VersionsPage() {
   const problemId = Number(useParams().problemId)
   const problem = useProblem(problemId)
   if (problem.isPending) {
     return (
-      <TeacherShell>
-        <div className="h-96 animate-pulse rounded-xl bg-white shadow-card" />
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel kind="loading" title="Opening the variants…" />
+      </TeacherPage>
     )
   }
   if (problem.isError) {
+    const gone = problem.error instanceof ApiError && problem.error.status === 404
     return (
-      <TeacherShell>
-        <p className="text-sm text-fail">Couldn't load this problem: {problem.error.message}</p>
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel
+          kind={gone ? 'empty' : 'error'}
+          title={gone ? 'This problem was deleted.' : 'Couldn’t open the variants.'}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              {!gone && <Button onClick={() => problem.refetch()}>Try again</Button>}
+              <Button asChild variant={gone ? 'primary' : 'secondary'}>
+                <Link to={`${HOME.teacher}/problems`}>Back to problems</Link>
+              </Button>
+            </div>
+          }
+        >
+          {gone ? 'It isn’t in the problem bank any more.' : problem.error.message}
+        </StatePanel>
+      </TeacherPage>
     )
   }
   return <Versions problem={problem.data} />
 }
 
 type Editing = { variant: Variant | null } | null
+
+/** "V07": how a variant is named everywhere */
+const vName = (variant: Variant) => (variant.number === 0 ? 'Base' : `V${String(variant.number).padStart(2, '0')}`)
 
 function Versions({ problem }: { problem: Problem }) {
   const generation = useGeneration(problem.id)
@@ -59,126 +77,129 @@ function Versions({ problem }: { problem: Problem }) {
 
   const original = problem.variants.find((variant) => variant.number === 0)!
   const versions = [...problem.variants].sort((a, b) => a.number - b.number)
-  const waiting = versions.filter((variant) => !variant.approved)
-  const approved = versions.filter((variant) => variant.approved)
+  const drafted = versions.filter((variant) => variant.number > 0)
+  const waiting = drafted.filter((variant) => !variant.approved)
+  const approved = drafted.filter((variant) => variant.approved)
   const pool = versions.filter(inPool).length
   const busy = generation.data ? generation.data.queued + generation.data.running : 0
   const want = Math.min(15, Math.max(1, POOL_TARGET - versions.length - busy))
   const originalPasses = original.check?.status === 'passed'
-  const selected =
-    versions.find((variant) => variant.id === chosen) ?? waiting[0] ?? approved.find((v) => v.number > 0) ?? original
-
-  return (
-    <TeacherShell>
-      <ProblemHeader
-        problem={problem}
-        title={problem.title}
-        actions={
-          <>
-            <Ring value={pool} />
-            <Button
-              variant="light"
-              disabled={!originalPasses || actions.generate.isPending}
-              title={originalPasses ? undefined : 'Your solution has to pass its tests first'}
-              onClick={() => actions.generate.mutate(want)}
-            >
-              {actions.generate.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              Make {want} more
-            </Button>
-          </>
-        }
-      />
-
-      {actions.generate.isError && (
-        <p role="alert" className="rounded-lg bg-fail-tint px-3.5 py-3 text-13 text-fail">
-          {actions.generate.error.message}
-        </p>
-      )}
-      {!originalPasses && (
-        <Note>
-          {original.check?.status === 'checking' ? 'Your solution is still being checked. ' : "Your solution doesn't pass its own tests yet. "}
-          Versions are made from the original, so{' '}
-          <Link to={`${HOME.teacher}/problems/${problem.id}`} className="font-medium text-ink underline underline-offset-2">
-            fix it on Problem and tests
-          </Link>{' '}
-          first.
-        </Note>
-      )}
-      {generation.data && <Progress generation={generation.data} />}
-
-      <div className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <nav aria-label="Versions" className="flex flex-col gap-1">
-          <ListHead>Waiting for you · {waiting.length}</ListHead>
-          {waiting.length === 0 && <p className="px-3 pb-2 text-13 text-tx3">Nothing to review.</p>}
-          {waiting.map((variant) => (
-            <ListItem key={variant.id} variant={variant} title={problem.title} on={editing ? editing.variant?.id === variant.id : variant.id === selected.id} onClick={() => choose(variant.id)} />
-          ))}
-          <ListHead>Approved · {approved.length}</ListHead>
-          {approved.map((variant) => (
-            <ListItem key={variant.id} variant={variant} title={problem.title} on={editing ? editing.variant?.id === variant.id : variant.id === selected.id} onClick={() => choose(variant.id)} />
-          ))}
-          <Button variant="light" size="sm" className="mt-3 self-start" onClick={() => setEditing({ variant: null })}>
-            <Plus />
-            Write your own version
-          </Button>
-        </nav>
-
-        {editing ? (
-          <VersionEditor
-            key={editing.variant?.id ?? 'new'}
-            problem={problem}
-            variant={editing.variant}
-            onClose={(saved) => {
-              setEditing(null)
-              if (saved) setChosen(saved)
-            }}
-          />
-        ) : (
-          <Detail
-            problem={problem}
-            original={original}
-            variant={selected}
-            onEdit={() => setEditing({ variant: selected })}
-            onRemoved={() => setChosen(null)}
-          />
-        )}
-      </div>
-    </TeacherShell>
-  )
-
-  function choose(id: number) {
+  const failing = drafted.filter((variant) => variant.check?.status === 'failed')
+  const selected = versions.find((variant) => variant.id === chosen) ?? waiting[0] ?? approved[0] ?? original
+  const choose = (id: number) => {
     setChosen(id)
     setEditing(null)
   }
-}
 
-function Ring({ value }: { value: number }) {
-  const r = 21
-  const length = 2 * Math.PI * r
-  const fill = Math.min(1, value / POOL_TARGET)
-  return (
-    <span className="mr-2 flex items-center gap-3">
-      <svg viewBox="0 0 50 50" className="size-[50px] -rotate-90" aria-hidden="true">
-        <circle cx="25" cy="25" r={r} fill="none" strokeWidth="5" className="stroke-line" />
-        <circle
-          cx="25"
-          cy="25"
-          r={r}
-          fill="none"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={`${fill * length} ${length}`}
-          className={value >= POOL_TARGET - 5 ? 'stroke-pass' : 'stroke-running'}
-        />
-      </svg>
-      <span className="flex flex-col leading-5">
-        <span className="text-xl font-semibold tracking-tight tabular-nums">
-          {value} of {POOL_TARGET}
-        </span>
-        <span className="text-13 text-tx3">versions ready</span>
-      </span>
-    </span>
+  const draft = (
+    <Button
+      variant="secondary"
+      className="w-full"
+      disabled={!originalPasses || actions.generate.isPending}
+      title={originalPasses ? undefined : 'Your solution has to pass its tests first'}
+      onClick={() => actions.generate.mutate(want)}
+    >
+      {actions.generate.isPending ? 'Asking the AI…' : `Draft ${want} more`}
+    </Button>
   )
+
+  return (
+    <TeacherPage>
+      <ProblemHeader problem={problem} title={problem.title} label="Review the variants" />
+
+      {!originalPasses && (
+        <p className="m-0 mb-6 border-l-[3px] border-ink pl-4 text-lg text-ink-2">
+          {original.check?.status === 'checking' ? 'Your solution is still being checked. ' : 'Your solution doesn’t pass its own tests yet. '}
+          Variants are made from the base problem, so{' '}
+          <Link to={`${HOME.teacher}/problems/${problem.id}`}>fix it on Problem and tests</Link> first.
+        </p>
+      )}
+      {actions.generate.isError && (
+        <p role="alert" className="m-0 mb-6 text-base text-red-pen">
+          {actions.generate.error.message}
+        </p>
+      )}
+      {generation.data && <Progress generation={generation.data} />}
+
+      <div className="flex flex-wrap items-start gap-10 pb-14">
+        <aside aria-label="Variants" className="flex w-full max-w-[340px] min-w-0 flex-[1_1_280px] flex-col gap-6">
+          <Card>
+            <div className="flex flex-col gap-1 border-b-[3px] border-double border-ink px-5 py-4">
+              <span className="paper-cap">Approved and passing</span>
+              <span className="flex items-baseline gap-2">
+                <span className="paper-num text-[54px] leading-none">{pool}</span>
+                <span className="text-xl text-muted">
+                  / {POOL_MIN}–{POOL_TARGET}
+                </span>
+              </span>
+            </div>
+            <div className="flex flex-col gap-3 px-5 py-4">
+              <p className="m-0 text-[17px] leading-normal text-ink-2">
+                {pool >= POOL_MIN
+                  ? 'Enough for an exam: students next to each other get different variants.'
+                  : `Approve ${POOL_MIN - pool} more so students next to each other get different variants.`}
+                {failing.length > 0 &&
+                  ` ${failing.map(vName).join(', ')} ${failing.length === 1 ? 'fails' : 'fail'} its own tests and needs a look.`}
+              </p>
+              {draft}
+            </div>
+          </Card>
+
+          <nav aria-label="Variant list" className="flex flex-col">
+            <ListHead>Waiting for you · {waiting.length}</ListHead>
+            {waiting.length === 0 && <p className="m-0 py-2 text-base text-muted">Nothing to review.</p>}
+            {waiting.map((variant) => (
+              <ListItem key={variant.id} variant={variant} on={isOn(variant)} onClick={() => choose(variant.id)} />
+            ))}
+            <ListHead>Approved · {approved.length}</ListHead>
+            {approved.length === 0 && <p className="m-0 py-2 text-base text-muted">None yet.</p>}
+            {approved.map((variant) => (
+              <ListItem key={variant.id} variant={variant} on={isOn(variant)} onClick={() => choose(variant.id)} />
+            ))}
+            <ListHead>Your base problem</ListHead>
+            <ListItem variant={original} title={problem.title} on={isOn(original)} onClick={() => choose(original.id)} />
+            <Button variant="secondary" size="sm" className="mt-4 self-start" onClick={() => setEditing({ variant: null })}>
+              Write your own variant
+            </Button>
+          </nav>
+        </aside>
+
+        <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-6">
+          {editing ? (
+            <VersionEditor
+              key={editing.variant?.id ?? 'new'}
+              problem={problem}
+              variant={editing.variant}
+              onClose={(saved) => {
+                setEditing(null)
+                if (saved) setChosen(saved)
+              }}
+            />
+          ) : drafted.length === 0 && selected === original && !busy ? (
+            <StatePanel
+              kind="empty"
+              title="No variants drafted yet."
+              className="py-16"
+              action={
+                <Button disabled={!originalPasses || actions.generate.isPending} onClick={() => actions.generate.mutate(want)}>
+                  {actions.generate.isPending ? 'Asking the AI…' : `Draft ${want} variants`}
+                </Button>
+              }
+            >
+              The AI writes each one with its own solution and tests, and the sandbox checks them. You approve the ones
+              you like, or write your own.
+            </StatePanel>
+          ) : (
+            <Detail key={selected.id} problem={problem} original={original} variant={selected} onEdit={() => setEditing({ variant: selected })} onRemoved={() => setChosen(null)} />
+          )}
+        </div>
+      </div>
+    </TeacherPage>
+  )
+
+  function isOn(variant: Variant) {
+    return editing ? editing.variant?.id === variant.id : variant.id === selected.id
+  }
 }
 
 function Progress({ generation }: { generation: Generation }) {
@@ -194,60 +215,41 @@ function Progress({ generation }: { generation: Generation }) {
   const modelDown = busy > 0 && health.data !== undefined && health.data.ollama !== 'ok'
   const latest = generation.attempts[0]
   const failed = generation.failed[0]
-  // A job that gave up after the last version that came in
+  // A job that gave up after the last variant that came in
   const gaveUp =
     !busy && failed?.finished_at && (!latest || new Date(failed.finished_at) > new Date(latest.created_at)) ? failed : null
   if (!busy && !gaveUp) return null
   const rejected = latest && !latest.accepted ? latest : null
   return (
-    <Panel aria-live="polite" className="flex flex-wrap items-center gap-4 px-[22px] py-4">
-      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-white shadow-card">
-        <Sparkles className={cn('size-4', busy && !modelDown && 'animate-pulse')} />
+    <div aria-live="polite" className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-[1.5px] border-ink bg-sheet px-[18px] py-3.5">
+      {busy > 0 && !modelDown && <Spinner />}
+      <span className="text-lg font-semibold">
+        {modelDown
+          ? `${busy} ${busy === 1 ? 'variant is' : 'variants are'} waiting for the language model`
+          : busy
+            ? `Drafting ${busy} ${busy === 1 ? 'variant' : 'variants'}…`
+            : 'The AI couldn’t finish a variant'}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col leading-5">
-        <span className="text-sm font-semibold">
-          {modelDown
-            ? `${busy} ${busy === 1 ? 'version is' : 'versions are'} waiting for the language model`
-            : busy
-              ? `Writing ${busy} ${busy === 1 ? 'version' : 'versions'} on the local model`
-              : "The model couldn't finish a version"}
-        </span>
-        <span className="text-13 text-tx2">
-          {modelDown
-            ? health.data?.ollama === 'no_model'
-              ? `Ollama is running but ${health.data.ollama_model} isn't pulled. Pull it on the server and they start.`
-              : "Ollama isn't running on the server. Start it and they are written then; after a few tries a version gives up."
-            : busy
+      <span className="flex-[1_1_300px] text-[17px] text-ink-2">
+        {modelDown
+          ? health.data?.ollama === 'no_model'
+            ? `Ollama is running but ${health.data.ollama_model} isn’t pulled. Pull it on the server and they start.`
+            : 'Ollama isn’t running on the server. Start it and they are written then; after a few tries a variant gives up.'
+          : busy
             ? `A minute or two each. You can leave this page; it keeps going.${rejected?.reason ? ` The last try was rejected: ${lower(rejected.reason)}` : ''}`
             : (gaveUp?.error ?? 'Try asking for it again.')}
-        </span>
       </span>
-      {busy > 0 && !modelDown && (
-        <span className="relative h-1.5 w-[220px] max-w-full overflow-hidden rounded-full bg-g1">
-          <span className="absolute inset-y-0 w-1/3 animate-slide rounded-full bg-ink" />
-        </span>
-      )}
-    </Panel>
+    </div>
   )
 }
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 function ListHead({ children }: { children: ReactNode }) {
-  return <p className="px-3 pt-3 pb-1.5 text-cap font-semibold tracking-[0.06em] text-tx3 uppercase">{children}</p>
+  return <p className="paper-cap m-0 border-b-[1.5px] border-ink pt-5 pb-2">{children}</p>
 }
 
-function ListItem({
-  variant,
-  title,
-  on,
-  onClick,
-}: {
-  variant: Variant
-  title: string
-  on: boolean
-  onClick: () => void
-}) {
+function ListItem({ variant, title, on, onClick }: { variant: Variant; title?: string; on: boolean; onClick: () => void }) {
   const status = variant.check?.status
   return (
     <button
@@ -255,30 +257,28 @@ function ListItem({
       aria-current={on ? 'true' : undefined}
       onClick={onClick}
       className={cn(
-        'flex h-12 items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-white',
-        on && 'bg-white shadow-[0_0_0_1.5px_#1d1d1f]',
+        'paper-focus flex min-h-12 w-full cursor-pointer items-center gap-3 border-b border-rule bg-transparent px-3 py-2 text-left',
+        on ? 'bg-sheet shadow-[inset_3px_0_0_var(--color-ink)]' : 'hover:bg-sheet',
       )}
     >
-      <span className="mono w-6 shrink-0 text-13 text-tx3">{String(variant.number).padStart(2, '0')}</span>
-      <span className={cn('min-w-0 flex-1 truncate', variant.approved && !on ? 'text-tx2' : 'font-medium')}>
-        {name(variant, title)}
-      </span>
+      <span className="paper-num w-10 flex-none text-sm font-semibold">{vName(variant)}</span>
+      <span className={cn('min-w-0 flex-1 truncate text-[17px]', on && 'font-medium')}>{title ?? variant.title ?? `Variant ${variant.number}`}</span>
       {status === 'failed' ? (
-        <Pill tone="red">Check failed</Pill>
+        <span className="flex items-center gap-1 font-mono text-13 font-semibold">
+          <Cross label={null} className="size-4" />
+          Fails
+        </span>
+      ) : status === 'checking' ? (
+        <Spinner className="size-4 border-2" label="Checking" />
       ) : status !== 'passed' ? (
-        <Pill tone="grey">Checking</Pill>
-      ) : variant.approved ? (
-        <Check className="size-4 text-pass" aria-label="Approved" />
+        <span className="font-mono text-13 text-muted">Not checked</span>
+      ) : variant.approved || variant.number === 0 ? (
+        <Tick label={variant.number === 0 ? 'Passes' : 'Approved'} className="size-4" />
       ) : (
-        <Pill tone="amber">Review</Pill>
+        <span className="font-mono text-13 text-muted">Review</span>
       )}
     </button>
   )
-}
-
-function name(variant: Variant, problemTitle = 'Original') {
-  if (variant.number === 0) return `${problemTitle} · original`
-  return variant.title ?? `Version ${variant.number}`
 }
 
 function Detail({
@@ -302,42 +302,32 @@ function Detail({
   const toggle = actions.approve
 
   return (
-    <Panel aria-label={name(variant, problem.title)} className="flex min-w-0 flex-col gap-5 p-[22px]">
-      <div className="flex flex-wrap items-center gap-3.5">
-        <span className="mono grid size-11 shrink-0 place-items-center rounded-md bg-g1 text-sm font-semibold">
-          {String(variant.number).padStart(2, '0')}
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="text-cap font-semibold tracking-[0.06em] text-tx3 uppercase">
-            {isOriginal ? 'Your original' : `Version ${variant.number} · ${variant.approved ? 'approved' : 'waiting for you'}`}
+    <section aria-label={isOriginal ? 'Your base problem' : vName(variant)} className="flex min-w-0 flex-col gap-6">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+          <span className="paper-cap">
+            {isOriginal ? 'Your base problem' : `${vName(variant)} · ${variant.approved ? 'approved' : 'waiting for you'}`}
           </span>
-          <span className="text-2xl font-semibold tracking-tight">{isOriginal ? problem.title : name(variant)}</span>
-        </span>
-        <span className="ml-auto flex flex-wrap gap-2">
+          <h2 className="m-0 text-[30px] leading-tight font-semibold break-words">
+            {isOriginal ? problem.title : (variant.title ?? `Variant ${variant.number}`)}
+          </h2>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
           {isOriginal ? (
-            <Button variant="light" asChild>
-              <Link to={`${HOME.teacher}/problems/${problem.id}`}>
-                <Pencil />
-                Edit on Problem and tests
-              </Link>
+            <Button asChild variant="secondary">
+              <Link to={`${HOME.teacher}/problems/${problem.id}`}>Edit on Problem and tests</Link>
             </Button>
           ) : (
             <>
-              <Button variant="light" className="text-fail hover:text-fail" onClick={() => setRemoving(true)}>
+              <Button variant="text" onClick={() => setRemoving(true)}>
                 Remove
               </Button>
-              <Button variant="light" onClick={onEdit}>
-                <Pencil />
+              <Button variant="secondary" onClick={onEdit}>
                 Edit
               </Button>
               {variant.approved ? (
-                <Button
-                  variant="light"
-                  disabled={toggle.isPending}
-                  onClick={() => toggle.mutate({ id: variant.id, approved: false })}
-                >
-                  <X />
-                  Take back
+                <Button variant="secondary" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: variant.id, approved: false })}>
+                  Take back approval
                 </Button>
               ) : (
                 <Button
@@ -345,74 +335,79 @@ function Detail({
                   title={failed ? 'Its solution fails its own tests. Edit it first.' : undefined}
                   onClick={() => toggle.mutate({ id: variant.id, approved: true })}
                 >
-                  {toggle.isPending ? <Loader2 className="animate-spin" /> : <Check />}
-                  Approve
+                  {toggle.isPending ? 'Approving…' : 'Approve'}
                 </Button>
               )}
             </>
           )}
-        </span>
+        </div>
       </div>
-      {toggle.isError && <p className="text-13 text-fail">{toggle.error.message}</p>}
+      {toggle.isError && (
+        <p role="alert" className="m-0 text-base text-red-pen">
+          {toggle.error.message}
+        </p>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Its own solution">
+      <dl className="m-0 grid gap-x-8 gap-y-3 border-y-[1.5px] border-ink py-4 sm:grid-cols-3">
+        <Fact label="Its own solution">
           {variant.check?.status === 'passed' ? (
-            <span className="flex items-center gap-1.5 text-[#15803d]">
-              <Check className="size-4" />
-              Passes {variant.tests.length} of {variant.tests.length}
+            <span className="flex items-center gap-2">
+              <Tick label={null} className="size-4" />
+              Passes {variant.tests.length} / {variant.tests.length}
             </span>
           ) : failed ? (
-            <span className="text-fail">Fails its tests</span>
+            <span className="flex items-center gap-2 font-semibold">
+              <Cross label={null} className="size-4" />
+              Fails its tests
+            </span>
           ) : (
-            <span className="flex items-center gap-1.5 text-tx2">
-              <Loader2 className="size-4 animate-spin" />
+            <span className="flex items-center gap-2 text-ink-2">
+              <Spinner className="size-4 border-2" />
               Checking
             </span>
           )}
-        </Stat>
-        <Stat label="Solution length vs original">
-          {isOriginal ? '–' : sizeChange(variant.size?.tokens ?? 0, original.size?.tokens ?? 0)}
-        </Stat>
-        <Stat label="Branching vs original">
-          {isOriginal ? '–' : sizeChange(variant.size?.complexity ?? 0, original.size?.complexity ?? 0)}
-        </Stat>
-      </div>
+        </Fact>
+        <Fact label="Solution length vs base">{isOriginal ? '–' : sizeChange(variant.size?.tokens ?? 0, original.size?.tokens ?? 0)}</Fact>
+        <Fact label="Branching vs base">{isOriginal ? '–' : sizeChange(variant.size?.complexity ?? 0, original.size?.complexity ?? 0)}</Fact>
+      </dl>
 
-      <div className={cn('grid gap-3', !isOriginal && 'md:grid-cols-2')}>
-        {!isOriginal && <Statement label="Original" variant={original} />}
-        <Statement label={isOriginal ? 'Original' : `Version ${variant.number}`} variant={variant} highlight={!isOriginal} />
+      <div className={cn('grid gap-5', !isOriginal && 'xl:grid-cols-2')}>
+        {!isOriginal && <Statement label="Base problem" variant={original} />}
+        <Statement label={isOriginal ? 'Base problem' : vName(variant)} variant={variant} lifted={!isOriginal} />
       </div>
 
       {failed && <CheckCard variant={variant} changed={false} />}
 
-      <details className="group rounded-lg shadow-[inset_0_0_0_1px_#e8e8ed]">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
-          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-          Solution and tests
-          <span className="text-13 font-normal text-tx3">
+      <details className="group border-[1.5px] border-ink bg-sheet">
+        <summary className="paper-focus flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 px-4 py-2">
+          <span className="font-mono text-sm font-semibold">
+            <span className="inline-block transition-transform group-open:rotate-90">›</span> Solution and tests
+          </span>
+          <span className="paper-cap">
             {LANGUAGE_NAMES[variant.solution_language]} · {variant.tests.length} tests
+            {variant.viva_inputs.length > 0 && ` · ${variant.viva_inputs.length} viva ${variant.viva_inputs.length === 1 ? 'input' : 'inputs'}`}
           </span>
         </summary>
-        <div className="flex flex-col gap-3 border-t border-g1 p-4">
-          <pre className="mono max-h-[360px] overflow-auto rounded-lg bg-g1 p-3.5 text-xs leading-5">{variant.solution}</pre>
+        <div className="flex flex-col gap-4 border-t-[1.5px] border-ink p-4">
+          <pre className="m-0 max-h-[360px] overflow-auto border border-rule bg-sheet-input p-3.5 font-mono text-13 leading-5">{variant.solution}</pre>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full border-collapse">
               <thead>
-                <tr className="text-left text-tx3">
-                  <th className="w-8 py-1.5 font-semibold">#</th>
-                  <th className="px-2 font-semibold">Input</th>
-                  <th className="px-2 font-semibold">Output</th>
-                  <th className="px-2 font-semibold">Shown as</th>
+                <tr>
+                  {['Test', 'Input', 'Expected', 'Shown as'].map((head) => (
+                    <th key={head} className="paper-cap border-b-[1.5px] border-ink px-2 py-2 text-left">
+                      {head}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {variant.tests.map((test, index) => (
-                  <tr key={test.id} className="border-t border-g1 align-top">
-                    <td className="py-1.5 text-tx3">{index + 1}</td>
-                    <td className="mono max-w-[260px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.input)}</td>
-                    <td className="mono max-w-[200px] px-2 py-1.5 break-all whitespace-pre-wrap">{clip(test.expected_output)}</td>
-                    <td className="px-2 py-1.5 text-tx2">{test.sample ? 'Sample' : 'Hidden'}</td>
+                  <tr key={test.id} className="border-b border-rule-soft align-top">
+                    <td className="paper-num px-2 py-2 text-sm">{index + 1}</td>
+                    <td className="max-w-[260px] px-2 py-2 font-mono text-13 break-all whitespace-pre-wrap">{clip(test.input)}</td>
+                    <td className="max-w-[200px] px-2 py-2 font-mono text-13 break-all whitespace-pre-wrap">{clip(test.expected_output)}</td>
+                    <td className="px-2 py-2 text-base text-ink-2">{test.sample ? 'Sample' : 'Hidden'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -421,85 +416,85 @@ function Detail({
         </div>
       </details>
 
-      <Note icon={<ShieldCheck />}>
+      <p className="m-0 text-base text-muted">
         {isOriginal
-          ? 'Your own problem. Versions are written from it and checked the same way.'
-          : `Checked by running the version's own solution against its own tests in the sandbox. ${samples} ${samples === 1 ? 'sample is' : 'samples are'} shown to students and ${variant.tests.length - samples} stay hidden.`}
+          ? 'Your own problem. Variants are written from it and checked the same way.'
+          : `Checked by running the variant’s own solution against its own tests in the sandbox. ${samples} ${samples === 1 ? 'sample is' : 'samples are'} shown to students and ${variant.tests.length - samples} stay hidden.`}
         {!isOriginal && !variant.approved && ' Students only get it once you approve it.'}
-      </Note>
+      </p>
 
-      <ConfirmDialog
+      <Dialog
         open={removing}
-        onOpenChange={setRemoving}
-        title={`Remove version ${variant.number}?`}
-        confirm="Remove"
-        danger
-        pending={actions.removeVariant.isPending}
-        error={actions.removeVariant.error?.message}
-        onConfirm={() =>
-          actions.removeVariant.mutate(variant.id, {
-            onSuccess: () => {
-              setRemoving(false)
-              onRemoved()
-            },
-          })
+        onOpenChange={(open) => !actions.removeVariant.isPending && setRemoving(open)}
+        title={`Remove ${vName(variant)}?`}
+        description="It is deleted for good. Students already seated with it keep it until they are seated again."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={actions.removeVariant.isPending}>
+                Keep it
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={actions.removeVariant.isPending}
+              onClick={() =>
+                actions.removeVariant.mutate(variant.id, {
+                  onSuccess: () => {
+                    setRemoving(false)
+                    onRemoved()
+                  },
+                })
+              }
+            >
+              {actions.removeVariant.isPending ? 'Removing…' : 'Remove'}
+            </Button>
+          </>
         }
       >
-        <p>It is deleted for good. Students already seated with it keep it until they are seated again.</p>
-      </ConfirmDialog>
-    </Panel>
+        {actions.removeVariant.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {actions.removeVariant.error.message}
+          </p>
+        )}
+      </Dialog>
+    </section>
   )
 }
 
 const clip = (text: string) => (text.length > 400 ? `${text.slice(0, 400)}…` : text)
 
-function Stat({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg bg-g1 px-4 py-3">
-      <span className="text-13 text-tx3">{label}</span>
-      <span className="text-lg font-semibold tracking-tight">{children}</span>
+    <div className="flex flex-col gap-1">
+      <dt className="paper-cap">{label}</dt>
+      <dd className="m-0 text-lg">{children}</dd>
     </div>
   )
 }
 
-function Statement({ label, variant, highlight = false }: { label: string; variant: Variant; highlight?: boolean }) {
+function Statement({ label, variant, lifted = false }: { label: string; variant: Variant; lifted?: boolean }) {
   const example = variant.tests.find((test) => test.sample)
   return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-3 rounded-xl p-5',
-        highlight ? 'bg-white shadow-[inset_0_0_0_1.5px_#6b9aa6]' : 'bg-g1',
-      )}
-    >
-      <span className={cn('text-cap font-semibold tracking-[0.06em] uppercase', highlight ? 'text-[#2d5f6b]' : 'text-tx3')}>
-        {label}
-      </span>
-      <p className="max-h-[320px] overflow-y-auto text-sm leading-[23px] whitespace-pre-wrap text-ink-2">{variant.statement}</p>
+    <Card lift={lifted ? 'default' : 'none'} className={cn('flex min-w-0 flex-col', !lifted && 'border-rule')}>
+      <CardHeader title={label} className={cn(!lifted && 'border-rule')} />
+      <p className="m-0 max-h-[320px] overflow-y-auto px-5 py-4 text-[17px] leading-relaxed whitespace-pre-wrap text-ink-2">{variant.statement}</p>
       {example && (
-        <p className={cn('mono truncate rounded-lg px-3.5 py-2.5 text-13', highlight ? 'bg-g1' : 'bg-white')}>
-          {oneLine(example.input)} <span className="text-tx3">→</span> {oneLine(example.expected_output)}
+        <p className="m-0 truncate border-t border-rule px-5 py-3 font-mono text-13">
+          {oneLine(example.input)} <span className="text-muted">→</span> {oneLine(example.expected_output)}
         </p>
       )}
-    </div>
+    </Card>
   )
 }
 
 const oneLine = (text: string) => text.trim().replace(/\s*\n\s*/g, ' ⏎ ')
 
-/** Writing a version by hand, or fixing one the model wrote. */
-function VersionEditor({
-  problem,
-  variant,
-  onClose,
-}: {
-  problem: Problem
-  variant: Variant | null
-  onClose: (savedId?: number) => void
-}) {
+/** Writing a variant by hand, or fixing one the AI wrote. */
+function VersionEditor({ problem, variant, onClose }: { problem: Problem; variant: Variant | null; onClose: (savedId?: number) => void }) {
   const actions = useProblemActions(problem.id)
   const original = problem.variants.find((item) => item.number === 0)!
   const start = variant ?? original
-  // A version of an SQL problem is SQL too, and a version of any other problem isn't
+  // A variant of an SQL problem is SQL too, and a variant of any other problem isn't
   const languages = SOLUTION_LANGUAGES.filter((option) => (option === 'sql') === (original.solution_language === 'sql'))
   const [form, setForm] = useState<VariantIn>(() => ({
     title: variant ? variant.title : '',
@@ -507,17 +502,19 @@ function VersionEditor({
     solution: start.solution,
     solution_language: start.solution_language,
     tests: start.tests.map(({ input, expected_output, sample }) => ({ input, expected_output, sample })),
+    viva_inputs: start.viva_inputs,
   }))
   const save = variant ? actions.updateVariant : actions.addVariant
   const set = (change: Partial<VariantIn>) => setForm((before) => ({ ...before, ...change }))
-  const missing = !form.statement.trim()
-    ? 'Write the statement.'
-    : form.tests.every((test) => test.sample)
-      ? 'Add at least one hidden test.'
-      : null
+  const missing = !form.statement.trim() ? 'Write the statement.' : form.tests.every((test) => test.sample) ? 'Add at least one hidden test.' : null
 
   const submit = () => {
-    const body = { ...form, title: form.title?.trim() || null, statement: form.statement.trim() }
+    const body = {
+      ...form,
+      title: form.title?.trim() || null,
+      statement: form.statement.trim(),
+      viva_inputs: form.viva_inputs.filter((input) => input.trim()),
+    }
     if (variant) {
       actions.updateVariant.mutate({ id: variant.id, ...body }, { onSuccess: () => onClose(variant.id) })
     } else {
@@ -528,65 +525,80 @@ function VersionEditor({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <Panel aria-label={variant ? `Edit version ${variant.number}` : 'Your own version'} className="flex flex-col gap-5 p-[22px]">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">
-            {variant ? `Edit version ${variant.number}` : 'Your own version'}
-          </h2>
-          <span className="ml-auto flex gap-2">
-            <Button variant="light" onClick={() => onClose()}>
-              Cancel
-            </Button>
-            <Button onClick={submit} disabled={!!missing || save.isPending} title={missing ?? undefined}>
-              {save.isPending ? <Loader2 className="animate-spin" /> : <Check />}
-              Save and check
-            </Button>
-          </span>
+    <div className="flex min-w-0 flex-col gap-10 pt-4">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+          <span className="paper-cap">{variant ? `Edit ${vName(variant)}` : 'A new variant'}</span>
+          <p className="m-0 text-[17px] text-ink-2">
+            {variant
+              ? 'Saving checks its solution against its tests again. Whether it is approved stays as it was.'
+              : 'This starts from your base problem. A variant you write is approved from the start, once its solution passes.'}
+          </p>
         </div>
-        {save.isError && <p className="text-13 text-fail">{save.error.message}</p>}
-        <p className="text-13 text-tx2">
-          {variant
-            ? 'Saving checks its solution against its tests again. Whether it is approved stays as it was.'
-            : 'This starts from your original. A version you write is approved from the start, once its solution passes.'}
+        <div className="flex gap-2.5">
+          <Button variant="secondary" onClick={() => onClose()}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={!!missing || save.isPending} title={missing ?? undefined}>
+            {save.isPending ? 'Saving…' : 'Save and check'}
+          </Button>
+        </div>
+      </div>
+      {save.isError && (
+        <p role="alert" className="-mt-6 m-0 text-base text-red-pen">
+          {save.error.message}
         </p>
-        <Field label="Title" hint="Optional. Only you see it, in this list.">
-          <Input value={form.title ?? ''} maxLength={200} placeholder="Valid tag sequence" onChange={(event) => set({ title: event.target.value })} />
-        </Field>
+      )}
+      <Section number={1} title="The question">
+        <TextField
+          label="Title"
+          hint="Optional. Only you see it, in this list."
+          value={form.title ?? ''}
+          maxLength={200}
+          placeholder="Valid tag sequence"
+          onChange={(event) => set({ title: event.target.value })}
+        />
         <Field label="Statement">
           <textarea
             value={form.statement}
             rows={7}
             onChange={(event) => set({ statement: event.target.value })}
-            className={`${textArea} min-h-[160px] [field-sizing:content]`}
+            className={`${textArea} min-h-[180px] [field-sizing:content]`}
           />
         </Field>
-      </Panel>
-      <SolutionCard
-        title="Its solution"
-        language={form.solution_language}
-        languages={languages}
-        solution={form.solution}
-        onChange={({ language, solution }) =>
-          set({
-            ...(language ? { solution_language: language } : {}),
-            ...(solution !== undefined ? { solution } : {}),
-          })
-        }
-      />
-      <TestsEditor
-        tests={form.tests}
-        onChange={(tests) => set({ tests })}
-        compare={problem}
-        solution={{
-          ...form,
-          time_limit_ms: problem.time_limit_ms,
-          memory_limit_mb: problem.memory_limit_mb,
-          // The problem's saved data files, which every version shares
-          problem_id: problem.id,
-          files: problem.files.map(({ name }) => ({ name })),
-        }}
-      />
+      </Section>
+      <Section number={2} title="Solution and tests">
+        <SolutionCard
+          title="Its solution"
+          language={form.solution_language}
+          languages={languages}
+          solution={form.solution}
+          onChange={({ language, solution }) =>
+            set({
+              ...(language ? { solution_language: language } : {}),
+              ...(solution !== undefined ? { solution } : {}),
+            })
+          }
+        />
+        <TestsEditor
+          tests={form.tests}
+          onChange={(tests) => set({ tests })}
+          compare={problem}
+          solution={{
+            ...form,
+            time_limit_ms: problem.time_limit_ms,
+            memory_limit_mb: problem.memory_limit_mb,
+            // The problem's saved data files, which every variant shares
+            problem_id: problem.id,
+            files: problem.files.map(({ name }) => ({ name })),
+          }}
+        />
+      </Section>
+      {form.solution_language !== 'sql' && (
+        <Section number={3} title="Viva">
+          <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
+        </Section>
+      )}
     </div>
   )
 }

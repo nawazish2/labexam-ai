@@ -42,6 +42,8 @@ class User(Base):
     roll_no: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
     role: Mapped[Role] = mapped_column(Enum(Role, name="user_role"))
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Raised when the password is reset, which signs out every login made with the old one
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -122,6 +124,10 @@ class Variant(Base):
     # Only approved variants go to students. A teacher's own are approved from the start;
     # generated ones wait for the teacher to read them.
     approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Spare inputs for the viva's "what does your code print" question. No student sees one
+    # before handing in, and none needs an expected output: the answer is whatever that
+    # student's own code prints for it (see app/viva.py).
+    viva_inputs: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     problem: Mapped[Problem] = relationship(back_populates="variants")
@@ -198,13 +204,6 @@ class Submission(Base):
         cascade="all, delete-orphan",
         order_by="JudgeResult.test_case_id",
     )
-
-    @property
-    def marks(self) -> float | None:
-        """Out of 10: the share of hidden tests passed."""
-        if self.passed is None or not self.total:
-            return None
-        return round(10 * self.passed / self.total, 2)
 
 
 class Verdict(enum.StrEnum):

@@ -30,6 +30,9 @@ export interface TestIn {
   sample: boolean
 }
 
+/** The limit app/api/problems.py enforces */
+export const MAX_VIVA_INPUTS = 5
+
 export interface Fallback {
   question: string
   answer: string
@@ -45,6 +48,8 @@ export interface Variant {
   solution_language: Language
   approved: boolean
   tests: (TestIn & { id: number })[]
+  /** Spare inputs for the viva's "what does your code print" question; students never see them before */
+  viva_inputs: string[]
   check: Check | null
   /** How big the solution is, to compare a version with the original */
   size: { tokens: number; complexity: number } | null
@@ -78,6 +83,7 @@ export interface ProblemIn {
   time_limit_ms: number
   memory_limit_mb: number
   tests: TestIn[]
+  viva_inputs: string[]
   viva_fallbacks: Fallback[]
   checker: Checker
   tolerance: number
@@ -114,7 +120,10 @@ export function fileName(name: string): string {
 export const filesIn = (files: FormFile[]): FileIn[] =>
   files.map(({ name, content }) => (content === undefined ? { name } : { name, content }))
 
-export type VariantIn = Pick<ProblemIn, 'statement' | 'solution' | 'solution_language' | 'tests'> & {
+export type VariantIn = Pick<
+  ProblemIn,
+  'statement' | 'solution' | 'solution_language' | 'tests' | 'viva_inputs'
+> & {
   title: string | null
 }
 

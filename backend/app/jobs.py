@@ -89,7 +89,10 @@ def recover(db: Session) -> int:
     """Puts jobs that were running when the worker stopped back in the queue. Only safe while
     no other worker is running, so call it once at start-up."""
     result = db.execute(
-        update(Job).where(Job.status == JobStatus.running).values(status=JobStatus.pending)
+        update(Job)
+        .where(Job.status == JobStatus.running)
+        # The interrupted try doesn't count: the job did nothing wrong
+        .values(status=JobStatus.pending, attempts=Job.attempts - 1)
     )
     db.commit()
     return result.rowcount
