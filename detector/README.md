@@ -28,9 +28,10 @@ scripts in `labdetect/`. Each notebook runs start to finish with **Save Version 
 The full beginner's version, with every click, is
 [docs/detector-kaggle-guide.md](../docs/detector-kaggle-guide.md). In short:
 
-1. The repo is private, so add two Kaggle secrets (Add-ons > Secrets): **GITHUB_TOKEN**, a
-   read-only GitHub token for this repo, and **HF_TOKEN**, a Hugging Face read token. The
-   notebooks clone `main`, so this code must be merged first.
+1. The repo is private, so the notebooks read the code from a private Kaggle dataset
+   **labexam-code** (a zip of `detector/` and `backend/app/codetext.py`), added as an input to
+   both. Without it they fall back to downloading `main` with a **GITHUB_TOKEN** secret. A
+   Hugging Face read token as the secret **HF_TOKEN** is optional.
 2. **Notebook 1.** Import `detector/01_build_dataset.ipynb`, set Accelerator to **GPU T4** (x1 or x2),
    turn **Internet on** (needs a verified phone number), Save Version > Save & Run All. Optional
    inputs: a dataset with `lab_problems.txt` (one lab problem per paragraph) and the team lab set
