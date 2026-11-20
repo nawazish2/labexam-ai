@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Problems</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" class="btn" style="border:none;color:#5E584C">Exams</a>
+<a href="Problems.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Problem bank</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Problems</h1>
+
+</div>
+<a href="ProblemEditor.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Write a problem</a>
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Loading problems…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No problems yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Write a base problem with its tests or rubric. The AI then drafts variants for you to approve.</span>
+<a href="ProblemEditor.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Write a problem</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load this page.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check your connection and try again. Nothing has been lost.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:6px"><label for="pb" class="lbl">Branch</label><select id="pb" class="field" style="width:180px" value="{{branch}}" onChange="{{onBranch}}"><sc-for list="{{branches}}" as="b" hint-placeholder-count="8"><option value="{{b.v}}">{{b.v}}</option></sc-for></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="ps" class="lbl">Subject</label><select id="ps" class="field" style="width:240px" value="{{subject}}" onChange="{{onSubject}}"><sc-for list="{{subjects}}" as="b" hint-placeholder-count="8"><option value="{{b.v}}">{{b.v}}</option></sc-for></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Type</span><div role="group" aria-label="Question type" style="display:flex;flex-wrap:wrap;gap:6px">
+<sc-for list="{{types}}" as="f" hint-placeholder-count="5">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" class="btn chip" style="background:{{f.bg}};color:{{f.fg}}">{{f.label}}</button>
+</sc-for>
+</div></div>
+</div>
+<div style="overflow-x:auto;background:#FBF8F1;border:1.5px solid #1D1B16">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Problem</th><th class="th">Subject</th><th class="th">Branch</th><th class="th">Type</th><th class="th">Variants</th><th class="th">Used in</th><th class="th"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Action</span></th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><tr>
+<td class="td"><span class="clip" title="{{r.name}}" style="font-weight:500;max-width:340px">{{r.name}}</span></td><td class="td"><span class="clip" style="max-width:220px">{{r.subject}}</span></td><td class="td">{{r.branch}}</td><td class="tdm">{{r.type}}</td><td class="tdm">{{r.vars}}</td><td class="tdm">{{r.used}}</td>
+<td style="text-align:right;padding-right:14px;border-bottom:1px solid #D8CFBC;white-space:nowrap"><a href="ProblemEditor.dc.html" class="btn" style="min-height:38px;padding:0 6px;border:none;text-decoration:underline;text-underline-offset:4px">Edit</a><a href="VariantReview.dc.html" class="btn" style="min-height:38px;padding:0 6px;border:none;text-decoration:underline;text-underline-offset:4px">Variants</a></td>
+</tr></sc-for></tbody></table>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:24px"><span style="font-size:18px;font-style:italic;color:#5E584C">No problems match these filters.</span><button type="button" class="btn" onClick="{{clear}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Clear filters</button></div></sc-if>
+</div>
+<span class="cap">{{count}} problems</span>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { branch: 'All branches', subject: 'All subjects', type: 'All' }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var mkChips = function (self, key, opts) { return opts.map(function (o) { var on = self.state[key] === o; return { label: o, on: on, bg: on ? '#1D1B16' : 'transparent', fg: on ? '#FBF8F1' : '#1D1B16', pick: function () { var u = {}; u[key] = o; u.page = 0; self.setState(u); } }; }); };
+var all = [
+{ name: 'Reverse a linked list in groups of k', subject: 'Data Structures', branch: 'CSE', type: 'Code', vars: '12 approved', used: '1 exam' },
+{ name: 'Students above their department’s average CGPA', subject: 'DBMS', branch: 'CSE', type: 'SQL', vars: '12 approved', used: '1 exam' },
+{ name: 'Reverse-echo chat over TCP', subject: 'Computer Networks', branch: 'IT', type: 'Network', vars: '9 approved', used: '—' },
+{ name: 'CRC-8 generator and checker', subject: 'Computer Networks', branch: 'CSE', type: 'Network', vars: '11 approved', used: '—' },
+{ name: 'Predict loan approval', subject: 'Machine Learning', branch: 'AI & ML', type: 'Notebook', vars: '14 approved', used: '1 exam' },
+{ name: '4-bit up counter with enable', subject: 'Digital Electronics', branch: 'ECE', type: 'Hardware', vars: '10 approved', used: '1 exam' },
+{ name: 'Add two 8-bit numbers with carry (8085)', subject: 'Microprocessors', branch: 'ECE', type: 'Hardware', vars: '15 approved', used: '2 exams' },
+{ name: 'Round robin scheduling with a given time quantum', subject: 'Operating Systems', branch: 'CSE', type: 'Code', vars: '13 approved', used: '1 exam' },
+{ name: 'Library system: use cases and test cases', subject: 'Software Engineering', branch: 'CSE', type: 'Upload', vars: '10 approved', used: '1 exam' },
+{ name: 'RSA key generation, encryption and decryption for small primes', subject: 'Cryptography', branch: 'Cyber Security', type: 'Code', vars: '6 drafted', used: '—' }
+];
+var rows = all.filter(function (r) { return (s.branch === 'All branches' || r.branch === s.branch) && (s.subject === 'All subjects' || r.subject === s.subject) && (s.type === 'All' || r.type === s.type); });
+var uniq = function (k, first) { var o = [first]; all.forEach(function (r) { if (o.indexOf(r[k]) < 0) o.push(r[k]); }); return o.map(function (v) { return { v: v }; }); };
+return Object.assign(S, { rows: rows, none: rows.length === 0, count: rows.length + ' of ' + all.length,
+branch: s.branch, subject: s.subject, branches: uniq('branch', 'All branches'), subjects: uniq('subject', 'All subjects'),
+types: mkChips(this, 'type', ['All', 'Code', 'SQL', 'Network', 'Notebook', 'Hardware', 'Upload']),
+onBranch: function (e) { self.setState({ branch: e.target.value }); }, onSubject: function (e) { self.setState({ subject: e.target.value }); },
+clear: function () { self.setState({ branch: 'All branches', subject: 'All subjects', type: 'All' }); } }); }
+}
+</script>
+</body>
+</html>

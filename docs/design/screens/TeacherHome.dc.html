@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Teacher home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:#5E584C;text-align:left;padding:12px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-size:17px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.tdm{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:0 14px;height:54px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+.clip{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.04em}
+.field{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:18px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.chip{min-height:38px;padding:0 14px;font-size:13px;border:1.5px solid #1D1B16}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="TeacherHome.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Home</a>
+<a href="Exams.dc.html" class="btn" style="border:none;color:#5E584C">Exams</a>
+<a href="Problems.dc.html" class="btn" style="border:none;color:#5E584C">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Prof. Ritu Malhotra</span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;padding:28px 0 24px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap">Thursday, 19 November</span>
+<h1 style="margin:0;font-size:46px;line-height:1.08;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Good morning, Ritu.</h1>
+
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:6px"><label for="br" class="lbl">Branch</label>
+<select id="br" class="field" style="width:180px" value="{{branch}}" onChange="{{onBranch}}"><sc-for list="{{branches}}" as="b" hint-placeholder-count="8"><option value="{{b.v}}">{{b.v}}</option></sc-for></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="lb" class="lbl">Lab</label>
+<select id="lb" class="field" style="width:240px" value="{{lab}}" onChange="{{onLab}}"><sc-for list="{{labs}}" as="b" hint-placeholder-count="6"><option value="{{b.v}}">{{b.v}}</option></sc-for></select></div>
+</div>
+</div>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Loading your day…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty"></span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No exams match these filters.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Try another branch or lab, or schedule a new exam.</span>
+<a href="ExamSetup.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Schedule an exam</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Couldn’t load this page.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Check your connection and try again. Nothing has been lost.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{firstRun}}" hint-placeholder-val="{{false}}">
+<section aria-labelledby="fr-h" style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16;padding:32px;display:flex;flex-direction:column;gap:20px">
+<h2 id="fr-h" style="margin:0;font-size:32px;font-weight:500">Set up your first practical in four steps.</h2>
+<ol style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));border-top:1.5px solid #1D1B16">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li style="display:flex;flex-direction:column;gap:10px;padding:20px 22px 20px 0;border-bottom:1px solid #CFC5B0">
+<span style="font-size:40px;line-height:1;font-style:italic;font-weight:500">{{s.n}}</span>
+<span style="font-size:22px;font-weight:600">{{s.t}}</span>
+<span style="font-size:17px;line-height:1.5;color:#33302A">{{s.b}}</span>
+<a href="{{s.href}}" class="btn" style="align-self:flex-start;background:{{s.bg}};color:{{s.fg}};border:1.5px solid #1D1B16">{{s.cta}}</a>
+</li>
+</sc-for>
+</ol>
+</section>
+</sc-if>
+
+<sc-if value="{{normal}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:36px">
+<sc-if value="{{showLive}}" hint-placeholder-val="{{true}}">
+<section aria-labelledby="live-h" style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16;display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;padding:28px">
+<div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span class="cap" style="color:#1D1B16"><span class="pulse" style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#1D1B16;margin-right:8px"></span>Live now · 10:00 – 12:00 · Lab 3</span>
+<h2 id="live-h" style="margin:0;font-size:32px;line-height:1.15;font-weight:500">Data Structures Lab — CSE, Section C</h2>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 32px">
+<div style="display:flex;flex-direction:column"><span class="cap">Present</span><span style="font-size:36px;font-weight:500">38 / 40</span></div>
+<div style="display:flex;flex-direction:column"><span class="cap">Handed in</span><span style="font-size:36px;font-weight:500">21</span></div>
+<div style="display:flex;flex-direction:column"><span class="cap" style="color:#B3261E">Flagged</span><span style="font-family:Caveat,cursive;font-size:38px;font-weight:700;color:#B3261E">2</span></div>
+</div>
+<a href="Teacher.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Open invigilator’s desk</a>
+</section>
+</sc-if>
+
+<section aria-labelledby="todo-h">
+<h2 id="todo-h" style="margin:0 0 12px;font-size:26px;font-weight:600">Needs you</h2>
+<div style="border-top:1.5px solid #1D1B16">
+<sc-for list="{{todo}}" as="t" hint-placeholder-count="3">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:16px 0;border-bottom:1px solid #CFC5B0">
+<span class="cap" style="width:120px;flex:none;color:#1D1B16">{{t.kind}}</span>
+<span style="flex:1 1 360px;min-width:0;font-size:20px">{{t.text}}</span>
+<a href="{{t.href}}" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">{{t.cta}}</a>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="up-h">
+<h2 id="up-h" style="margin:0 0 12px;font-size:26px;font-weight:600">Coming up</h2>
+<div style="overflow-x:auto;background:#FBF8F1;border:1.5px solid #1D1B16">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">Date</th><th class="th">Exam</th><th class="th">Class</th><th class="th">Lab</th><th class="th">Type</th><th class="th">Variants</th></tr></thead>
+<tbody><sc-for list="{{upcoming}}" as="u" hint-placeholder-count="4"><tr>
+<td class="tdm">{{u.date}}</td><td class="td"><span class="clip" title="{{u.name}}">{{u.name}}</span></td><td class="td">{{u.cls}}</td><td class="td">{{u.lab}}</td><td class="tdm">{{u.type}}</td><td class="tdm">{{u.vars}}</td>
+</tr></sc-for></tbody></table>
+<sc-if value="{{noUpcoming}}" hint-placeholder-val="{{false}}"><p style="margin:0;padding:24px;font-size:18px;font-style:italic;color:#5E584C">Nothing scheduled for {{branch}} in {{lab}}.</p></sc-if>
+</div>
+</section>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"firstRun":{"editor":"boolean","default":false,"section":"Screen state"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { branch: 'All branches', lab: 'All labs' }; }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var first = !!this.props.firstRun;
+var up = [
+{ date: '26 Nov', name: 'DBMS Lab — practical exam', cls: 'CSE · Sec C', branch: 'CSE', lab: 'DBMS Lab', type: 'SQL', vars: '12 approved' },
+{ date: '28 Nov', name: 'Digital Electronics Lab — counters and registers', cls: 'ECE · Sec A', branch: 'ECE', lab: 'Digital Electronics Lab', type: 'Verilog', vars: '10 approved' },
+{ date: '03 Dec', name: 'Computer Networks Lab — practical exam', cls: 'IT · Sec B', branch: 'IT', lab: 'Computer Networks Lab', type: 'Network', vars: '9 of 10 needed' },
+{ date: '10 Dec', name: 'Machine Learning Lab — practical exam', cls: 'AI & ML · Sec A', branch: 'AI & ML', lab: 'Machine Learning Lab', type: 'Notebook', vars: '14 approved' }
+];
+var list = up.filter(function (u) { return (s.branch === 'All branches' || u.branch === s.branch) && (s.lab === 'All labs' || u.lab === s.lab); });
+var liveOk = (s.branch === 'All branches' || s.branch === 'CSE') && (s.lab === 'All labs' || s.lab === 'Data Structures Lab');
+return Object.assign(S, {
+firstRun: S.isNormal && first, normal: S.isNormal && !first, showLive: liveOk, noUpcoming: list.length === 0,
+branch: s.branch, lab: s.lab, upcoming: list,
+branches: ['All branches', 'CSE', 'IT', 'AI & ML', 'Data Science', 'Cyber Security', 'IoT', 'ECE'].map(function (v) { return { v: v }; }),
+labs: ['All labs', 'Data Structures Lab', 'DBMS Lab', 'Computer Networks Lab', 'Machine Learning Lab', 'Digital Electronics Lab'].map(function (v) { return { v: v }; }),
+onBranch: function (e) { self.setState({ branch: e.target.value }); }, onLab: function (e) { self.setState({ lab: e.target.value }); },
+todo: [
+{ kind: 'Copy check', text: '2 students flagged in Data Structures Lab, Section C', href: 'Plagiarism.dc.html', cta: 'Review pair' },
+{ kind: 'Rubric', text: '14 answers to confirm in Software Engineering Lab, Section A', href: 'RubricMarking.dc.html', cta: 'Start marking' },
+{ kind: 'Variants', text: 'Network Lab problem “Reverse-echo chat” has 9 approved, needs 10', href: 'VariantReview.dc.html', cta: 'Review variants' }
+],
+steps: [
+{ n: 'i.', t: 'Add your class', b: 'Import the class list. Each student gets a roll number login and a printed password.', href: 'Students.dc.html', cta: 'Import a class list', bg: '#1D1B16', fg: '#FBF8F1' },
+{ n: 'ii.', t: 'Write a problem', b: 'Choose the branch, subject and question type, then add the base problem and its tests or rubric.', href: 'ProblemEditor.dc.html', cta: 'Write a problem', bg: 'transparent', fg: '#1D1B16' },
+{ n: 'iii.', t: 'Approve variants', b: 'The AI drafts versions of your problem and checks each one. Approve 10 to 15.', href: 'VariantReview.dc.html', cta: 'Review variants', bg: 'transparent', fg: '#1D1B16' },
+{ n: 'iv.', t: 'Schedule the exam', b: 'Pick the date, lab and class. Seats get variants so neighbours never match.', href: 'ExamSetup.dc.html', cta: 'Schedule an exam', bg: 'transparent', fg: '#1D1B16' }
+]
+}); }
+}
+</script>
+</body>
+</html>

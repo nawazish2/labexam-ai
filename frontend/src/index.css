@@ -1,10 +1,11 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import './styles/paper.css';
 
 @theme {
   /* Fonts are bundled with the app, so it looks the same on every lab computer, even offline */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* The locked design tokens (see the "Design tokens" board). Don't add values. */
   --text-cap: 11px;
@@ -34,8 +35,6 @@
   --tracking-snug: -0.01em;
   --tracking-caps: 0.06em;
 
-  --color-ink: #1d1d1f;
-  --color-ink-2: #3a3a3c;
   --color-tx2: #6e6e73;
   --color-tx3: #86868b;
   --color-line2: #d2d2d7;
@@ -118,7 +117,6 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
