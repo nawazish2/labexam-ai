@@ -27,9 +27,9 @@ async function signIn(browser: Browser, role: 'Teacher' | 'Student', login: stri
   const page = await context.newPage()
   await page.goto(`${BASE_URL}/login`)
   await page.getByRole('tab', { name: role }).click()
-  await page.locator('#login').fill(login)
-  await page.locator('#password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.locator('input[name="username"]').fill(login)
+  await page.locator('input[name="password"]').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForURL(new RegExp(`/${role.toLowerCase()}`))
   return { context, page }
 }
@@ -85,15 +85,19 @@ async function sitExam(page: Page, examId: number) {
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.press('Backspace')
   await page.keyboard.insertText(CODE)
-  await page.getByRole('button', { name: 'Hand in' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Hand in' }).click()
-  await page.getByRole('heading', { name: 'Your code is handed in' }).waitFor()
-  await page.getByText('2 of 2 passed').waitFor({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'Hand in my answer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hand in my answer' }).click()
+  await page.getByRole('heading', { name: /^Handed in/ }).waitFor()
+  // The hidden tests show as a count: a big number, then "of 2 passed"
+  const count = page.getByText('of 2 passed', { exact: true })
+  await count.waitFor({ timeout: 60_000 })
+  const passed = (await count.locator('..').textContent())?.replace(/\s/g, '')
+  if (passed !== '2of2passed') throw new Error(`The hidden tests show "${passed}", not 2 of 2 passed`)
   step('code handed in and the hidden tests passed')
 
-  await page.getByText('Your viva questions are ready').waitFor({ timeout: SLOW })
-  await page.getByRole('button', { name: 'Start the viva' }).click()
-  await page.getByLabel(/Viva time left/).waitFor()
+  await page.getByText(/^Your questions are ready/).waitFor({ timeout: SLOW })
+  await page.getByRole('button', { name: 'Start my viva' }).click()
+  await page.getByRole('timer', { name: 'Time remaining' }).waitFor()
   const answers = ['split() separates the two numbers on the line before int() reads them.', 'I would read a third value and add it too.', '15']
   for (const [index, answer] of answers.entries()) {
     await page.getByText(`Question ${index + 1} of 3`).waitFor()
@@ -104,7 +108,7 @@ async function sitExam(page: Page, examId: number) {
     if (await type.isVisible()) await type.click()
     if (index === 2) await page.getByText('7 8', { exact: true }).waitFor() // the teacher's unseen viva input
     await page.locator('textarea[id^="answer-"]').fill(answer)
-    await page.getByRole('button', { name: /Next question|Finish the viva/ }).click()
+    await page.getByRole('button', { name: /Next question|Finish my viva/ }).click()
   }
   await page.getByRole('heading', { name: /You’re done/ }).waitFor()
   step('viva answered: explain, modify, and predict on an input the student had not seen')
@@ -113,11 +117,11 @@ async function sitExam(page: Page, examId: number) {
 async function signOff(page: Page, examId: number) {
   await page.goto(`${BASE_URL}/teacher/exams/${examId}/results`)
   // The model's scores arrive a little after the viva; the page refreshes by itself
-  const signOffAll = page.getByRole('button', { name: 'Sign off 1 ready' })
-  await signOffAll.waitFor({ timeout: SLOW })
-  await signOffAll.click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Sign off', exact: true }).click()
-  await page.getByRole('button', { name: 'Nothing to sign off' }).waitFor()
+  const confirmAll = page.getByRole('button', { name: 'Confirm 1 ready' })
+  await confirmAll.waitFor({ timeout: SLOW })
+  await confirmAll.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByRole('button', { name: 'Nothing ready to confirm' }).waitFor()
   step('the teacher signed off the marks')
 }
 
@@ -139,8 +143,7 @@ async function main() {
     await signOff(teacher.page, examId)
 
     last = student.page
-    await student.page.goto(`${BASE_URL}/student/exams/${examId}/marks`)
-    await student.page.getByText('Marks ready').waitFor()
+    await student.page.goto(`${BASE_URL}/student/marks/${examId}`)
     await student.page.getByText('2 of 2 passed').waitFor()
     // The predict answer was checked by running the student's own code on the unseen input
     await student.page.getByText('Matches what the code printed.').waitFor()
