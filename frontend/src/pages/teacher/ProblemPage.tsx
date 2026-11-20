@@ -1,51 +1,59 @@
-import { Check, Loader2, Plus, Trash2, X } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+// Write or edit a problem (docs/design/screens/ProblemEditor.dc.html): the base problem, the
+// teacher's solution and tests, and what the viva may use. Saving checks the solution against
+// the tests in the sandbox; variants can be drafted once it passes.
 
-import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+
+import { Button, Card, CardHeader, Cross, Dialog, DialogClose, StatePanel, TextField, Tick } from '@/components/paper'
 import { CheckerFields, DataFilesPanel } from '@/components/teacher/DataFiles'
-import { Note, Panel } from '@/components/Surface'
+import { TeacherPage } from '@/components/teacher/Paper'
 import {
   CheckCard,
   Field,
   ProblemHeader,
+  Section,
   SolutionCard,
   TestsEditor,
-  VivaInputsEditor,
   textArea,
+  VivaInputsEditor,
 } from '@/components/teacher/ProblemParts'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { ApiError } from '@/lib/api'
 import { HOME } from '@/lib/auth'
 import { whenSaved } from '@/lib/format'
-import {
-  filesIn,
-  type FormFile,
-  type Problem,
-  type ProblemIn,
-  STARTERS,
-  useProblem,
-  useProblemActions,
-} from '@/lib/problems'
+import { filesIn, type FormFile, type Problem, type ProblemIn, STARTERS, useProblem, useProblemActions } from '@/lib/problems'
 import { useProblems, useSubmission } from '@/lib/teacher'
 
-/** The problem's own tab: the original's statement, limits, tests, backup viva questions and solution. */
+/** The problem's own tab: the base problem's statement, limits, tests, viva inputs and solution. */
 export function ProblemPage() {
   const problemId = Number(useParams().problemId)
   const problem = useProblem(problemId)
   if (problem.isPending) {
     return (
-      <TeacherShell>
-        <div className="h-96 animate-pulse rounded-xl bg-white shadow-card" />
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel kind="loading" title="Opening the problem…" />
+      </TeacherPage>
     )
   }
   if (problem.isError) {
+    const gone = problem.error instanceof ApiError && problem.error.status === 404
     return (
-      <TeacherShell>
-        <p className="text-sm text-fail">Couldn't load this problem: {problem.error.message}</p>
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel
+          kind={gone ? 'empty' : 'error'}
+          title={gone ? 'This problem was deleted.' : 'Couldn’t open the problem.'}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              {!gone && <Button onClick={() => problem.refetch()}>Try again</Button>}
+              <Button asChild variant={gone ? 'primary' : 'secondary'}>
+                <Link to={`${HOME.teacher}/problems`}>Back to problems</Link>
+              </Button>
+            </div>
+          }
+        >
+          {gone ? 'It isn’t in the problem bank any more.' : problem.error.message}
+        </StatePanel>
+      </TeacherPage>
     )
   }
   // A save replaces the problem, and the form starts again from what was saved
@@ -111,7 +119,7 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
   const [raised, setRaised] = useState(false)
   const set = (change: Partial<ProblemForm>) => setForm((before) => ({ ...before, ...change }))
 
-  // The test numbers go green or red only while the tests are the ones that were checked
+  // The tests get a tick or a cross only while they are the ones that were checked
   const checked = useSubmission(original?.check?.submission_id)
   const verdicts =
     JSON.stringify(form.tests) === JSON.stringify(initial.tests) && original?.check?.status !== 'checking'
@@ -121,17 +129,19 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
         })
       : undefined
 
-  const missing = !form.title.trim()
-    ? 'Give the problem a title.'
-    : !form.statement.trim()
-      ? 'Write the statement.'
-      : !form.solution.trim()
-        ? 'Write your solution.'
-        : form.tests.every((test) => test.sample)
-          ? 'Add at least one hidden test: only hidden tests give marks.'
-          : form.viva_fallbacks.some((item) => !item.question.trim() || !item.answer.trim())
-            ? 'Finish or remove the empty backup viva question.'
-            : null
+  // What the problem needs before it can be saved, in the order the form asks for it
+  const needs = [
+    { done: !!form.title.trim(), text: 'A title' },
+    { done: !!form.statement.trim(), text: 'The statement' },
+    { done: !!form.solution.trim(), text: 'Your solution' },
+    { done: form.tests.some((test) => !test.sample), text: 'At least one hidden test (only hidden tests give marks)' },
+    {
+      done: form.viva_fallbacks.every((item) => item.question.trim() && item.answer.trim()),
+      text: 'No empty backup viva question',
+    },
+  ]
+  const missing = needs.find((need) => !need.done)
+  const passes = !changed && original?.check?.status === 'passed'
 
   const submit = () =>
     save.mutate(
@@ -147,222 +157,232 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
     )
 
   return (
-    <TeacherShell>
-      <ProblemHeader
-        problem={problem}
-        title={problem?.title ?? form.title.trim()}
-        actions={
-          <>
-            <span className="text-13 text-tx3">
-              {changed ? 'Not saved' : problem ? `Saved ${whenSaved(problem.updated_at)}` : ''}
-            </span>
-            <Button onClick={submit} disabled={!!missing || save.isPending || (!!problem && !changed)} title={missing ?? undefined}>
-              {save.isPending ? <Loader2 className="animate-spin" /> : <Check />}
-              Save and check
-            </Button>
-          </>
-        }
-      />
+    <TeacherPage>
+      <ProblemHeader problem={problem} title={problem?.title ?? form.title.trim()} label={problem ? 'Problems · Edit' : 'Problems · New'} />
 
-      {save.isError && (
-        <p role="alert" className="rounded-lg bg-fail-tint px-3.5 py-3 text-13 text-fail">
-          {save.error.message}
-        </p>
-      )}
-      {summary && summary.exams > 0 && (
-        <Note>
-          {summary.exams === 1 ? 'An exam uses' : `${summary.exams} exams use`} this problem. You can change it until
-          the exam starts; after that it stays as it was.
-        </Note>
-      )}
+      <div className="flex flex-wrap items-start gap-10 pb-14">
+        <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-10 pt-4">
+          {summary && summary.exams > 0 && (
+            <p className="m-0 border-l-[3px] border-ink pl-4 text-lg text-ink-2">
+              {summary.exams === 1 ? 'An exam uses' : `${summary.exams} exams use`} this problem. You can change it until the
+              exam starts; after that it stays as it was.
+            </p>
+          )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Panel aria-label="Problem" className="flex flex-col gap-5 p-[22px]">
-            <Field label="Title">
-              <Input value={form.title} maxLength={200} placeholder="Balanced brackets" onChange={(event) => set({ title: event.target.value })} />
-            </Field>
-            <Field label="Statement" hint="Students see this exactly as written. Versions copy its style.">
+          <Section number={1} title="Base problem">
+            <TextField label="Title" value={form.title} maxLength={200} placeholder="Balanced brackets" onChange={(event) => set({ title: event.target.value })} />
+            <Field label="Statement" hint="Students see this exactly as written. Variants copy its style.">
               <textarea
                 value={form.statement}
                 rows={7}
                 placeholder={'What the program reads, what it prints, and the limits.\n\nInput: …\nOutput: …'}
                 onChange={(event) => set({ statement: event.target.value })}
-                className={`${textArea} min-h-[160px] [field-sizing:content]`}
+                className={`${textArea} min-h-[180px] [field-sizing:content]`}
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Time limit">
-                <Unit unit="seconds">
-                  <Input
-                    type="number"
-                    min={0.1}
-                    max={10}
-                    step={0.1}
-                    value={form.time_limit_ms / 1000}
-                    onChange={(event) => set({ time_limit_ms: Math.round(Number(event.target.value) * 1000) })}
-                  />
-                </Unit>
-              </Field>
-              <Field label="Memory">
-                <Unit unit="MB">
-                  <Input
-                    type="number"
-                    min={16}
-                    max={1024}
-                    step={16}
-                    value={form.memory_limit_mb}
-                    onChange={(event) => set({ memory_limit_mb: Math.round(Number(event.target.value)) })}
-                  />
-                </Unit>
-              </Field>
+              <TextField
+                label="Time limit, seconds"
+                type="number"
+                min={0.1}
+                max={10}
+                step={0.1}
+                value={form.time_limit_ms / 1000}
+                onChange={(event) => set({ time_limit_ms: Math.round(Number(event.target.value) * 1000) })}
+              />
+              <TextField
+                label="Memory, MB"
+                type="number"
+                min={16}
+                max={1024}
+                step={16}
+                value={form.memory_limit_mb}
+                onChange={(event) => set({ memory_limit_mb: Math.round(Number(event.target.value)) })}
+              />
             </div>
             {raised && (
-              <p className="-mt-2 text-xs text-tx3">
+              <p className="-mt-2 m-0 text-base text-muted">
                 Raised for the data files: pandas and scikit-learn take about 1.5 s and 100 MB just to load.
               </p>
             )}
             <CheckerFields checker={form.checker} tolerance={form.tolerance} onChange={set} />
-          </Panel>
+          </Section>
 
-          <DataFilesPanel
-            files={form.files}
-            onChange={(files, added) => {
-              const low = form.time_limit_ms < DATA_LIMITS.time_limit_ms || form.memory_limit_mb < DATA_LIMITS.memory_limit_mb
-              if (added && form.files.length === 0 && low) {
+          <Section number={2} title="Solution and tests">
+            <SolutionCard
+              language={form.solution_language}
+              solution={form.solution}
+              onChange={({ language, solution }) =>
                 set({
-                  files,
-                  time_limit_ms: Math.max(form.time_limit_ms, DATA_LIMITS.time_limit_ms),
-                  memory_limit_mb: Math.max(form.memory_limit_mb, DATA_LIMITS.memory_limit_mb),
+                  ...(language ? { solution_language: language } : {}),
+                  ...(solution !== undefined ? { solution } : {}),
                 })
-                setRaised(true)
-              } else {
-                set({ files })
               }
-            }}
-          />
+            />
+            <TestsEditor
+              tests={form.tests}
+              onChange={(tests) => set({ tests })}
+              verdicts={verdicts}
+              compare={form}
+              solution={{ ...form, problem_id: problem?.id ?? null, files: filesIn(form.files) }}
+            />
+            <DataFilesPanel
+              files={form.files}
+              onChange={(files, added) => {
+                const low = form.time_limit_ms < DATA_LIMITS.time_limit_ms || form.memory_limit_mb < DATA_LIMITS.memory_limit_mb
+                if (added && form.files.length === 0 && low) {
+                  set({
+                    files,
+                    time_limit_ms: Math.max(form.time_limit_ms, DATA_LIMITS.time_limit_ms),
+                    memory_limit_mb: Math.max(form.memory_limit_mb, DATA_LIMITS.memory_limit_mb),
+                  })
+                  setRaised(true)
+                } else {
+                  set({ files })
+                }
+              }}
+            />
+          </Section>
 
-          <TestsEditor
-            tests={form.tests}
-            onChange={(tests) => set({ tests })}
-            verdicts={verdicts}
-            compare={form}
-            solution={{ ...form, problem_id: problem?.id ?? null, files: filesIn(form.files) }}
-          />
-
-          {form.solution_language !== 'sql' && (
-            <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
-          )}
-
-          <Panel aria-label="Backup viva questions" className="flex flex-col gap-3.5 p-[22px]">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-lg font-semibold tracking-tight">Backup viva questions</h2>
-              <span className="text-13 text-tx3">used only if the model can't write questions in time</span>
-            </div>
-            {form.viva_fallbacks.map((item, index) => (
-              <div key={index} className="flex flex-col gap-2 rounded-lg bg-g1 p-3.5">
-                <div className="flex items-start gap-2">
+          <Section number={3} title="Viva">
+            {form.solution_language !== 'sql' && (
+              <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
+            )}
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 className="m-0 text-lg font-semibold">Backup questions</h3>
+                <span className="paper-cap">only if the model can’t write questions in time</span>
+              </div>
+              {form.viva_fallbacks.map((item, index) => (
+                <div key={index} className="flex flex-col gap-2 border-l-[3px] border-rule pl-4">
+                  <div className="flex items-start gap-2">
+                    <textarea
+                      aria-label={`Backup question ${index + 1}`}
+                      value={item.question}
+                      rows={1}
+                      maxLength={1000}
+                      placeholder="Why does your code use a stack here?"
+                      onChange={(event) =>
+                        set({
+                          viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, question: event.target.value } : old)),
+                        })
+                      }
+                      className={`${textArea} font-semibold [field-sizing:content]`}
+                    />
+                    <Button
+                      variant="text"
+                      size="sm"
+                      aria-label={`Remove backup question ${index + 1}`}
+                      onClick={() => set({ viva_fallbacks: form.viva_fallbacks.filter((_, i) => i !== index) })}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                   <textarea
-                    aria-label={`Backup question ${index + 1}`}
-                    value={item.question}
-                    rows={1}
-                    maxLength={1000}
-                    placeholder="Why does your code use a stack here?"
+                    aria-label={`What a good answer to question ${index + 1} covers`}
+                    value={item.answer}
+                    rows={2}
+                    maxLength={2000}
+                    placeholder="A good answer covers: …"
                     onChange={(event) =>
                       set({
-                        viva_fallbacks: form.viva_fallbacks.map((old, i) =>
-                          i === index ? { ...old, question: event.target.value } : old,
-                        ),
+                        viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, answer: event.target.value } : old)),
                       })
                     }
-                    className={`${textArea} font-semibold [field-sizing:content]`}
+                    className={`${textArea} [field-sizing:content]`}
                   />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="mt-1 size-8"
-                    aria-label={`Remove backup question ${index + 1}`}
-                    onClick={() => set({ viva_fallbacks: form.viva_fallbacks.filter((_, i) => i !== index) })}
-                  >
-                    <X />
-                  </Button>
                 </div>
-                <textarea
-                  aria-label={`What a good answer to question ${index + 1} covers`}
-                  value={item.answer}
-                  rows={2}
-                  maxLength={2000}
-                  placeholder="A good answer covers: …"
-                  onChange={(event) =>
-                    set({
-                      viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, answer: event.target.value } : old)),
-                    })
-                  }
-                  className={`${textArea} [field-sizing:content]`}
-                />
-              </div>
-            ))}
-            {form.viva_fallbacks.length === 0 && (
-              <p className="text-13 text-tx2">
-                None yet. Without any, a student whose viva the model can't write gets general questions about their own
-                code.
-              </p>
-            )}
-            <Button
-              variant="light"
-              size="sm"
-              className="self-start"
-              disabled={form.viva_fallbacks.length >= 5}
-              onClick={() => set({ viva_fallbacks: [...form.viva_fallbacks, { question: '', answer: '' }] })}
-            >
-              <Plus />
-              Add question
-            </Button>
-          </Panel>
+              ))}
+              {form.viva_fallbacks.length === 0 && (
+                <p className="m-0 text-base text-muted">
+                  None yet. Without any, a student whose viva the model can’t write gets general questions about their own
+                  code.
+                </p>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="self-start"
+                disabled={form.viva_fallbacks.length >= 5}
+                onClick={() => set({ viva_fallbacks: [...form.viva_fallbacks, { question: '', answer: '' }] })}
+              >
+                Add a backup question
+              </Button>
+            </div>
+          </Section>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-6">
-          <SolutionCard
-            language={form.solution_language}
-            solution={form.solution}
-            onChange={({ language, solution }) =>
-              set({
-                ...(language ? { solution_language: language } : {}),
-                ...(solution !== undefined ? { solution } : {}),
-              })
-            }
-          />
+        <aside aria-label="Save" className="flex w-full max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-6 lg:sticky lg:top-6">
+          <Card>
+            <CardHeader title="Before variants" rule="double" />
+            <div className="flex flex-col gap-4 px-5 py-4">
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {needs.map((need) => (
+                  <li key={need.text} className="flex items-start gap-2.5 text-[17px]">
+                    {need.done ? <Tick label="Done" className="mt-1 size-4" /> : <Cross label="Not yet" className="mt-1 size-4" />}
+                    <span className={need.done ? 'text-ink-2' : 'font-semibold'}>{need.text}</span>
+                  </li>
+                ))}
+                <li className="flex items-start gap-2.5 text-[17px]">
+                  {passes ? <Tick label="Done" className="mt-1 size-4" /> : <Cross label="Not yet" className="mt-1 size-4" />}
+                  <span className={passes ? 'text-ink-2' : 'font-semibold'}>Your solution passes every test</span>
+                </li>
+              </ul>
+              {save.isError && (
+                <p role="alert" className="m-0 text-base text-red-pen">
+                  {save.error.message}
+                </p>
+              )}
+              <Button onClick={submit} disabled={!!missing || save.isPending || (!!problem && !changed)}>
+                {save.isPending ? 'Saving…' : 'Save and check'}
+              </Button>
+              {problem && passes && (
+                <Button asChild variant="secondary">
+                  <Link to={`${HOME.teacher}/problems/${problem.id}/versions`}>Draft and review variants</Link>
+                </Button>
+              )}
+              <span className="text-base text-muted" aria-live="polite">
+                {changed ? 'Not saved yet.' : problem ? `Saved ${whenSaved(problem.updated_at)}.` : ''}
+                {missing && changed && ` Still needed: ${missing.text.toLowerCase()}.`}
+              </span>
+            </div>
+          </Card>
           <CheckCard variant={original} changed={changed} />
           {problem && (
-            <Button variant="ghost" className="self-start text-fail hover:text-fail" onClick={() => setDeleting(true)}>
-              <Trash2 />
-              Delete problem
+            <Button variant="text" className="self-start" onClick={() => setDeleting(true)}>
+              Delete this problem
             </Button>
           )}
-        </div>
+        </aside>
       </div>
 
-      <ConfirmDialog
+      <Dialog
         open={deleting}
-        onOpenChange={setDeleting}
+        onOpenChange={(open) => !actions.remove.isPending && setDeleting(open)}
         title={`Delete ${problem?.title}?`}
-        confirm="Delete"
-        danger
-        pending={actions.remove.isPending}
-        error={actions.remove.error?.message}
-        onConfirm={() => actions.remove.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/problems`) })}
+        description="Its variants go with it. A problem an exam uses can’t be deleted."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={actions.remove.isPending}>
+                Keep it
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={actions.remove.isPending}
+              onClick={() => actions.remove.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/problems`) })}
+            >
+              {actions.remove.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </>
+        }
       >
-        <p>Its versions go with it. A problem an exam uses can't be deleted.</p>
-      </ConfirmDialog>
-    </TeacherShell>
-  )
-}
-
-function Unit({ unit, children }: { unit: string; children: ReactNode }) {
-  return (
-    <span className="relative flex items-center [&_input]:pr-20">
-      {children}
-      <span className="pointer-events-none absolute right-3.5 text-13 text-tx3">{unit}</span>
-    </span>
+        {actions.remove.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {actions.remove.error.message}
+          </p>
+        )}
+      </Dialog>
+    </TeacherPage>
   )
 }
