@@ -1,8 +1,7 @@
 import { Navigate, NavLink, Outlet, useParams } from 'react-router'
 
-import { Panel } from '@/components/Surface'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
+import { Button, StatePanel } from '@/components/paper'
+import { TeacherPage } from '@/components/teacher/Paper'
 import { ApiError } from '@/lib/api'
 import { HOME } from '@/lib/auth'
 import { type ExamContext, useExamContext } from '@/lib/examContext'
@@ -20,26 +19,30 @@ export function ExamRoute() {
 
   if (exam.isPending) {
     return (
-      <TeacherShell>
-        <div className="h-20 w-96 animate-pulse rounded-lg bg-line/60" />
-        <Panel className="h-96 animate-pulse" />
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel kind="loading" title="Loading the exam…" />
+      </TeacherPage>
     )
   }
   if (exam.isError) {
     const missing = exam.error instanceof ApiError && exam.error.status === 404
     return (
-      <TeacherShell>
-        <Panel className="flex flex-col items-start gap-3 p-8">
-          <h1 className="text-lg font-semibold tracking-tight">
-            {missing ? 'There is no such exam' : "Couldn't load the exam"}
-          </h1>
-          <p className="text-sm text-tx2">{exam.error.message}</p>
-          <Button variant="light" asChild>
-            <NavLink to={`${HOME.teacher}/exams`}>Back to exams</NavLink>
-          </Button>
-        </Panel>
-      </TeacherShell>
+      <TeacherPage>
+        <StatePanel
+          kind={missing ? 'empty' : 'error'}
+          title={missing ? 'There is no such exam.' : 'Couldn’t load the exam.'}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              {!missing && <Button onClick={() => exam.refetch()}>Try again</Button>}
+              <Button asChild variant="secondary">
+                <NavLink to={`${HOME.teacher}/exams`}>Back to exams</NavLink>
+              </Button>
+            </div>
+          }
+        >
+          {missing ? 'It may have been deleted.' : exam.error.message}
+        </StatePanel>
+      </TeacherPage>
     )
   }
   const context: ExamContext = {
