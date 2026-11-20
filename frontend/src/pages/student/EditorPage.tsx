@@ -1,26 +1,20 @@
-import '@/lib/monaco'
+// The code answer sheet (docs/design/screens/Main.dc.html): the question on the left, the ruled
+// editor on the right, sample tests under it. The answer saves itself every few seconds, to the
+// server and to this laptop, so a dropped Wi-Fi or a closed tab loses nothing.
 
-import Editor, { type OnMount } from '@monaco-editor/react'
+import type { OnMount } from '@monaco-editor/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CloudCheck, CloudOff, Loader2, Play } from 'lucide-react'
-import { Dialog } from 'radix-ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { editor as MonacoEditor } from 'monaco-editor'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { QuestionPanel } from '@/components/student/QuestionPanel'
-import { RunPanel } from '@/components/student/RunPanel'
-import { ExamHeader, Panel } from '@/components/student/StudentChrome'
-import { Button } from '@/components/ui/button'
+import { AnswerSheet, Button, Card, Dialog, DialogClose, ErrorBanner, SelectField, Spinner } from '@/components/paper'
+import { ExamFrame } from '@/components/student/Paper'
+import { QuestionColumn } from '@/components/student/QuestionColumn'
+import { SampleResults } from '@/components/student/SampleResults'
 import { ApiError, apiGet, apiPost } from '@/lib/api'
 import { useUser } from '@/lib/auth'
-import {
-  forgetDraft,
-  type SaveState,
-  startingAnswer,
-  useAutosave,
-  useHints,
-} from '@/lib/examSession'
+import { forgetDraft, type SaveState, startingAnswer, useAutosave, useHints } from '@/lib/examSession'
 import { clockTime, countdown } from '@/lib/format'
-import { EDITOR_OPTIONS, monaco, MONACO_LANGUAGE } from '@/lib/monaco'
 import {
   examKey,
   FILE_NAMES,
@@ -33,7 +27,8 @@ import {
   useHandIn,
   useSecondsLeft,
 } from '@/lib/student'
-import { cn } from '@/lib/utils'
+
+const RuledEditor = lazy(() => import('@/components/paper/RuledEditor'))
 
 /** What a new answer starts from, in each language */
 const TEMPLATES: Record<Language, string> = {
@@ -47,20 +42,14 @@ const TEMPLATES: Record<Language, string> = {
 
 const template = (language: Language) => TEMPLATES[language]
 
-export function EditorPage({
-  exam,
-  live,
-}: {
-  exam: StudentExam
-  live: ReturnType<typeof useClock>
-}) {
+export function EditorPage({ exam, live }: { exam: StudentExam; live: ReturnType<typeof useClock> }) {
   const examId = exam.exam_id
   const user = useUser()
   const [start] = useState(() => startingAnswer(exam, user.id, template))
   const [language, setLanguage] = useState<Language>(start.language)
   const code = useRef(start.code)
-  const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
-  const [cursor, setCursor] = useState({ line: 1, column: 1 })
+  const [lines, setLines] = useState(() => countLines(start.code))
+  const editor = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
 
   const autosave = useAutosave(examId, user.id, start, exam.saved_at)
   const hints = useHints(examId)
@@ -81,12 +70,15 @@ export function EditorPage({
     // Save what was typed in the last seconds: the server waits 15 s before handing in. Then
     // look for the hand-in, in case the clock socket is down and can't say so.
     flush()
-    const timer = setInterval(
-      () => queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true }),
-      5000,
-    )
+    const timer = setInterval(() => queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true }), 5000)
     return () => clearInterval(timer)
   }, [timeUp, flush, queryClient, examId])
+
+  function edit(value: string) {
+    code.current = value
+    setLines(countLines(value))
+    autosave.change(language, value)
+  }
 
   function changeLanguage(next: Language) {
     // An untouched template follows the language; anything typed stays as it is
@@ -98,148 +90,114 @@ export function EditorPage({
     autosave.change(next, code.current)
   }
 
-  const onMount: OnMount = (instance) => {
-    editor.current = instance
-    instance.focus()
-    instance.onDidPaste((event) => {
-      const pasted = instance.getModel()?.getValueInRange(event.range) ?? ''
-      if (pasted.length > 0) hints.notePaste(pasted.length)
-    })
-    instance.onDidChangeCursorPosition((event) =>
-      setCursor({ line: event.position.lineNumber, column: event.position.column }),
-    )
-    instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () =>
-      runRef.current(),
-    )
-  }
-
   // Ctrl + Enter in the editor runs whatever the latest code and language are
   const runRef = useRef(() => {})
   useLayoutEffect(() => {
     runRef.current = () => sample.run()
   })
 
-  function submit() {
-    handIn.mutate(
-      { language, code: code.current },
-      { onSuccess: () => forgetDraft(user.id, examId) },
-    )
+  const onMount: OnMount = (instance, monaco) => {
+    editor.current = instance
+    instance.focus()
+    instance.onDidPaste((event) => {
+      const pasted = instance.getModel()?.getValueInRange(event.range) ?? ''
+      if (pasted.length > 0) hints.notePaste(pasted.length)
+    })
+    instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current())
   }
 
-  const progress =
-    secondsLeft === null ? 1 : Math.min(1, secondsLeft / (exam.duration_minutes * 60))
-  const low = secondsLeft !== null && secondsLeft <= 5 * 60
+  function submit() {
+    handIn.mutate({ language, code: code.current }, { onSuccess: () => forgetDraft(user.id, examId) })
+  }
+
+  const offline = !live.connected || autosave.state.kind === 'offline'
+  const sql = exam.languages.includes('sql')
 
   return (
-    <div className="flex h-svh min-h-[640px] flex-col">
-      <ExamHeader title={exam.title} seat={exam.seat} step={1}>
-        <SaveStatus state={autosave.state} />
-        <div className="flex h-[42px] items-center gap-2.5 rounded-lg bg-white pr-3.5 pl-2 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]">
-          <svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" className="-rotate-90">
-            <circle cx="18" cy="18" r="14" fill="none" stroke="rgb(0 0 0 / 0.07)" strokeWidth="4" />
-            <circle
-              cx="18"
-              cy="18"
-              r="14"
-              fill="none"
-              stroke={low ? '#ea580c' : '#1d1d1f'}
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray={87.96}
-              strokeDashoffset={87.96 * (1 - progress)}
-            />
-          </svg>
-          <div className="flex flex-col leading-[15px]">
-            <span
-              className={cn('mono text-base font-semibold', low ? 'text-flag' : 'text-ink')}
-              role="timer"
-              aria-label="Time left"
-            >
-              {secondsLeft === null ? '--:--' : countdown(secondsLeft)}
-            </span>
-            {deadline && <span className="text-cap text-tx3">ends {clockTime(deadline)}</span>}
-          </div>
-        </div>
+    <ExamFrame
+      exam={exam}
+      timeLeft={secondsLeft === null ? '--:--' : countdown(secondsLeft)}
+      action={
         <Button onClick={() => setConfirming(true)} disabled={timeUp || handIn.isPending}>
-          Hand in
-          <ArrowRight />
+          Hand in my answer
         </Button>
-      </ExamHeader>
+      }
+    >
+      {offline && (
+        <div className="mt-5">
+          <ErrorBanner title="Lost connection to the exam server.">
+            Keep writing. Your answer is saved on this computer and syncs when the network is back. The timer keeps
+            running.
+          </ErrorBanner>
+        </div>
+      )}
 
-      <div className="flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
-        {exam.question && (
-          <QuestionPanel question={exam.question} lastRun={sample.last} sql={exam.languages.includes('sql')} />
+      <main className="flex flex-1 flex-wrap items-start gap-x-12 gap-y-10 pt-9 pb-14">
+        {exam.question ? (
+          <QuestionColumn question={exam.question} sql={sql} />
+        ) : (
+          <section aria-label="Question" className="flex-[1_1_360px] lg:max-w-[470px]">
+            <p className="m-0 text-lg text-muted">The question couldn’t be loaded. Ask the invigilator.</p>
+          </section>
         )}
 
-        <Panel className="flex min-h-[480px] min-w-0 grow flex-col overflow-hidden">
-          <div className="flex h-[46px] shrink-0 items-end gap-0.5 border-b border-line bg-g2 px-2.5">
-            <span className="relative top-px flex h-9 items-center gap-2 rounded-t-md border-b border-white bg-white px-3.5 text-13 font-medium shadow-line">
-              <span className="size-2 rounded-[2px] bg-coding" />
-              {FILE_NAMES[language]}
-            </span>
-            <span className="ml-auto flex items-center gap-2 self-center">
-              <label htmlFor="language" className="sr-only">
-                Language
-              </label>
-              <select
-                id="language"
-                value={language}
-                onChange={(event) => changeLanguage(event.target.value as Language)}
-                className="h-8 cursor-pointer rounded-md bg-white px-2.5 text-13 font-medium shadow-[0_0_0_1px_#d2d2d7]"
-              >
-                {exam.languages.map((l) => (
-                  <option key={l} value={l}>
-                    {LANGUAGE_NAMES[l]}
-                  </option>
-                ))}
-              </select>
-              <Button
-                size="sm"
-                onClick={() => runRef.current()}
-                disabled={sample.running}
-                title="Run on the samples (Ctrl + Enter)"
-              >
-                {sample.running ? <Loader2 className="animate-spin" /> : <Play className="size-2.5 fill-current" />}
-                Run samples
-                <span className="mono text-cap opacity-60">⌃↵</span>
-              </Button>
-            </span>
-          </div>
-          <div className="min-h-0 grow">
-            <Editor
-              theme="labexam"
-              language={MONACO_LANGUAGE[language]}
-              defaultValue={start.code}
-              options={EDITOR_OPTIONS}
-              onMount={onMount}
-              onChange={(value) => {
-                code.current = value ?? ''
-                autosave.change(language, code.current)
-              }}
-              loading={<span className="text-13 text-tx3">Loading the editor…</span>}
-            />
-          </div>
-          <RunPanel
+        <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-9">
+          <AnswerSheet
+            fileName={FILE_NAMES[language]}
+            meta={`${LANGUAGE_NAMES[language]} · sandboxed`}
+            status={
+              <>
+                {lines} {lines === 1 ? 'line' : 'lines'} · <SaveStatus state={autosave.state} />
+              </>
+            }
+            actions={
+              <>
+                <Button onClick={() => runRef.current()} disabled={sample.running}>
+                  {sample.running ? 'Running…' : 'Run sample tests'}
+                </Button>
+                <span className="self-center font-mono text-13 text-muted">Ctrl + Enter</span>
+                <div className="flex-1" />
+                {exam.languages.length > 1 && (
+                  <SelectField
+                    label={<span className="sr-only">Language</span>}
+                    value={language}
+                    onChange={(event) => changeLanguage(event.target.value as Language)}
+                    wrapperClassName="gap-0"
+                    className="min-h-11 py-0 text-base"
+                  >
+                    {exam.languages.map((l) => (
+                      <option key={l} value={l}>
+                        {LANGUAGE_NAMES[l]}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+              </>
+            }
+          >
+            <Suspense fallback={<EditorLoading />}>
+              <RuledEditor
+                language={language}
+                defaultValue={start.code}
+                onChange={edit}
+                onMount={onMount}
+                label={`Your answer, ${FILE_NAMES[language]}`}
+              />
+            </Suspense>
+          </AnswerSheet>
+
+          <SampleResults
             run={sample.last}
-            runNumber={sample.count}
             ranAt={sample.ranAt}
             error={sample.error}
+            samples={exam.question?.samples.length ?? 0}
           />
-        </Panel>
-      </div>
 
-      <footer className="flex h-[30px] shrink-0 items-center gap-[18px] px-5 text-xs text-tx3">
-        <span className="flex items-center gap-1.5">
-          <span className={cn('size-[7px] rounded-full', live.connected ? 'bg-pass' : 'bg-fail')} />
-          {live.connected ? 'Connected to the lab server' : 'Reconnecting… keep typing, it saves locally'}
-        </span>
-        <span className="mono hidden sm:inline">
-          Ln {cursor.line}, Col {cursor.column}
-        </span>
-        <span className="ml-auto hidden text-right md:inline">
-          Pastes and leaving this window are noted for your teacher. They never change your marks.
-        </span>
-      </footer>
+          <p className="m-0 text-base text-muted">
+            Pastes and leaving this window are noted for your teacher as hints. They never change your marks.
+          </p>
+        </div>
+      </main>
 
       <HandInDialog
         open={confirming && !timeUp}
@@ -249,17 +207,20 @@ export function EditorPage({
         error={handIn.error?.message ?? null}
         lastRun={sample.last}
       />
-      {timeUp && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-white/70 backdrop-blur-sm">
-          <Panel className="flex max-w-sm flex-col items-center gap-3 p-8 text-center" role="alert">
-            <Loader2 className="size-6 animate-spin text-tx3" />
-            <h2 className="text-xl font-semibold tracking-tight">Time is up</h2>
-            <p className="text-sm text-tx2">
-              Your last saved code is being handed in for you. Your viva starts next.
-            </p>
-          </Panel>
-        </div>
-      )}
+      {timeUp && <TimeUp />}
+    </ExamFrame>
+  )
+}
+
+function countLines(text: string): number {
+  return text === '' ? 0 : text.replace(/\n$/, '').split('\n').length
+}
+
+function EditorLoading() {
+  return (
+    <div className="flex h-[528px] items-center justify-center gap-3 text-lg text-muted">
+      <Spinner />
+      Opening your paper…
     </div>
   )
 }
@@ -270,37 +231,23 @@ function SaveStatus({ state }: { state: SaveState }) {
     const timer = setInterval(() => setNow(Date.now()), 5000)
     return () => clearInterval(timer)
   }, [])
-  let text: string
-  let icon = <CloudCheck className="size-3.5 text-pass" />
   switch (state.kind) {
     case 'saved': {
       const seconds = Math.max(0, Math.round((now - state.at.getTime()) / 1000))
-      text = seconds < 5 ? 'Saved just now' : seconds < 60 ? `Saved ${seconds} s ago` : `Saved at ${clockTime(state.at)}`
-      break
+      return <>{seconds < 60 ? 'saved' : `saved ${clockTime(state.at)}`}</>
     }
     case 'saving':
-      text = 'Saving…'
-      break
+      return <>saving…</>
     case 'unsaved':
-      text = 'Saving soon'
-      icon = <CloudCheck className="size-3.5 text-tx3" />
-      break
+      return <>saving soon</>
     case 'offline':
-      text = 'Not saved to the server · kept on this laptop'
-      icon = <CloudOff className="size-3.5 text-flag" />
+      return <>kept on this laptop</>
   }
-  return (
-    <span className="hidden items-center gap-[7px] text-13 whitespace-nowrap text-tx3 md:flex" aria-live="polite">
-      {icon}
-      {text}
-    </span>
-  )
 }
 
 /** Runs on the samples: start one, then ask about it until it is done. */
 function useSampleRuns(examId: number, save: ReturnType<typeof useAutosave>['save']) {
   const [last, setLast] = useState<Run | null>(null)
-  const [count, setCount] = useState(0)
   const [ranAt, setRanAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
   const running = last !== null && (last.status === 'queued' || last.status === 'grading')
@@ -324,20 +271,17 @@ function useSampleRuns(examId: number, save: ReturnType<typeof useAutosave>['sav
     pending.current = true
     setError(null)
     try {
-      const started = await save((answer) =>
-        apiPost<SavedRun>(`/student/exams/${examId}/runs`, answer),
-      )
+      const started = await save((answer) => apiPost<SavedRun>(`/student/exams/${examId}/runs`, answer))
       setLast(started)
-      setCount((n) => n + 1)
       setRanAt(new Date())
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Can't reach the server to run your code.")
+      setError(caught instanceof ApiError ? caught.message : 'Can’t reach the server to run your code.')
     } finally {
       pending.current = false
     }
   }
 
-  return { last, count, ranAt, error, running, run }
+  return { last, ranAt, error, running, run }
 }
 
 function HandInDialog({
@@ -355,34 +299,47 @@ function HandInDialog({
   error: string | null
   lastRun: Run | null
 }) {
-  const unchecked = !lastRun || lastRun.status !== 'graded' || lastRun.passed !== lastRun.total
+  const allPassed = lastRun?.status === 'graded' && lastRun.passed === lastRun.total
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-white p-6 shadow-hero">
-          <Dialog.Title className="text-xl font-semibold tracking-tight">Hand in your code?</Dialog.Title>
-          <Dialog.Description className="text-sm text-tx2">
-            There is no second try: once handed in, you can't change it. Your code then runs on the
-            hidden tests, and the viva on it starts.
-          </Dialog.Description>
-          {unchecked && (
-            <p className="rounded-lg bg-flag-tint px-3.5 py-3 text-13 text-[#c2410c]">
-              Your code hasn't passed every sample yet. You can still hand it in.
-            </p>
-          )}
-          {error && <p className="text-13 text-fail">{error}</p>}
-          <div className="flex justify-end gap-2.5">
-            <Dialog.Close asChild>
-              <Button variant="light">Keep coding</Button>
-            </Dialog.Close>
-            <Button onClick={onConfirm} disabled={pending}>
-              {pending && <Loader2 className="animate-spin" />}
-              Hand in
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Hand in your answer?"
+      description="There is no second try: once it is handed in, you can’t change it. Your code then runs on the hidden tests, and your viva starts."
+      actions={
+        <>
+          <DialogClose asChild>
+            <Button variant="secondary">Keep writing</Button>
+          </DialogClose>
+          <Button onClick={onConfirm} disabled={pending}>
+            {pending ? 'Handing in…' : 'Hand in my answer'}
+          </Button>
+        </>
+      }
+    >
+      {!allPassed && (
+        <p className="m-0 border-l-[3px] border-ink bg-paper px-4 py-3 text-[17px]">
+          {lastRun ? 'Your code hasn’t passed every sample yet.' : 'You haven’t run the sample tests yet.'} You can
+          still hand it in.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-[17px] font-semibold">
+          Couldn’t hand in: {error}
+        </p>
+      )}
+    </Dialog>
+  )
+}
+
+function TimeUp() {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-paper/80 p-4">
+      <Card lift="hero" role="alert" className="flex max-w-md flex-col items-center gap-3.5 p-8 text-center">
+        <Spinner />
+        <h2 className="m-0 text-[28px] font-semibold">Time is up.</h2>
+        <p className="m-0 text-lg text-ink-2">Your last saved answer is being handed in for you. Your viva starts next.</p>
+      </Card>
+    </div>
   )
 }

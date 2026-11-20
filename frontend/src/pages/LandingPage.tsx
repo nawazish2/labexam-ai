@@ -1,271 +1,251 @@
-import { useState } from 'react'
+// The public front page (docs/design/screens/Landing.dc.html). Static: no data, no states.
+// It only claims what is built: the question types not built yet say so.
+
 import { Link } from 'react-router'
 
-import { Logo } from '@/components/Logo'
-import { QuestionPapers } from '@/components/QuestionPapers'
+import { Button, Card, Wordmark } from '@/components/paper'
 
-import './landing.css'
+const ARROW = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+    <path d="M4 12h15M13 6l6 6-6 6" />
+  </svg>
+)
 
-/** Versions by seat: `(3 * row + column + offset) mod 12`, as the exam assigns them. */
-const SEATS = [
-  ['10', '11', '12', '01', '02', '03'],
-  ['01', '02', '03', '04', '05', '06'],
-  ['04', '05', '06', '07', '08', '09'],
-  ['07', '08', '09', '10', '11', '12'],
-]
-
-/** Hover or tap a seat to see that the seats around it all have other versions. */
-function SeatPlan() {
-  const [seat, setSeat] = useState({ row: 2, column: 3 })
-  const name = `${'ABCD'[seat.row]}${seat.column + 1}`
-
-  return (
-    <>
-      <div className="board">FRONT OF THE LAB</div>
-      <div className="seats">
-        {SEATS.flatMap((versions, row) =>
-          versions.flatMap((version, column) => {
-            const near = Math.abs(row - seat.row) <= 1 && Math.abs(column - seat.column) <= 1
-            const chosen = row === seat.row && column === seat.column
-            const select = () => setSeat({ row, column })
-            const button = (
-              <button
-                key={`${row}-${column}`}
-                type="button"
-                className={chosen ? 'me' : near ? 'near' : undefined}
-                aria-pressed={chosen}
-                aria-label={`Seat ${'ABCD'[row]}${column + 1}, version ${version}`}
-                onPointerEnter={select}
-                onFocus={select}
-                onClick={select}
-              >
-                {version}
-              </button>
-            )
-            return column === 3 ? [<span key={`aisle-${row}`} />, button] : [button]
-          }),
-        )}
-      </div>
-      <p className="seat-note hand" aria-live="polite">
-        Seat {name} has version {SEATS[seat.row][seat.column]}. Every seat around it has another.
-      </p>
-    </>
-  )
-}
-
-const TESTS = [
-  { name: 'Single value', result: '2 ms' },
-  { name: 'All values equal', result: '2 ms' },
-  { name: 'Negative numbers', result: '3 ms' },
-  { name: 'Values near 10¹⁸', result: 'wrong answer', miss: true },
-  { name: '100 000 values', result: '41 ms' },
-]
+// Row B of a lab: seat 14 is "you". Each seat's variant follows the seating rule, so no
+// neighbour shares one (DESIGN.md, section 8: ((seat × 5 + 8) mod 12) + 1).
+const SEATS = [11, 12, 13, 14, 15, 16, 17, 18, 19].map((seat) => ({
+  seat,
+  variant: String(((seat * 5 + 8) % 12) + 1).padStart(2, '0'),
+}))
+const MY_SEAT = 14
+const MY_VARIANT = SEATS.find((s) => s.seat === MY_SEAT)?.variant
 
 const STEPS = [
-  ['Write the problem', 'One question and your own solution.'],
-  ['Approve the versions', 'Keep the 10 to 15 that pass their checks.'],
-  ['Run the exam', 'Watch every seat live and add time where needed.'],
-  ['Let the viva run', 'Each student answers about their own code.'],
-  ['Sign off the marks', 'Change any mark with a reason, then export.'],
+  {
+    title: 'Your own variant',
+    text: 'Every student gets a different version of the same question, and neighbouring seats never match.',
+  },
+  {
+    title: 'Checked automatically',
+    text: 'Hidden tests run on the work you hand in. Before that you only see the sample tests.',
+  },
+  {
+    title: 'A short spoken viva',
+    text: 'Three questions about the code you just handed in, so you show you understand it.',
+  },
+  {
+    title: 'The teacher decides',
+    text: 'The copy checker, AI detector and activity log are hints for the teacher, never automatic penalties.',
+  },
 ]
 
-/** The public home page: an exam paper marked in blue pen. Designed in Paper. */
+const TYPES: { name: string; check: string; labs: string; ready: boolean }[] = [
+  {
+    name: 'Code',
+    check: 'Hidden tests',
+    labs: 'C, C++, Java, Python · DSA, OOP, DAA, OS, Compiler Design, Graphics, Cryptography',
+    ready: true,
+  },
+  { name: 'SQL', check: 'Checked against hidden data', labs: 'DBMS lab', ready: true },
+  {
+    name: 'Network',
+    check: 'Client and server tested together',
+    labs: 'TCP/UDP sockets, CRC, Hamming code, sliding window, routing',
+    ready: false,
+  },
+  {
+    name: 'Notebook',
+    check: 'Scored on a hidden dataset',
+    labs: 'ML, Deep Learning, Data Science · accuracy above a threshold',
+    ready: false,
+  },
+  {
+    name: 'Hardware simulation',
+    check: 'Hidden testbench or emulator checks',
+    labs: 'Verilog, 8085 assembly, Octave for signals and DSP',
+    ready: false,
+  },
+  {
+    name: 'Upload + rubric',
+    check: 'AI suggests a mark, the teacher confirms',
+    labs: 'SRS and UML, Packet Tracer, Wireshark, Arduino, web development',
+    ready: false,
+  },
+]
+
+const FAIR = [
+  { label: 'Marks', text: 'The teacher confirms every final mark. Nothing is cut automatically.' },
+  { label: 'Hints', text: 'Copy matches, the AI detector and activity logs are shown as hints, with the reason next to each one.' },
+  { label: 'Viva', text: 'Students explain their own code. It checks understanding, not how fluently they speak.' },
+]
+
 export function LandingPage() {
   return (
-    <div className="lx">
-      <header className="nav band">
-        <Link className="brand" to="/">
-          <Logo />
-          LabExam AI
-        </Link>
-        <nav className="nav-links" aria-label="Sections">
-          <a className="quiet" href="#how">How it works</a>
-          <a className="quiet" href="#marks">Marks</a>
-          <a className="quiet" href="#teachers">For teachers</a>
-        </nav>
-        <div className="nav-end">
-          <Link className="quiet" to="/login">Sign in</Link>
-          <Link className="btn" to="/login">Start a practical</Link>
-        </div>
-      </header>
+    <div className="paper min-h-svh bg-paper font-serif text-ink antialiased">
+      <div className="mx-auto max-w-[1280px] px-5 sm:px-10">
+        <header className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b-[3px] border-double border-ink pt-[22px] pb-[18px]">
+          <Wordmark />
+          <div className="flex-[1_1_40px]" />
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <a href="#how" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline">
+              How it works
+            </a>
+            <a href="#types" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline">
+              Question types
+            </a>
+            <Button asChild>
+              <Link to="/login">Sign in</Link>
+            </Button>
+          </nav>
+        </header>
 
-      <main>
-        <section className="hero band">
-          <div className="hero-copy">
-            <span className="kick">Lab practicals · C++ · Java · Python</span>
-            <h1>
-              <span>Same exam.</span>
-              <span className="pen">A different question</span>
-              <span>at every seat.</span>
+        <section aria-label="Introduction" className="flex flex-wrap items-center gap-14 pt-14 pb-20 sm:pt-20 sm:pb-24">
+          <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-7">
+            <span className="paper-cap">For CS branches · lab practical exams</span>
+            <h1 className="m-0 text-[44px] leading-[1.04] font-medium tracking-[-0.03em] text-balance sm:text-[68px] sm:leading-[1.02]">
+              A lab practical where every seat gets <i>its own</i> question.
             </h1>
-            <p className="lede">
-              Each student gets their own version of the problem. Hidden tests mark the code, then a short voice viva
-              on that code shows who understands what they wrote.
+            <p className="m-0 max-w-[560px] text-[20px] leading-normal text-pretty sm:text-[22px]">
+              Each student gets a unique variant. Their code is checked on hidden tests, a short spoken viva asks
+              about what they wrote, and the teacher always makes the final call.
             </p>
-            <div className="actions">
-              <Link className="btn btn-lg" to="/login">Start a practical</Link>
-              <a className="under" href="#how">See how it works</a>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild>
+                <Link to="/login">Sign in to your lab {ARROW}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+                <a href="#how">See how it works</a>
+              </Button>
             </div>
           </div>
 
-          <QuestionPapers />
-        </section>
-
-        <section id="marks" className="marks band grey">
-          <span className="kick">Where the marks come from</span>
-          <div className="sum" role="img" aria-label="10 marks for hidden tests, plus 10 for the viva, plus 0 for hints, makes 20 marks">
-            <div><b>10</b><small>hidden tests on the code</small></div>
-            <i>+</i>
-            <div><b>10</b><small>voice viva on that code</small></div>
-            <i>+</i>
-            <div className="none"><b>0</b><small>hints, flags and guesses</small></div>
-            <i>=</i>
-            <div><b className="pen">20</b><small>marks, signed by the teacher</small></div>
-          </div>
-          <p>
-            Pastes, leaving the window, copy-check matches and the AI-code detector are shown to the teacher as hints.{' '}
-            <b>They never add or take away a mark</b>, and the teacher signs off every total.
-          </p>
-        </section>
-
-        <section id="how" className="how band">
-          <div className="how-head">
-            <div>
-              <span className="kick">How it works</span>
-              <h2 className="h2">Four parts.<br />All compulsory.</h2>
-            </div>
-            <p>Time: one lab period<br />Maximum marks: 20</p>
-          </div>
-
-          <article className="part">
-            <span className="part-n">Q.1</span>
-            <div className="part-copy">
-              <h3>A different question at every seat.</h3>
-              <p>
-                The teacher writes one problem and its solution. LabExam AI drafts 10 to 15 versions, each with its own
-                hidden tests, and checks every one against a solution. The teacher approves the pool.
-              </p>
-            </div>
-            <div className="part-art"><SeatPlan /></div>
-          </article>
-
-          <article className="part">
-            <span className="part-n">Q.2</span>
-            <div className="part-copy">
-              <h3>Hidden tests mark the code.</h3>
-              <p>
-                Students see only the samples. On hand-in the code runs in a locked sandbox against tests they never
-                saw, so a program that only fits the samples does not pass.
-              </p>
-            </div>
-            <div className="part-art">
-              <ul className="tests">
-                {TESTS.map((test) => (
-                  <li key={test.name} className={test.miss ? 'miss' : undefined}>
-                    {test.miss ? (
-                      <svg viewBox="0 0 22 16" fill="none" aria-label="Failed">
-                        <path d="M5 2l12 12M17 2L5 14" stroke="#86868b" strokeWidth="2.2" strokeLinecap="round" />
-                      </svg>
-                    ) : (
-                      <svg viewBox="0 0 30 22" fill="none" aria-label="Passed">
-                        <path d="M3 12l7 7L27 3" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )}
-                    {test.name}
-                    <span>{test.result}</span>
-                  </li>
-                ))}
+          <figure className="m-0 flex max-w-[520px] min-w-0 flex-[1_1_420px] flex-col gap-3.5">
+            <Card lift="hero">
+              <div className="flex justify-between gap-3 border-b-[1.5px] border-ink px-[18px] py-3">
+                <span className="font-mono text-sm font-semibold">Lab 3 · seating plan</span>
+                <span className="paper-cap">Row B</span>
+              </div>
+              <ul className="m-0 grid list-none grid-cols-3 gap-3.5 p-[22px]">
+                {SEATS.map(({ seat, variant }) => {
+                  const mine = seat === MY_SEAT
+                  return (
+                    <li
+                      key={seat}
+                      className={
+                        mine
+                          ? 'flex flex-col gap-1 border-[1.5px] border-ink bg-highlighter p-3'
+                          : 'flex flex-col gap-1 border border-rule p-3'
+                      }
+                    >
+                      <span className={mine ? 'paper-cap text-ink' : 'paper-cap'}>Seat {seat}</span>
+                      <span className={mine ? 'font-mono text-[22px] font-semibold' : 'font-mono text-[22px] font-medium'}>
+                        V{variant}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
-              <div className="foot-row">5 of the 10 hidden tests shown<span className="hand">9 / 10</span></div>
-            </div>
-          </article>
-
-          <article className="part">
-            <span className="part-n">Q.3</span>
-            <div className="part-copy">
-              <h3>A viva on the code they wrote.</h3>
-              <p>
-                Three spoken questions about the student’s own lines, about four minutes in all. Whoever wrote the code
-                can answer them. Flagged or not, everyone gets the same viva.
-              </p>
-            </div>
-            <div className="part-art viva">
-              <div className="code-line"><span>11</span>a.erase(unique(a.begin(), a.end()), a.end());</div>
-              <div className="turn">
-                <span>ASKED</span>
-                <p className="asked">Line 11 calls unique. What would break if you removed the sort above it?</p>
-              </div>
-              <div className="turn">
-                <span>SAID</span>
-                <p className="said">
-                  “unique only removes repeats that sit next to each other, so without the sort some duplicates would
-                  stay in.”
-                </p>
-              </div>
-              <div className="foot-row">
-                Suggested mark for question 2 of 3. The teacher decides.<span className="hand">2 / 2</span>
-              </div>
-            </div>
-          </article>
-
-          <article className="part">
-            <span className="part-n">Q.4</span>
-            <div className="part-copy">
-              <h3>The teacher signs every mark.</h3>
-              <p>
-                The copy checker and the AI-code detector point the teacher at answers worth a second look. They are
-                grey notes beside the marks, never part of them. Any mark can be changed, with a reason.
-              </p>
-            </div>
-            <div className="part-art sheet-marks">
-              <div className="sm-head">Simran Kaur<span>SEAT C4 · VERSION 07</span></div>
-              <div className="sm-row">Hidden tests<span>9 / 10</span></div>
-              <div className="sm-row">Viva, 3 questions<span>8.3 / 10</span></div>
-              <div className="sm-row sm-total">Total<span>17.3 / 20</span></div>
-              <div className="hints">
-                Hints, not marks
-                <span>Pasted once</span>
-                <span>Copy check 4%</span>
-                <span>Detector low</span>
-              </div>
-              <div className="sm-sign">Signed off by the teacher<span className="hand">R. Mehta</span></div>
-            </div>
-          </article>
+            </Card>
+            <figcaption className="text-[17px] text-muted italic">
+              Seat {MY_SEAT} has variant {MY_VARIANT}. None of its neighbours share it.
+            </figcaption>
+          </figure>
         </section>
 
-        <section id="teachers" className="teach band grey">
-          <span className="kick">For teachers</span>
-          <h2 className="h2">One practical, start to finish.</h2>
-          <ol className="steps">
-            {STEPS.map(([title, text], index) => (
-              <li key={title}>
-                <span>{`0${index + 1}`}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
+        <section id="how" aria-labelledby="how-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="how-h" title="How a practical runs" label="Four steps, about two hours" />
+          <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] border-t border-rule p-0">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="flex flex-col gap-3 border-b border-rule py-7 pr-7">
+                <span aria-hidden="true" className="text-[52px] leading-none font-medium italic">
+                  {['i', 'ii', 'iii', 'iv'][i]}.
+                </span>
+                <h3 className="m-0 text-2xl font-semibold">{step.title}</h3>
+                <p className="m-0 text-lg leading-[1.55] text-pretty">{step.text}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="cta band">
-          <h2>
-            <span>Set one paper.</span>
-            <span className="pen">Get a room of them.</span>
-          </h2>
-          <div className="actions">
-            <Link className="btn btn-lg" to="/login">Start a practical</Link>
-            <Link className="under" to="/login">Sign in as a student</Link>
-          </div>
+        <section id="types" aria-labelledby="types-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="types-h" title="Kinds of lab question" label="Code and SQL today, more to come" />
+          <Card lift="hero">
+            <ol className="m-0 list-none p-0">
+              {TYPES.map((type, i) => (
+                <li
+                  key={type.name}
+                  className="flex flex-wrap items-baseline gap-x-7 gap-y-2 border-b border-rule-soft px-[26px] py-[22px] last:border-b-0"
+                >
+                  <span className="w-7 flex-none font-mono text-sm font-semibold">0{i + 1}</span>
+                  <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
+                    <span className="flex flex-wrap items-baseline gap-x-3 text-[26px] font-semibold">
+                      {type.name}
+                      {!type.ready && <span className="paper-cap">Planned</span>}
+                    </span>
+                    <span className="text-[17px] text-muted italic">{type.check}</span>
+                  </div>
+                  <span className="min-w-0 flex-[2_1_340px] font-mono text-sm leading-[1.7]">{type.labs}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
         </section>
-      </main>
 
-      <footer className="foot band">
-        <span className="brand"><Logo className="size-6" /> LabExam AI</span>
-        <a className="quiet" href="#how">How it works</a>
-        <a className="quiet" href="#teachers">For teachers</a>
-        <Link className="quiet" to="/login">Sign in</Link>
-        <span className="foot-end">Hints never change marks. The teacher has the final say.</span>
-      </footer>
+        <section aria-labelledby="fair-h" className="flex flex-wrap gap-10 border-t-[1.5px] border-ink pt-16 pb-20">
+          <h2 id="fair-h" className="m-0 flex-[1_1_320px] text-[36px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[44px]">
+            Fair to students, <i>in the teacher’s hands.</i>
+          </h2>
+          <ul className="m-0 flex flex-[2_1_520px] list-none flex-col p-0">
+            {FAIR.map((item) => (
+              <li key={item.label} className="flex gap-[18px] border-t border-rule py-[18px] last:border-b">
+                <span className="paper-cap w-[90px] flex-none pt-[5px] text-ink">{item.label}</span>
+                <span className="text-xl leading-normal">{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-label="Branches" className="flex flex-wrap items-baseline gap-x-7 gap-y-3 border-t-[1.5px] border-ink py-10">
+          <span className="paper-cap">Built for</span>
+          <span className="flex-[1_1_600px] text-[22px] leading-[1.6]">
+            CSE · IT · AI &amp; ML · Data Science · Cyber Security · IoT · CS minor degrees
+          </span>
+        </section>
+
+        <Card lift="hero" className="mt-6 mb-[72px] flex flex-wrap items-center gap-x-10 gap-y-6 p-8 sm:p-14">
+          <div className="flex flex-[1_1_420px] flex-col gap-2.5">
+            <h2 className="m-0 text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">Ready for your practical?</h2>
+            <p className="m-0 text-[19px] leading-normal text-muted">
+              Students sign in with roll number and password. Teachers sign in with college email.
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/login">Sign in to your lab {ARROW}</Link>
+          </Button>
+        </Card>
+
+        <footer className="flex flex-wrap items-center gap-x-7 gap-y-3 border-t-[3px] border-double border-ink pt-[22px] pb-9">
+          <span className="text-xl font-semibold">
+            LabExam <i className="font-medium">AI</i>
+          </span>
+          <span className="paper-cap">Fair lab practicals</span>
+          <div className="flex-1" />
+          <Link to="/login" className="paper-focus font-mono text-sm font-semibold text-ink">
+            Sign in
+          </Link>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function SectionHead({ id, title, label }: { id: string; title: string; label: string }) {
+  return (
+    <div className="mb-10 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+      <h2 id={id} className="m-0 text-[36px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[44px]">
+        {title}
+      </h2>
+      <span className="paper-cap">{label}</span>
     </div>
   )
 }
