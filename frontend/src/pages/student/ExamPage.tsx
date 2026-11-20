@@ -45,8 +45,9 @@ export function ExamPage() {
   }
 
   const current = exam.data
-  // Phones can't sit an exam; a finished one is fine to look at
-  if (phone && current.state !== 'scored' && current.state !== 'finalised') return <UseLaptop exam={current} />
+  // Phones can't start an exam. Only before the start: once a paper is open, a window that
+  // narrows (or zooms in) mid-exam must not unmount the editor or the viva and lose typed work.
+  if (phone && current.state === 'not_started') return <UseLaptop exam={current} />
 
   switch (current.state) {
     case 'not_started':
