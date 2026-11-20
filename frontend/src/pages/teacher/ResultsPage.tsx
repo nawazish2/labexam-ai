@@ -1,230 +1,295 @@
-import { Check, Download } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+// Results (docs/design/screens/Results.dc.html): every student's suggested and final mark, the
+// ones that need the teacher first. A mark reaches the student only once the teacher confirms it;
+// "Confirm all ready" confirms every student whose tests and viva are both marked.
+
+import { useState } from 'react'
 import { Link } from 'react-router'
 
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Pill } from '@/components/Pill'
-import { Panel } from '@/components/Surface'
-import { PageTitle, PhasePill, SearchBox, Tile } from '@/components/teacher/Bits'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
-import { HOME } from '@/lib/auth'
-import { clockTime, dayMonth, marks } from '@/lib/format'
 import {
-  bySeat,
-  type Exam,
-  hintChips,
-  LOOKS,
-  needsWhat,
-  type Seat,
-  type SeatLook,
-  seatLook,
-  useSignOffAll,
-  version,
-} from '@/lib/teacher'
-import { cn } from '@/lib/utils'
+  Button,
+  Chip,
+  ChipGroup,
+  Dialog,
+  DialogClose,
+  Pager,
+  StatePanel,
+  StatRow,
+  Table,
+  Td,
+  TextField,
+  Th,
+} from '@/components/paper'
+import { RedPen } from '@/components/paper/Marks'
+import { ExamHeading, TeacherPage } from '@/components/teacher/Paper'
+import { HOME } from '@/lib/auth'
 import { useExamContext } from '@/lib/examContext'
-import { ExamTabs } from '@/pages/teacher/ExamRoute'
+import { clockTime, dayMonth, marks } from '@/lib/format'
+import { bySeat, type Exam, LOOKS, needsWhat, type Seat, seatLook, useSignOffAll, version } from '@/lib/teacher'
 
-// Who needs a look first: unscored answers, then marks to sign off, then everyone else
-const ORDER: SeatLook[] = ['needs_you', 'ready', 'viva', 'tests', 'coding', 'signed_off', 'not_started']
+const PAGE_SIZE = 12
+
+type Filter = 'all' | 'needs_you' | 'ready' | 'confirmed' | 'absent'
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'needs_you', label: 'Needs you' },
+  { key: 'ready', label: 'Ready' },
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'absent', label: 'Absent' },
+]
+
+function inFilter(seat: Seat, filter: Filter): boolean {
+  const look = seatLook(seat)
+  switch (filter) {
+    case 'all':
+      return true
+    case 'needs_you':
+      return look === 'needs_you'
+    case 'ready':
+      return look === 'ready'
+    case 'confirmed':
+      return look === 'signed_off'
+    case 'absent':
+      return look === 'not_started'
+  }
+}
+
+// Who needs a look first: unscored answers, then marks to confirm, then everyone else
+const ORDER = ['needs_you', 'ready', 'viva', 'tests', 'coding', 'signed_off', 'not_started']
 
 export function ResultsPage() {
   const { exam, phase } = useExamContext()
+  const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const signOffAll = useSignOffAll(exam.id)
 
-  const seats = exam.sessions
-    .map((seat) => ({ seat, look: seatLook(seat) }))
-    .sort((a, b) => ORDER.indexOf(a.look) - ORDER.indexOf(b.look) || bySeat(a.seat, b.seat))
-  const count = (look: SeatLook) => seats.filter((item) => item.look === look).length
-  const ready = seats.filter((item) => item.look === 'ready').map((item) => item.seat.id)
+  const seats = [...exam.sessions].sort(
+    (a, b) => ORDER.indexOf(seatLook(a)) - ORDER.indexOf(seatLook(b)) || bySeat(a, b),
+  )
+  const count = (key: Filter) => seats.filter((seat) => inFilter(seat, key)).length
+  const ready = seats.filter((seat) => seatLook(seat) === 'ready').map((seat) => seat.id)
   const needle = search.trim().toLowerCase()
   const shown = seats.filter(
-    ({ seat }) =>
-      !needle ||
-      seat.name.toLowerCase().includes(needle) ||
-      (seat.roll_no ?? '').toLowerCase().includes(needle) ||
-      seat.seat.toLowerCase() === needle,
+    (seat) =>
+      inFilter(seat, filter) &&
+      (!needle ||
+        seat.name.toLowerCase().includes(needle) ||
+        (seat.roll_no ?? '').toLowerCase().includes(needle) ||
+        seat.seat.toLowerCase() === needle),
   )
-  // A student who never sat the exam isn't part of the class average (nor of the Exams list's)
-  const sat = seats.filter((item) => item.look !== 'not_started')
-  const totals = sat
-    .map(({ seat }) => seat.marks.final ?? seat.marks.total)
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
+  const current = Math.min(page, pages - 1)
+
+  // The class average counts only students whose tests and viva are both marked
+  const totals = seats
+    .filter((seat) => seat.state === 'scored' || seat.state === 'finalised')
+    .map((seat) => seat.marks.final ?? seat.marks.total)
     .filter((total): total is number => total !== null)
-  const average = (values: (number | null)[]) => {
-    const known = values.filter((value): value is number => value !== null)
-    return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null
-  }
-  const classAverage = average(totals)
+  const average = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : null
+  const present = seats.length - count('absent')
   const outOf = exam.test_marks + exam.viva_marks
 
-  const sub =
-    phase === 'live'
-      ? `Running now · ${exam.sessions.length} students · ${exam.problem_title}`
-      : `${exam.ends_at ? `Ended ${dayMonth(exam.ends_at)} ${clockTime(exam.ends_at)} · ` : ''}${exam.sessions.length} students · ${exam.problem_title}`
+  function pick(next: Filter) {
+    setFilter(next)
+    setPage(0)
+  }
 
   return (
-    <TeacherShell>
-      <PageTitle
-        crumbs={[{ to: `${HOME.teacher}/exams`, label: 'Exams' }, { label: exam.title }]}
-        title={exam.title}
-        pill={<PhasePill phase={phase} />}
-        sub={sub}
+    <TeacherPage>
+      <ExamHeading
+        label="Results"
+        facts={[
+          phase === 'live' ? 'Running now' : exam.ends_at && `Ended ${dayMonth(exam.ends_at)} ${clockTime(exam.ends_at)}`,
+          `${seats.length} students`,
+          exam.problem_title,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
-            <Button variant="light" onClick={() => downloadCsv(exam)} disabled={!seats.length}>
-              <Download />
+            <Button variant="secondary" onClick={() => downloadCsv(exam)} disabled={!seats.length}>
               Export CSV
             </Button>
             <Button onClick={() => setConfirming(true)} disabled={!ready.length}>
-              <Check />
-              {ready.length ? `Sign off ${ready.length} ready` : 'Nothing to sign off'}
+              {ready.length ? `Confirm ${ready.length} ready` : 'Nothing ready to confirm'}
             </Button>
           </>
         }
       />
-      <ExamTabs />
 
-      <section aria-label="Marking" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Need your score" dot="bg-flag" value={count('needs_you')} sub="with answers the model couldn’t score" />
-        <Tile label="Ready to sign off" dot="bg-ink" value={count('ready')} sub="tests and viva both marked" />
-        <Tile label="Signed off" dot="bg-pass" value={count('signed_off')} sub="students can see these marks" />
-        <Tile
-          label="Class average"
-          value={classAverage !== null ? marks(Math.round(classAverage * 10) / 10) : '–'}
-          out={`/ ${outOf}`}
-          sub={
-            classAverage !== null
-              ? `tests ${marks(Math.round((average(sat.map((s) => s.seat.marks.tests)) ?? 0) * 10) / 10)} · viva ${marks(Math.round((average(sat.map((s) => s.seat.marks.viva)) ?? 0) * 10) / 10)}`
-              : 'once marks are in'
-          }
-        >
-          <Spread totals={totals} outOf={outOf} />
-        </Tile>
-      </section>
+      {seats.length === 0 ? (
+        <StatePanel kind="empty" title="No students on this exam." />
+      ) : (
+        <div className="flex flex-col gap-8 pb-14">
+          <StatRow
+            stats={[
+              { label: 'Confirmed', value: count('confirmed'), suffix: `/ ${present}` },
+              { label: 'Waiting for you', value: count('needs_you') + count('ready'), flag: count('needs_you') > 0 },
+              { label: 'Absent', value: count('absent') },
+              {
+                label: 'Class average',
+                value: average === null ? '–' : marks(Math.round(average * 10) / 10),
+                suffix: `/ ${outOf}`,
+              },
+            ]}
+          />
 
-      <Panel aria-label="Students">
-        <div className="flex flex-wrap items-center gap-3 px-[22px] pt-[18px] pb-3.5">
-          <h2 className="text-lg font-semibold tracking-tight">Students</h2>
-          <span className="text-13 text-tx3">needs a look first</span>
-          <SearchBox value={search} onChange={setSearch} placeholder="Find a student" className="ml-auto w-full sm:w-[240px]" />
-        </div>
-        {seats.length === 0 ? (
-          <p className="px-[22px] pb-6 text-sm text-tx3">No students are seated in this exam.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-y border-line text-left text-xs font-semibold whitespace-nowrap text-tx3">
-                  <th className="py-2.5 pr-3.5 pl-[22px]">Seat</th>
-                  <th className="px-3.5">Student</th>
-                  <th className="px-3.5">Version</th>
-                  <th className="px-3.5">Tests /{exam.test_marks}</th>
-                  {exam.viva_marks > 0 && <th className="px-3.5">Viva /{exam.viva_marks}</th>}
-                  <th className="px-3.5">Total /{outOf}</th>
-                  <th className="px-3.5">Status</th>
-                  <th className="px-3.5">Hints · never change marks</th>
-                  <th className="pr-[22px]" />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map(({ seat, look }) => (
-                  <Row key={seat.id} seat={seat} look={look} exam={exam} />
+          <section aria-label="Students" className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              <ChipGroup label="Show students">
+                {FILTERS.map((f) => (
+                  <Chip key={f.key} label={f.label} count={count(f.key)} selected={filter === f.key} onClick={() => pick(f.key)} />
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="border-t border-line px-[22px] py-3.5 text-13 text-tx3">
-          Showing {shown.length} of {seats.length}
-        </p>
-      </Panel>
+              </ChipGroup>
+              <div className="flex-1" />
+              <TextField
+                label="Find"
+                type="search"
+                placeholder="Name, roll no. or seat"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(0)
+                }}
+                wrapperClassName="w-full sm:w-[260px]"
+                className="min-h-11 text-base"
+              />
+            </div>
+            {shown.length === 0 ? (
+              <StatePanel
+                kind="empty"
+                title="No students match."
+                className="py-16"
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearch('')
+                      pick('all')
+                    }}
+                  >
+                    Clear search and filter
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <Table label="Marks">
+                  <thead>
+                    <tr>
+                      <Th>Roll no.</Th>
+                      <Th>Student</Th>
+                      <Th>Seat</Th>
+                      <Th className="text-right">Tests / {exam.test_marks}</Th>
+                      {exam.viva_marks > 0 && <Th className="text-right">Viva / {exam.viva_marks}</Th>}
+                      <Th className="text-right">Suggested / {outOf}</Th>
+                      <Th className="text-right">Final / {outOf}</Th>
+                      <Th>Status</Th>
+                      <Th>
+                        <span className="sr-only">Action</span>
+                      </Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map((seat) => (
+                      <Row key={seat.id} seat={seat} exam={exam} />
+                    ))}
+                  </tbody>
+                </Table>
+                <Pager page={current} pageSize={PAGE_SIZE} total={shown.length} onPage={setPage} />
+              </>
+            )}
+            <p className="m-0 text-base text-muted">
+              Suggested marks come from the hidden tests and the viva. A student sees their mark only after you confirm it.
+            </p>
+          </section>
+        </div>
+      )}
 
-      <ConfirmDialog
+      <Dialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Sign off ${ready.length} ${ready.length === 1 ? 'student' : 'students'}?`}
-        confirm="Sign off"
-        pending={signOffAll.isPending}
-        error={signOffAll.error?.message}
-        onConfirm={() => signOffAll.mutate(ready, { onSuccess: () => setConfirming(false) })}
+        title={`Confirm ${ready.length} ${ready.length === 1 ? 'mark' : 'marks'}?`}
+        description="Each suggested mark becomes final, and those students can see it with their viva feedback. You can reopen a student later; that is logged with a reason."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">Cancel</Button>
+            </DialogClose>
+            <Button
+              disabled={signOffAll.isPending}
+              onClick={() => signOffAll.mutate(ready, { onSuccess: () => setConfirming(false) })}
+            >
+              {signOffAll.isPending ? 'Confirming…' : 'Confirm'}
+            </Button>
+          </>
+        }
       >
-        <p>
-          Their marks become final and they can see them, with the viva feedback. You can reopen a
-          student later; that is logged with a reason.
-        </p>
-      </ConfirmDialog>
-    </TeacherShell>
+        {signOffAll.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {signOffAll.error.message}
+          </p>
+        )}
+      </Dialog>
+    </TeacherPage>
   )
 }
 
-function Row({ seat, look, exam }: { seat: Seat; look: SeatLook; exam: Exam }) {
-  const total = seat.marks.final ?? seat.marks.total
+function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
+  const look = seatLook(seat)
   const to = `${HOME.teacher}/exams/${exam.id}/results/${seat.id}`
+  const num = (value: number | null) => (value === null ? '–' : marks(value))
+  // Marks mean something once there is an answer (tests) or a finished viva (viva and total)
+  const scored = seat.state === 'scored' || seat.state === 'finalised'
   const status =
     look === 'needs_you'
       ? needsWhat(seat)
-      : look === 'not_started' && exam.status === 'ended'
-        ? "Didn't sit"
-        : LOOKS[look].name
-  const action =
-    look === 'needs_you' ? 'Score' : look === 'ready' ? 'Review' : look === 'signed_off' ? 'View' : 'Open'
-  const num = (value: number | null) => (value === null ? '–' : marks(value))
+      : look === 'not_started'
+        ? exam.status === 'ended'
+          ? 'Absent'
+          : 'Not started'
+        : look === 'signed_off'
+          ? 'Confirmed'
+          : look === 'ready'
+            ? 'Ready to confirm'
+            : look === 'coding'
+              ? 'Writing'
+              : LOOKS[look].name
+  const action = look === 'needs_you' ? 'Mark' : look === 'ready' ? 'Review' : 'Open'
   return (
-    <tr className="border-b border-line last:border-0">
-      <td className="mono py-3 pr-3.5 pl-[22px] text-13 text-tx2">{seat.seat}</td>
-      <td className="px-3.5">
-        <Link to={to} className="font-semibold whitespace-nowrap hover:underline">
+    <tr>
+      <Td mono>{seat.roll_no ?? '—'}</Td>
+      <Td>
+        <Link to={to} className="block max-w-[240px] truncate font-medium" title={seat.name}>
           {seat.name}
         </Link>
-        <span className="mono block text-xs text-tx3">{seat.roll_no}</span>
-      </td>
-      <td className="mono px-3.5 text-13">{version(seat.variant_number)}</td>
-      <td className="px-3.5 font-semibold tabular-nums">{num(seat.marks.tests)}</td>
-      {exam.viva_marks > 0 && <td className="px-3.5 font-semibold tabular-nums">{num(seat.marks.viva)}</td>}
-      <td className="px-3.5 font-semibold tabular-nums">{num(total)}</td>
-      <td className="px-3.5">
-        <Pill tone={LOOKS[look].tone}>{status}</Pill>
-      </td>
-      <td className="px-3.5">
-        <span className="flex flex-wrap gap-1.5">
-          {hintChips(seat).map((chip) => (
-            <HintChip key={chip}>{chip}</HintChip>
-          ))}
-          {!hintChips(seat).length && <span className="text-tx3">–</span>}
-        </span>
-      </td>
-      <td className="py-2.5 pr-[22px] text-right">
-        <Button variant={action === 'Score' ? 'default' : 'light'} size="sm" asChild>
+      </Td>
+      <Td mono>
+        {seat.seat} · {version(seat.variant_number)}
+      </Td>
+      <Td mono className="text-right">
+        {seat.answer ? num(seat.marks.tests) : '–'}
+      </Td>
+      {exam.viva_marks > 0 && (
+        <Td mono className="text-right">
+          {scored ? num(seat.marks.viva) : '–'}
+        </Td>
+      )}
+      <Td mono className="text-right">
+        {scored ? num(seat.marks.total) : '–'}
+      </Td>
+      <Td className="text-right">
+        {seat.marks.final !== null ? <RedPen size={24}>{marks(seat.marks.final)}</RedPen> : <span className="text-faint">–</span>}
+      </Td>
+      <Td className={look === 'needs_you' ? 'font-semibold' : undefined}>{status}</Td>
+      <Td className="text-right">
+        <Button asChild variant={action === 'Mark' ? 'primary' : 'text'} size="sm">
           <Link to={to}>{action}</Link>
         </Button>
-      </td>
+      </Td>
     </tr>
-  )
-}
-
-function HintChip({ children }: { children: ReactNode }) {
-  return <span className="inline-flex h-[22px] items-center rounded-full bg-g1 px-2 text-xs text-tx2">{children}</span>
-}
-
-/** How the totals spread, as ten little bars from 0 to full marks. */
-function Spread({ totals, outOf }: { totals: number[]; outOf: number }) {
-  if (totals.length < 2) return null
-  const bins = Array.from({ length: 10 }, () => 0)
-  for (const total of totals) bins[Math.min(9, Math.floor((total / outOf) * 10))] += 1
-  const top = Math.max(...bins)
-  return (
-    <span aria-hidden="true" className="flex h-10 items-end gap-[3px]">
-      {bins.map((n, i) => (
-        <span
-          key={i}
-          className={cn('w-1.5 rounded-[2px]', n === top ? 'bg-ink' : 'bg-line2')}
-          style={{ height: `${Math.max(8, (n / top) * 100)}%` }}
-        />
-      ))}
-    </span>
   )
 }
 

@@ -483,7 +483,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
             End viva now
           </Button>
         ) : (
-          <Button variant="pen" size="lg" disabled={!canSign} onClick={() => setDialog('sign')}>
+          <Button size="lg" disabled={!canSign} onClick={() => setDialog('sign')}>
             Confirm {num(m.total)} / {m.out_of}
           </Button>
         )}
