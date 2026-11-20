@@ -41,7 +41,7 @@ Object.assign(globalThis, {
 })
 // Monaco's workers do not participate in the editor/query state tested here.
 mock.module('../src/lib/monaco', () => ({
-  EDITOR_OPTIONS: {}, MONACO_LANGUAGE: { python: 'python' }, monaco: {},
+  EDITOR_OPTIONS: {}, MONACO_LANGUAGE: { python: 'python' }, monaco: { editor: { defineTheme: () => {} } },
 }))
 mock.module('@monaco-editor/react', () => ({
   default: (props: { defaultValue: string }) => <div data-editor>{props.defaultValue}</div>,
@@ -182,7 +182,7 @@ test('new login cancels old requests and never opens the previous student code',
   })
   expect(container.querySelector('[data-editor]')?.textContent).toBe('student B own code')
   await act(async () => {
-    Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Run samples'))!.click()
+    Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Run sample tests'))!.click()
     await new Promise((resolve) => setTimeout(resolve, 20))
   })
   expect(runBody?.code).toBe('student B own code')

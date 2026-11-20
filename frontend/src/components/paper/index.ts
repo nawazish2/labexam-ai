@@ -4,6 +4,7 @@
 export { Button, Chip, ChipGroup } from '@/components/paper/Button'
 export { AnswerSheet, HighlightedCode } from '@/components/paper/Code'
 export { CandidateStrip, ExamMasthead, RollBoxes } from '@/components/paper/Exam'
+export { Dialog, DialogClose } from '@/components/paper/Dialog'
 export { Checkbox, SelectField, TextAreaField, TextField } from '@/components/paper/Field'
 export { HeaderUser, Nav, Page, PageHeader, PageTitle, Wordmark } from '@/components/paper/Layout'
 export { type NavItem, STUDENT_NAV, TEACHER_NAV } from '@/components/paper/nav'
