@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Network answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · Network</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">1:22:40</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">Computer Networks Lab</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2323541"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">3</span><span class="box">5</span><span class="box">4</span><span class="box">1</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 5 / 14</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up the sandbox network.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 09</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Reverse-echo chat over TCP</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Write a TCP <b>server</b> on port 5050 that replies to every line with the same line reversed. Write a <b>client</b> that sends three lines, prints each reply, then sends <span class="mono" style="font-size:16px">bye</span> and closes.</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Example</span>
+<div class="mono" style="font-size:14px;line-height:1.9"><div>client → hello lab</div><div>server → bal olleh</div></div>
+</div><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">How it’s checked</span>
+<p style="margin:0;font-size:17px;line-height:1.55">Both programs run together in a sandbox network. The sample test uses the lines above; the hidden tests send other lines, empty lines and many clients.</p>
+</div>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div role="tablist" aria-label="Files" style="display:flex;flex-wrap:wrap;align-items:stretch;border-bottom:1.5px solid #1D1B16">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" class="tab" style="background:{{t.bg}};color:{{t.fg}}">{{t.name}}</button>
+</sc-for>
+<div style="flex:1"></div>
+<span class="cap" style="align-self:center;padding:0 18px">Python 3.11</span>
+</div>
+<div class="ruled" style="display:flex">
+<div class="gut" aria-hidden="true"><sc-for list="{{lines}}" as="l" hint-placeholder-count="12"><div style="padding-right:10px">{{l.n}}</div></sc-for></div>
+<div style="flex:1;min-width:0"><label for="net" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">{{file}}</label>
+<textarea id="net" class="code" spellcheck="false" rows="{{lineCount}}" value="{{code}}" onChange="{{onCode}}"></textarea></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 18px;border-top:1.5px solid #1D1B16">
+<button type="button" class="btn" onClick="{{run}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="#FBF8F1"><path d="M6 3l15 9-15 9z"/></svg>{{runLabel}}</button>
+<span style="align-self:center;font-size:16px;color:#5E584C">Starts the server, then the client.</span>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;border-bottom:1px solid #1D1B16;padding-bottom:10px">
+<h2 style="margin:0;font-size:24px;font-weight:600">Sample test log</h2>
+<span class="cap">{{logStatus}}</span>
+</div>
+<div role="log" aria-live="polite" style="border:1px solid #CFC5B0;background:#FBF8F1;padding:12px 16px;min-height:200px;box-sizing:border-box">
+<sc-for list="{{log}}" as="g" hint-placeholder-count="8">
+<div style="display:flex;gap:14px;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:24px;white-space:pre-wrap">
+<span style="color:#8A8272;width:52px;flex:none">{{g.t}}</span><span style="width:60px;flex:none;font-weight:600">{{g.who}}</span><span style="min-width:0">{{g.msg}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props);
+this.files = {
+'server.py': "import socket\n\nsrv = socket.socket()\nsrv.bind((\"0.0.0.0\", 5050))\nsrv.listen()\nconn, addr = srv.accept()\nwhile True:\n    line = conn.recv(1024).decode().strip()\n    if line == \"bye\":\n        break\n    conn.sendall((line[::-1] + \"\\n\").encode())\nconn.close()",
+'client.py': "import socket\n\nc = socket.create_connection((\"localhost\", 5050))\nfor msg in [\"hello lab\", \"tcp works\", \"seat 14\"]:\n    c.sendall((msg + \"\\n\").encode())\n    print(c.recv(1024).decode().strip())\nc.sendall(b\"bye\\n\")\nc.close()"
+};
+this.full = [
+{ t: '00.00', who: 'server', msg: 'listening on 0.0.0.0:5050' },
+{ t: '00.12', who: 'client', msg: 'connected to localhost:5050' },
+{ t: '00.13', who: 'client', msg: '→ hello lab' },
+{ t: '00.14', who: 'server', msg: '→ bal olleh' },
+{ t: '00.15', who: 'client', msg: '→ tcp works' },
+{ t: '00.16', who: 'server', msg: '→ skrow pct' },
+{ t: '00.17', who: 'client', msg: '→ seat 14' },
+{ t: '00.18', who: 'server', msg: '→ 41 taes' },
+{ t: '00.19', who: 'check', msg: 'sample test passed · 3 of 3 replies correct' }
+];
+this.state = { tab: 'server.py', code: Object.assign({}, this.files), shown: 9 }; }
+componentWillUnmount() { clearInterval(this.t); }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var code = s.code[s.tab];
+var lines = code.split('\n').map(function (_, i) { return { n: i + 1 }; });
+var running = s.shown < this.full.length;
+return Object.assign(S, {
+file: s.tab, code: code, lines: lines, lineCount: lines.length,
+tabs: ['server.py', 'client.py'].map(function (n) { var on = n === s.tab; return { name: n, on: on, bg: on ? '#1D1B16' : 'transparent', fg: on ? '#FBF8F1' : '#1D1B16', pick: function () { self.setState({ tab: n }); } }; }),
+log: this.full.slice(0, s.shown), logStatus: running ? 'Running…' : 'Passed · 0.19 s',
+runLabel: running ? 'Running…' : 'Run sample test',
+onCode: function (e) { var c = Object.assign({}, self.state.code); c[self.state.tab] = e.target.value; self.setState({ code: c }); },
+run: function () { if (running) return; clearInterval(self.t); self.setState({ shown: 0 }); self.t = setInterval(function () { if (self.state.shown >= self.full.length) { clearInterval(self.t); return; } self.setState({ shown: self.state.shown + 1 }); }, 350); }
+}); }
+}
+</script>
+</body>
+</html>

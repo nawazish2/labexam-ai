@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:52px;padding:0 22px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box}
+.field{width:100%;box-sizing:border-box;min-height:52px;padding:0 16px;border:1.5px solid #1D1B16;border-radius:2px;background:#FFFDF8;font:20px Newsreader,Georgia,serif;color:#1D1B16}
+.field:focus-visible{outline:3px solid #1F3A93;outline-offset:1px}
+.mono{font-family:'IBM Plex Mono',monospace;font-size:20px;letter-spacing:0.3em}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.06em}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:16px;height:16px;border:2px solid #FBF8F1;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<a href="Landing.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<div style="flex:1 1 40px"></div>
+<a href="Landing.dc.html" style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center">Back to home</a>
+</header>
+
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:56px;align-items:center;justify-content:center;padding:56px 0">
+
+<div style="flex:1 1 380px;max-width:460px;display:flex;flex-direction:column;gap:18px">
+<span class="cap">Sign in</span>
+<h1 style="margin:0;font-size:56px;line-height:1.04;font-weight:500;letter-spacing:-0.03em;text-wrap:balance">Take your seat.</h1>
+<p style="margin:0;font-size:20px;line-height:1.55;color:#33302A;text-wrap:pretty">Students use the roll number and password your teacher handed out. Teachers use their college email.</p>
+</div>
+
+<section aria-label="Sign in form" style="flex:1 1 440px;max-width:520px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:8px 8px 0 #1D1B16">
+<div role="tablist" aria-label="I am a" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1.5px solid #1D1B16">
+<button type="button" role="tab" aria-selected="{{isStudent}}" onClick="{{pickStudent}}" class="btn" style="min-height:56px;border:none;border-right:1.5px solid #1D1B16;background:{{studentBg}};color:{{studentFg}}">Student</button>
+<button type="button" role="tab" aria-selected="{{isTeacher}}" onClick="{{pickTeacher}}" class="btn" style="min-height:56px;border:none;background:{{teacherBg}};color:{{teacherFg}}">Teacher</button>
+</div>
+
+<sc-if value="{{success}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display:flex;flex-direction:column;gap:16px;padding:32px">
+<span style="font-size:26px;font-weight:600">{{welcome}}</span>
+<a href="{{nextHref}}" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Continue</a>
+</div>
+</sc-if>
+<sc-if value="{{notSuccess}}" hint-placeholder-val="{{true}}">
+<form onSubmit="{{submit}}" style="display:flex;flex-direction:column;gap:22px;padding:32px">
+
+<sc-if value="{{showError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1.5px solid #B3261E;background:#FFFDF8">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#B3261E" stroke-width="2.2" stroke-linecap="square" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16v1"/></svg>
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:18px;font-weight:600;color:#B3261E">{{errorTitle}}</span>
+<span style="font-size:17px;line-height:1.45">{{errorBody}}</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isStudent}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:8px">
+<label for="roll" class="lbl">Roll number</label>
+<input id="roll" class="field mono" inputmode="numeric" maxlength="7" autocomplete="username" placeholder="2323541" value="{{roll}}" onChange="{{onRoll}}" aria-describedby="roll-help">
+<span id="roll-help" style="font-size:15px;color:#5E584C">7 digits, as on your admit card.</span>
+</div>
+</sc-if>
+<sc-if value="{{isTeacher}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:8px">
+<label for="email" class="lbl">College email</label>
+<input id="email" class="field" type="email" autocomplete="username" placeholder="name@college.ac.in" value="{{email}}" onChange="{{onEmail}}">
+</div>
+</sc-if>
+
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+<label for="pw" class="lbl">Password</label>
+<sc-if value="{{isTeacher}}" hint-placeholder-val="{{false}}"><a href="#" style="font-family:'IBM Plex Mono',monospace;font-size:13px">Forgot password?</a></sc-if>
+</div>
+<input id="pw" class="field" type="password" autocomplete="current-password" value="{{pw}}" onChange="{{onPw}}">
+<sc-if value="{{isStudent}}" hint-placeholder-val="{{true}}"><span style="font-size:15px;color:#5E584C">Lost it? Ask your teacher to print a new one.</span></sc-if>
+</div>
+
+<button type="submit" class="btn" disabled="{{cantSubmit}}" style="width:100%;background:{{submitBg}};color:#FBF8F1;border:1.5px solid {{submitBg}}">
+<sc-if value="{{loading}}" hint-placeholder-val="{{false}}"><span class="spin" aria-hidden="true"></span>Signing in…</sc-if>
+<sc-if value="{{notLoading}}" hint-placeholder-val="{{true}}">Sign in</sc-if>
+</button>
+<sc-if value="{{cantSubmitIdle}}" hint-placeholder-val="{{true}}"><span style="font-size:15px;color:#5E584C;text-align:center;margin-top:-10px">{{emptyHint}}</span></sc-if>
+</form>
+</sc-if></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["filled","empty","loading","error","offline"],"default":"filled","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { who: 'student', roll: null, email: null, pw: null, live: null };
+}
+renderVals() {
+var self = this, s = this.state;
+var preset = s.live || this.props.state || 'filled';
+var filled = preset !== 'empty';
+var roll = s.roll != null ? s.roll : (filled ? '2323541' : '');
+var email = s.email != null ? s.email : (filled ? 'r.malhotra@college.ac.in' : '');
+var pw = s.pw != null ? s.pw : (filled ? 'xxxxxxxx' : '');
+var student = s.who === 'student';
+var idOk = student ? /^\d{7}$/.test(roll) : /.+@.+\..+/.test(email);
+var loading = preset === 'loading';
+var errs = {
+error: student ? ['Roll number or password is wrong.', 'Check both and try again. After 5 tries, your teacher has to unlock your account.'] : ['Email or password is wrong.', 'Check both and try again.'],
+offline: ['Can’t reach the exam server.', 'Check the lab network. Nothing you typed has been lost.']
+};
+var err = errs[preset];
+var cant = loading || !idOk || !pw;
+return {
+success: preset === 'success', notSuccess: preset !== 'success',
+nextHref: student ? 'MyExams.dc.html' : 'TeacherHome.dc.html',
+welcome: student ? 'Signed in as Aarav Mehta' : 'Signed in as Prof. Ritu Malhotra',
+isStudent: student, isTeacher: !student,
+studentBg: student ? '#1D1B16' : 'transparent', studentFg: student ? '#FBF8F1' : '#1D1B16',
+teacherBg: student ? 'transparent' : '#1D1B16', teacherFg: student ? '#1D1B16' : '#FBF8F1',
+roll: roll, email: email, pw: pw,
+showError: !!err, errorTitle: err ? err[0] : '', errorBody: err ? err[1] : '',
+loading: loading, notLoading: !loading,
+cantSubmit: cant, cantSubmitIdle: cant && !loading,
+submitBg: cant && !loading ? '#8A8272' : '#1D1B16',
+emptyHint: student ? 'Enter your 7-digit roll number and password.' : 'Enter your college email and password.',
+pickStudent: function () { self.setState({ who: 'student' }); },
+pickTeacher: function () { self.setState({ who: 'teacher' }); },
+onRoll: function (e) { self.setState({ roll: e.target.value.replace(/\D/g, '').slice(0, 7), live: 'filled' }); },
+onEmail: function (e) { self.setState({ email: e.target.value, live: 'filled' }); },
+onPw: function (e) { self.setState({ pw: e.target.value, live: 'filled' }); },
+submit: function (e) {
+if (e && e.preventDefault) e.preventDefault();
+if (cant) return;
+self.setState({ live: 'loading' });
+clearTimeout(self.t);
+self.t = setTimeout(function () { self.setState({ live: (self.state.pw || pw) === 'wrong' ? 'error' : 'success' }); }, 1500);
+}
+};
+}
+componentWillUnmount() { clearTimeout(this.t); }
+}
+</script>
+</body>
+</html>

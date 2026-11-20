@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Done</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="MyExams.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Student</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="MyExams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">My exams</a>
+<a href="Marks.dc.html"  class="btn" style="border:none;color:#5E584C">My marks</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Aarav Mehta · <span class="mono" style="font-size:15px">2323541</span></span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Saving your last answer…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Uploading your viva recording. Please don’t close this page.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No viva to finish.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher turned the viva off for this exam. Your answer is handed in and you can leave.</span>
+<a href="MyExams.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Your last answer didn’t upload.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Stay seated and try again. Your earlier answers are saved. If it fails twice, raise your hand.</span>
+<a href="Viva.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try uploading again</a>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:56px;padding-top:48px;align-items:flex-start">
+<section style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:18px">
+<span class="cap">Data Structures Lab · finished 10:58</span>
+<h1 style="margin:0;font-size:60px;line-height:1.02;font-weight:500;letter-spacing:-0.03em">You’re done, Aarav.</h1>
+<p style="margin:0;font-size:21px;line-height:1.5;max-width:540px;text-wrap:pretty">Your answer and all four viva answers have reached your teacher. Marks come out after they review everything.</p>
+<ol style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;border-top:1.5px solid #1D1B16;max-width:560px">
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">i.</span><span style="font-size:18px;line-height:1.5">Your teacher checks your code, test results and viva.</span></li>
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">ii.</span><span style="font-size:18px;line-height:1.5">They confirm the final mark. You’ll see it under My marks.</span></li>
+</ol>
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">
+<a href="SignIn.dc.html" class="btn" style="min-height:50px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Sign out and leave</a>
+<a href="MyExams.dc.html" class="btn" style="min-height:50px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">My exams</a>
+</div>
+</section>
+
+<section aria-label="Receipt" style="flex:1 1 380px;max-width:460px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 22px;border-bottom:3px double #1D1B16">
+<span style="font-size:22px;font-weight:600">Receipt</span>
+<span class="mono" style="font-size:14px">LX-1119-2323541</span>
+</div>
+<dl style="margin:0;display:flex;flex-direction:column">
+<sc-for list="{{receipt}}" as="r" hint-placeholder-count="8">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 22px;border-bottom:1px solid #D8CFBC">
+<dt class="cap" style="flex:none">{{r.k}}</dt>
+<dd style="margin:0;font-size:18px;text-align:right;min-width:0">{{r.v}}</dd>
+</div>
+</sc-for>
+</dl>
+<p style="margin:0;padding:14px 22px;font-size:15px;line-height:1.5;color:#5E584C">Keep this number if you need to ask about your marks.</p>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+return Object.assign(S, { receipt: [
+{ k: 'Paper', v: 'Data Structures Lab' }, { k: 'Student', v: 'Aarav Mehta' }, { k: 'Roll no.', v: '2323541' },
+{ k: 'Seat', v: 'Lab 3 / 14' }, { k: 'Variant', v: '07' }, { k: 'Handed in', v: '10:47' },
+{ k: 'Hidden tests', v: '5 of 6 passed' }, { k: 'Viva', v: '4 of 4 answered · 10:58' }
+] });
+}
+}
+</script>
+</body>
+</html>
