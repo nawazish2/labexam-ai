@@ -45,14 +45,20 @@ monaco.editor.defineTheme('paper', {
 export default function RuledEditor({
   language,
   value,
+  defaultValue,
   onChange,
+  onMount: onMountProp,
   label,
   readOnly = false,
   minLines = 18,
 }: {
   language: Language
-  value: string
+  /** Controlled text; or leave it out and pass defaultValue for an editor that owns its text */
+  value?: string
+  defaultValue?: string
   onChange?: (value: string) => void
+  /** For pages that need the editor itself: paste hints, keyboard shortcuts */
+  onMount?: OnMount
   label: string
   readOnly?: boolean
   /** The sheet is at least this many lines tall, and grows with the code */
@@ -63,10 +69,11 @@ export default function RuledEditor({
 
   // The editor never scrolls inside itself: it grows with the code and the page scrolls, so the
   // ruled lines behind it always line up with the text
-  const onMount: OnMount = (editor) => {
+  const onMount: OnMount = (editor, instance) => {
     const fit = () => setHeight(Math.max(minHeight, editor.getContentHeight()))
     editor.onDidContentSizeChange(fit)
     fit()
+    onMountProp?.(editor, instance)
   }
 
   return (
@@ -74,6 +81,7 @@ export default function RuledEditor({
       <Editor
         language={MONACO_LANGUAGE[language]}
         value={value}
+        defaultValue={defaultValue}
         onChange={(next) => onChange?.(next ?? '')}
         onMount={onMount}
         theme="paper"
@@ -81,6 +89,7 @@ export default function RuledEditor({
           ...EDITOR_OPTIONS,
           ariaLabel: label,
           readOnly,
+          domReadOnly: readOnly,
           fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
           fontSize: 15,
           lineHeight: LINE,
@@ -88,6 +97,8 @@ export default function RuledEditor({
           lineNumbersMinChars: 4,
           lineDecorationsWidth: 16,
           renderLineHighlight: 'none',
+          occurrencesHighlight: 'off',
+          selectionHighlight: false,
           guides: { indentation: false },
           scrollbar: { vertical: 'hidden', horizontal: 'auto', alwaysConsumeMouseWheel: false, horizontalScrollbarSize: 10 },
         }}

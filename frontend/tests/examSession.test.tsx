@@ -139,6 +139,6 @@ test('My exams links every unfinished exam and keeps the released marks link', a
   ))
   const links = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'))
   for (const id of [1, 2, 3, 4]) expect(links).toContain(`/student/exams/${id}`)
-  expect(links).toContain('/student/exams/5/marks')
+  expect(links).toContain('/student/marks/5')
   expect(links).not.toContain('/student/exams/6')
 })

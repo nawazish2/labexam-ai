@@ -16,7 +16,7 @@ function filesUnder(dir: string): string[] {
 const MAY_USE_RED_PEN = ['YourMarksPage.tsx', 'MarksPage.tsx']
 
 test('student pages never draw in red pen, except My marks', () => {
-  const offenders = filesUnder(join(SRC, 'pages', 'student'))
+  const offenders = [...filesUnder(join(SRC, 'pages', 'student')), ...filesUnder(join(SRC, 'components', 'student'))]
     .filter((file) => !MAY_USE_RED_PEN.some((name) => file.endsWith(name)))
     .filter((file) => {
       const code = readFileSync(file, 'utf8')

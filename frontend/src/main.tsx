@@ -18,7 +18,7 @@ import { setSession } from '@/lib/auth'
 import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
-import { YourMarksPage } from '@/pages/student/YourMarksPage'
+import { MarksPage, OldMarksLink } from '@/pages/student/MarksPage'
 
 type TeacherPages = typeof import('@/pages/teacher')
 
@@ -73,7 +73,10 @@ const router = createBrowserRouter([
         lazy: () =>
           import('@/pages/student/ExamPage').then((module) => ({ Component: module.ExamPage })),
       },
-      { path: '/student/exams/:examId/marks', element: <YourMarksPage /> },
+      { path: '/student/marks', element: <MarksPage /> },
+      { path: '/student/marks/:examId', element: <MarksPage /> },
+      // The marks used to live under the exam; old links still work
+      { path: '/student/exams/:examId/marks', element: <OldMarksLink /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

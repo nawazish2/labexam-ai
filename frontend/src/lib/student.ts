@@ -232,6 +232,13 @@ export const VIVA_KINDS: Record<VivaKind, string> = {
 }
 
 /** Still sitting it, or still in the viva: the exam to put first on the student's home page. */
+/** The receipt number: "LX-MMDD-roll", from the day the exam was sat and the roll number */
+export function receiptNumber(day: string, roll: string): string {
+  const when = new Date(day)
+  const mmdd = `${String(when.getMonth() + 1).padStart(2, '0')}${String(when.getDate()).padStart(2, '0')}`
+  return `LX-${mmdd}-${roll}`
+}
+
 export function inProgress(exam: MyExam): boolean {
   if (exam.state === 'not_started') return exam.exam_status !== 'ended'
   return exam.state === 'coding' || exam.state === 'submitted' || exam.state === 'viva'
