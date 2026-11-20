@@ -8,13 +8,14 @@ The model arrives as three files in DETECTOR_DIR (/data/models/detector in Docke
                      through onnxruntime, without PyTorch)
     tokenizer.json   its Hugging Face tokenizer
     detector.json    {"name": "unixcoder-v1", "threshold": 0.83, "temperature": 1.4,
-                      "max_length": 512, "ai_label": 1}
+                      "max_length": 512, "ai_label": 1, "normalize": true}
 
 `threshold` is the calibrated score at or above which an answer is flagged (chosen for at most
 5 % false flags on human code), `temperature` the calibration value the logits are divided by,
-and `ai_label` the output index that means AI-written. detector/README.md says how to export
-them. Without the files the detector is simply off: answers get no score and nothing else
-changes.
+`ai_label` the output index that means AI-written, and `normalize` whether the code is
+cleaned up first (app/codetext.py: no comments, tidy spacing), as it was for training.
+`python -m labdetect.export` writes all three (detector/README.md). Without the files the
+detector is simply off: answers get no score and nothing else changes.
 
     python -m app.detector check       # load the model and score two small programs
     python -m app.detector backfill    # score answers handed in before the model arrived
@@ -31,6 +32,7 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.codetext import normalize
 from app.config import get_settings
 from app.jobs import JobFailed, enqueue
 from app.models import DetectorScore, JobKind, Submission, SubmissionKind, utcnow
@@ -47,13 +49,14 @@ class Settings:
     temperature: float = 1.0
     max_length: int = 512
     ai_label: int = 1
+    normalize: bool = False
 
 
 class Scorer(Protocol):
     @property
     def settings(self) -> Settings: ...
 
-    def score(self, code: str) -> float: ...
+    def score(self, code: str, language: str = "") -> float: ...
 
 
 def model_dir() -> Path:
@@ -74,6 +77,7 @@ def read_settings(path: Path) -> Settings:
             temperature=float(raw.get("temperature", 1.0)),
             max_length=int(raw.get("max_length", 512)),
             ai_label=int(raw.get("ai_label", 1)),
+            normalize=bool(raw.get("normalize", False)),
         )
     except (ValueError, KeyError, TypeError) as error:
         raise JobFailed(f"detector.json isn't right: {error!r}") from error
@@ -119,11 +123,13 @@ class OnnxDetector:
         with self._lock:
             return self._load()[0]
 
-    def score(self, code: str) -> float:
+    def score(self, code: str, language: str = "") -> float:
         import numpy as np
 
         with self._lock:
             settings, tokenizer, session = self._load()
+            if settings.normalize:
+                code = normalize(code, language)
             encoding = tokenizer.encode(code)
             given = {
                 "input_ids": encoding.ids,
@@ -164,7 +170,7 @@ def detect(db: Session, submission_id: int, scorer: Scorer | None) -> None:
     if scorer is None or submission is None or not submission.source.strip():
         return
     settings = scorer.settings
-    value = scorer.score(submission.source)
+    value = scorer.score(submission.source, submission.language)
     if not 0 <= value <= 1 or math.isnan(value):
         raise JobFailed(f"The model gave a score outside 0 to 1: {value}")
     found = submission.detection or DetectorScore()
@@ -216,7 +222,7 @@ def main(args: list[str]) -> int:
     settings = detector.settings
     print(f"{settings.name}: flags at {settings.threshold:.2f} or more")
     for label, code in (("short loop", HUMAN), ("tidy function", TIDY)):
-        print(f"  {label}: {detector.score(code):.3f}")
+        print(f"  {label}: {detector.score(code, 'python'):.3f}")
     return 0
 
 

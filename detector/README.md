@@ -1,48 +1,82 @@
 # detector/
 
-The AI-code detector: training notebooks and the code the backend uses to score a submission.
-Owner: Nawazish. The full method is in [docs/detector-training.md](../docs/detector-training.md).
-
-Planned notebooks, each run on Kaggle with a free T4 GPU:
-
-| Notebook | Does |
-| --- | --- |
-| `01_build_dataset.ipynb` | Downloads, filters, normalises, deduplicates, balances and splits the data, and writes the data card |
-| `02_generate_ai.ipynb` | Generates about 3,000 lab-style AI samples with open models |
-| `03_train_eval.ipynb` | Trains UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B, calibrates the winner and fills the results table |
+The AI-code detector: the pipeline that builds its data, trains and compares the models,
+calibrates the winner and exports it for the app. Owner: Nawazish. The method and the reasons
+behind each step are in [docs/detector-training.md](../docs/detector-training.md). A beginner's
+step-by-step guide to running it on Kaggle is in
+[docs/detector-kaggle-guide.md](../docs/detector-kaggle-guide.md).
 
 The detector's score is only a hint for the viva and the teacher. It never changes marks.
+
+## What runs where
+
+Everything heavy runs on Kaggle with a free T4 GPU, from two notebooks that only call the
+scripts in `labdetect/`. Each notebook runs start to finish with **Save Version > Save & Run All
+(Commit)**, so nobody has to watch it.
+
+| Step | Notebook | Script | Time on a T4 |
+| --- | --- | --- | --- |
+| Our own lab-style AI samples (Qwen2.5-Coder-3B and DeepSeek-Coder-1.3B, four prompt styles) | `01_build_dataset.ipynb` | `labdetect/generate.py` | about 50 min |
+| Read the datasets, clean both classes the same way, remove duplicates across sources, hold GPT-4o out, split by problem, balance, write the data card | `01_build_dataset.ipynb` | `labdetect/prep.py`, `labdetect/sources.py` | 30 to 60 min |
+| Train UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B (LoRA), then two more seeds for the best two | `02_train_eval.ipynb` | `labdetect/train.py` | 5 to 8 h |
+| TF-IDF and MOSS-style winnowing baselines | `02_train_eval.ipynb` | `labdetect/baselines.py` | a few minutes |
+| Calibrate (temperature, then the threshold for at most 5 % false flags), try the ensemble, evaluate all six test sets, charts, error samples, pick the winner | `02_train_eval.ipynb` | `labdetect/evaluate.py` | a few minutes |
+| Export the winner to ONNX and check the app scores it the same | `02_train_eval.ipynb` | `labdetect/export.py` | a few minutes |
+
+### On Kaggle, step by step
+
+The full beginner's version, with every click, is
+[docs/detector-kaggle-guide.md](../docs/detector-kaggle-guide.md). In short:
+
+1. The repo is private, so add two Kaggle secrets (Add-ons > Secrets): **GITHUB_TOKEN**, a
+   read-only GitHub token for this repo, and **HF_TOKEN**, a Hugging Face read token. The
+   notebooks clone `main`, so this code must be merged first.
+2. **Notebook 1.** Import `detector/01_build_dataset.ipynb`, set Accelerator to **GPU T4** (x1 or x2),
+   turn **Internet on** (needs a verified phone number), Save Version > Save & Run All. Optional
+   inputs: a dataset with `lab_problems.txt` (one lab problem per paragraph) and the team lab set
+   (`human/` and `ai/` folders, file names like `sum-of-digits_1.py`). Read `data/data_card.md`
+   in its Output: every row count, and any source that failed to load.
+3. **Notebook 2.** Import `detector/02_train_eval.ipynb`, same settings, Add Input > notebook 1's
+   output (or a private dataset `labexam-detector-data` made from its `data` folder), Save
+   Version > Save & Run All. If it stops part way, add its own output as an input and run it
+   again; finished runs are skipped.
+4. Download `labexam-detector-model.zip` and `labexam-detector-results.zip` from its Output.
+   Unzip the results into `docs/results/` (the report's tables and charts) and the model into
+   `detector/model/` on the server laptop (below).
+
+If a dataset changed its columns, a loader stops with the real column names; `python -m
+labdetect.sources peek` (the first cell of notebook 1) prints them for every source.
+
+### Trying it without a GPU
+
+The tests run the whole pipeline on synthetic programs with tiny random models of the three
+real architectures, on a CPU, in under a minute (CI does this on every pull request):
+
+```sh
+cd detector
+uv venv -p 3.12
+uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+uv pip install -r requirements.txt
+.venv/bin/python -m pytest
+```
 
 ## Handing the model to the app
 
 The app runs the detector on the server laptop's CPU through onnxruntime, so it needs no
-PyTorch or GPU. When the winner is calibrated, export three files and copy them into
-`detector/model/` (git ignores everything there but its README; the weights stay on Kaggle):
+PyTorch or GPU. `labdetect/export.py` writes the three files it loads (git ignores everything in
+`detector/model/` but its README):
 
 | File | What it is |
 | --- | --- |
-| `model.onnx` | The fine-tuned classifier. Inputs `input_ids` and `attention_mask` (and `token_type_ids` if the model has them), int64, shape `[1, length]`; output the logits, `[1, 2]` or `[1, 1]` |
-| `tokenizer.json` | The model's fast tokenizer file, as `tokenizer.save_pretrained()` writes it |
-| `detector.json` | `{"name": "unixcoder-v1", "threshold": 0.83, "temperature": 1.4, "max_length": 512, "ai_label": 1}` |
+| `model.onnx` | The fine-tuned classifier. Inputs `input_ids` and `attention_mask`, int64, shape `[1, length]`; output the two logits. A Qwen export also has `model.onnx.data` next to it |
+| `tokenizer.json` | The model's fast tokenizer file |
+| `detector.json` | `{"name": "unixcoder-v1", "threshold": 0.83, "temperature": 1.4, "max_length": 512, "ai_label": 1, "normalize": true}` |
 
-In `detector.json`, `threshold` is the calibrated score at or above which an answer is
-flagged (the one with 5 % or fewer false flags on human validation code), `temperature` is the
-calibration value the logits are divided by, `max_length` the token limit the model was
-trained with, and `ai_label` the logit index that means AI-written. Give each export its own
-`name`, so the trial results say which model scored them.
-
-Export in the last cell of `03_train_eval.ipynb`, for example with Hugging Face Optimum:
-
-```python
-from optimum.onnxruntime import ORTModelForSequenceClassification
-
-model = ORTModelForSequenceClassification.from_pretrained("best-checkpoint", export=True)
-model.save_pretrained("export")       # writes export/model.onnx
-tokenizer.save_pretrained("export")   # writes export/tokenizer.json
-```
-
-A LoRA model (Qwen2.5-Coder-1.5B) needs `model.merge_and_unload()` before the export. If two
-models are ensembled, ship the single best one unless the ensemble is exported as one graph.
+`threshold` is the calibrated score at or above which an answer is flagged, `temperature` the
+calibration value the logits are divided by, and `normalize` tells the app to clean the code the
+way training did (`backend/app/codetext.py`: comments removed, spacing tidied). The same file
+cleans the training data, so the two can't drift apart. The export only succeeds if
+onnxruntime, scoring the way the app does, gives the same scores as training did.
 
 Then, on the server laptop:
 

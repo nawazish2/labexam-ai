@@ -1,6 +1,6 @@
 # Detector training guide
 
-As of 24 Oct 2026. The detector is trained on about 40,000 balanced samples from four open datasets plus your own lab-style samples, and tested on real student code it never saw. Every step below exists to stop the model learning shortcuts, so its false-flag rate on honest students is low and measured.
+As of 5 Nov 2026. The code for every step is in `detector/labdetect/`, run from two Kaggle notebooks ([detector/README.md](../detector/README.md) says how). The detector is trained on about 40,000 balanced samples from three open datasets plus your own lab-style samples, and tested on real student code it never saw. Every step below exists to stop the model learning shortcuts, so its false-flag rate on honest students is low and measured.
 
 ## Datasets
 
@@ -10,11 +10,10 @@ Train on problem-matched data: human and AI code for the same kinds of problems,
 
 | Dataset | Gives you | Languages | What to take | Licence |
 | --- | --- | --- | --- | --- |
-| [IBM Project CodeNet](https://github.com/IBM/Project_CodeNet) | Human code, plus problem descriptions for your own AI generation | C, C++, Python, Java (55 in total) | Accepted submissions dated before 2022 (timestamps are in the metadata), only for problems that have a description | Apache-2.0 |
 | [deepmind/code\_contests](https://huggingface.co/datasets/deepmind/code_contests) | Human code with English problem descriptions | C++, Python, Java | The `solutions` field (correct human solutions) | CC BY 4.0 |
 | [SemEval-2026 Task 13, subtask A](https://huggingface.co/datasets/DaniilOr/SemEval-2026-Task13) | AI code from many generators (Qwen2.5-Coder, CodeLlama, Phi-3, StarCoder, Yi-Coder, CodeGemma, Granite and more) | C++, Python, Java | Machine-generated rows. Use its human rows only if the task paper confirms they come from before 2022 | Apache-2.0 |
 | [CoDet-M4](https://huggingface.co/datasets/DaniilOr/CoDET-M4) | AI code from CodeLlama, Llama 3.1, CodeQwen 1.5, Nxcode and GPT-4o, plus human code | Python, Java, C++ | AI rows, and human rows from CodeForces and CodeSearchNet (2019). Skip its LeetCode human rows, which have no dates | MIT |
-| Your own lab-style AI samples | AI code that looks like what students would paste in a lab exam | C++, Java, Python | About 3,000 samples: Qwen2.5-Coder and one other open model, prompted with CodeNet and code\_contests descriptions and your lab problems, with "write like a beginner student" style prompts | Yours |
+| Your own lab-style AI samples | AI code that looks like what students would paste in a lab exam | C++, Java, Python | About 3,000 samples: Qwen2.5-Coder and one other open model, prompted with code\_contests descriptions (the same problems its human solutions answer) and your lab problems, with "write like a beginner student" style prompts | Yours |
 
 **For testing only** (never used in training):
 
@@ -31,29 +30,29 @@ Use Kaggle Notebooks for everything, and keep Google Colab as the backup. Neithe
 
 | Step | Where | Why |
 | --- | --- | --- |
-| Download and clean data | Kaggle notebook, CPU | The CodeNet archive is 7.8 GB; Kaggle's disk and network handle it, laptops struggle |
+| Download and clean data | Kaggle notebook | code\_contests alone is several GB; Kaggle's disk and network handle it, laptops struggle |
 | Generate your own AI samples | Kaggle notebook with a T4 GPU, using vLLM or Ollama | Much faster than a laptop; run it in one or two sessions |
 | Train and evaluate | Kaggle notebook with a T4 GPU | Free GPU hours every week (about 30, check the quota on your Kaggle settings page), sessions up to about 12 hours |
 | Backup | Google Colab free T4 | Use it if the Kaggle quota runs out |
 
 Setup, once:
 
-1. Make one Kaggle account for the team (Sharanjit's), verify the phone number to unlock GPUs and internet in notebooks.
+1. Make a Kaggle account (Nawazish's) and verify the phone number to unlock GPUs and internet in notebooks.
 2. Create a private Kaggle dataset `labexam-detector-data` for the cleaned files, so every notebook reads the same version.
-3. Keep three notebooks in the repo under `detector/`: `01_build_dataset.ipynb`, `02_generate_ai.ipynb`, `03_train_eval.ipynb`. Each one writes its outputs to Kaggle's output folder, then to the private dataset.
+3. The two notebooks are in the repo under `detector/`: `01_build_dataset.ipynb` (own AI samples, then the dataset) and `02_train_eval.ipynb` (training, calibration, evaluation, export). Each writes to Kaggle's output folder; notebook 1's `data` folder becomes the private dataset.
 4. Save the final model, tokenizer, threshold and calibration value as a private Kaggle dataset or a private Hugging Face repo, so FastAPI can download it.
 
 ## Data pipeline
 
 Data quality decides the result more than the model does. Run these steps in this order in `01_build_dataset.ipynb`, and print the row count after each one, because those counts go into the report.
 
-1. **Keep only lab-like code.** C++, Java and Python only (the lab's languages), 10 to 150 lines, code that parses (tree-sitter) or compiles (`g++ -fsyntax-only` for C++). Drop files that are mostly input/output boilerplate.
+1. **Keep only lab-like code.** C++, Java and Python only (the lab's languages), 10 to 150 lines, Python that parses, C++ and Java with balanced braces. Drop files that are mostly input/output boilerplate.
 2. **Strip LLM leftovers from AI rows.** Remove markdown code fences and lines like "Here is the solution". Otherwise the model learns to spot the fences.
-3. **Normalise both classes the same way.** Remove comments, then format with clang-format (C/C++), black (Python) or google-java-format (Java). Keep the raw version in a second column for one comparison run.
+3. **Normalise both classes the same way.** Remove comments, turn tabs into spaces, drop trailing spaces and repeated blank lines (`backend/app/codetext.py`). The app runs the same file on every answer before scoring it, so the model never sees code shaped differently from its training data.
 4. **Remove duplicates.** First exact duplicates on the normalised code, then near-duplicates with MinHash (the `datasketch` library, token 5-grams, similarity 0.8 or higher). Run it across all sources together, so the same program never lands in both train and test. Code that appears in both the human and AI sets is dropped: those are the trivial programs where nobody can tell, and they belong in the false-flag discussion, not in training.
 5. **Balance.** 50% human and 50% AI within each language and each length bucket (under 30, 30 to 60, over 60 lines). Otherwise the model learns "long code is AI" or "Java is human". Cap each problem at 20 samples per class so a few problems don't dominate.
 6. **Split by problem: 80% train, 10% validation, 10% test.** No problem appears in two splits.
-7. **Hold out one generator.** Put every GPT-4o sample (from CoDet-M4) in the test split only. That gives you a "never-seen AI model" score.
+7. **Hold out one generator.** Put every GPT-4o sample (from CoDet-M4) in the test split only, and the other solutions to GPT-4o's problems in the ordinary test split, so none of those problems is trained on. That gives you a "never-seen AI model" score.
 8. **Write a data card.** One page in `docs/results/data_card.md`: sources, licences, counts after each step, class balance, split sizes. It becomes a table in the report.
 
 ## Training recipe
@@ -64,13 +63,13 @@ Train the three strongest models that fit on a free GPU, then pick the winner on
 | --- | --- | --- |
 | `microsoft/unixcoder-base` | 125M | Best binary detector in the [CoDet-M4](https://arxiv.org/html/2503.13733v1) study (98.65% accuracy) and the most robust there on unseen languages |
 | `answerdotai/ModernBERT-base` | 149M | Newer encoder pre-trained with code; the [DroidDetect](https://arxiv.org/html/2507.10583v3) detectors are built on it and stayed robust on code written to fool detectors |
-| `Qwen/Qwen2.5-Coder-1.5B` with LoRA | 1.5B | An LLM that has seen far more code. In SemEval-2026, LLMs fine-tuned with LoRA generalised best when trained gently: learning rate 5e-6, one epoch. Slower to train and to run, so it must clearly win to be chosen |
+| `Qwen/Qwen2.5-Coder-1.5B` with LoRA | 1.5B | An LLM that has seen far more code. In SemEval-2026, LLMs fine-tuned with LoRA generalised best when trained gently: one epoch (LoRA rank 16 at learning rate 1e-4, on at most 20,000 training rows to fit the T4's time). Slower to train and to run, so it must clearly win to be chosen |
 
 **Order of work:** one seed of each model first, then 3 seeds for the best two. If the best two are close, average their probabilities (a two-model ensemble) and keep it only if it beats both on the hard test sets. In the report, present it as "we compared three models and an ensemble, and chose the most robust".
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Models | `microsoft/unixcoder-base` and answerdotai/ModernBERT-base; Qwen2.5-Coder-1.5B uses LoRA with learning rate 5e-6 and one epoch | Similar size, same notebook, change one line |
+| Models | `microsoft/unixcoder-base` and answerdotai/ModernBERT-base; Qwen2.5-Coder-1.5B uses LoRA with learning rate 1e-4 and one epoch | Similar size, same notebook, change one line |
 | Max length | 512 tokens, dynamic padding | Lab programs fit; padding per batch saves time |
 | Learning rate | 2e-5, 10% warmup, linear decay | Standard for fine-tuning BERT-size models |
 | Weight decay | 0.01 | Reduces overfitting |
@@ -87,7 +86,7 @@ On a free T4, one run on about 40,000 samples should take roughly 1 to 2 hours; 
 
 ## Evaluation
 
-One in-distribution score is not enough; examiners trust a detector that is tested where it is likely to fail. Fill this table in `03_train_eval.ipynb` for each model (mean of 3 seeds), and it goes straight into the results chapter.
+One in-distribution score is not enough; examiners trust a detector that is tested where it is likely to fail. `02_train_eval.ipynb` fills this table in `results.md` for each model (mean of 3 seeds), and it goes straight into the results chapter.
 
 | Test set | Accuracy | Macro F1 | AUROC | False-flag rate on human code | Recall on AI code |
 | --- | --- | --- | --- | --- | --- |
@@ -100,7 +99,7 @@ One in-distribution score is not enough; examiners trust a detector that is test
 
 **Baselines on the same test split:**
 
-1. **MOSS similarity:** compare each program with AI reference solutions for the same problem and call it AI above a threshold tuned on validation (JPlag if the MOSS account has not arrived).
+1. **MOSS-style similarity:** MOSS's own method (winnowing over token 5-grams, names replaced so renaming doesn't hide a match), comparing each program with every training program (the splits share no problems) and calling it AI when its closest AI match is clearly closer than its closest human match, above a threshold tuned on validation. Fingerprints found in more than 5 % of programs are ignored, as MOSS ignores shared boilerplate. It runs inside the notebook, so no MOSS account is needed.
 2. **TF-IDF + logistic regression:** character 3 to 5-grams with scikit-learn. It trains in a minute and shows how much the neural model actually adds.
 
 **Breakdowns** for the main model: false-flag rate by length bucket (under 30, 30 to 60, over 60 lines), by language, and recall by generator. Expect short programs and AI-edited code to be the weak spots; [CoDet-M4](https://arxiv.org/html/2503.13733v1) found a binary detector caught only about a third of human-edited or rewritten code. Reporting this honestly is your argument for letting the viva decide.
@@ -127,7 +126,6 @@ Tick these before calling the detector done. Dates match the tracker in [plan.md
 
 ## Sources
 
-- [IBM Project CodeNet](https://github.com/IBM/Project_CodeNet)
 - [deepmind/code\_contests](https://huggingface.co/datasets/deepmind/code_contests)
 - [SemEval-2026 Task 13 dataset](https://huggingface.co/datasets/DaniilOr/SemEval-2026-Task13) and [task repository](https://github.com/mbzuai-nlp/SemEval-2026-Task13)
 - [CoDet-M4 dataset](https://huggingface.co/datasets/DaniilOr/CoDET-M4) and [paper](https://arxiv.org/html/2503.13733v1)
