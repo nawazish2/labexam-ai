@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — SQL answer sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+.box{width:26px;height:32px;border:1.5px solid #1D1B16;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;margin-left:-1.5px}
+.code{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:26px;color:#1D1B16;padding:14px 18px;white-space:pre;overflow-x:auto;tab-size:4}
+.code:focus-visible{outline:2px solid #1F3A93;outline-offset:-2px}
+.ruled{background-color:#FBF8F1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,#E4DCCB 25px,#E4DCCB 26px);background-position:0 14px}
+.gut{width:46px;flex:none;padding:14px 0;border-right:1.5px solid #D98A82;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:26px;color:#8A8272;text-align:right}
+.tab{min-height:44px;padding:0 16px;border:none;border-right:1.5px solid #1D1B16;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer}
+.th{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:#5E584C;text-align:left;padding:10px 14px;border-bottom:1.5px solid #1D1B16;white-space:nowrap}
+.td{font-family:'IBM Plex Mono',monospace;font-size:14px;padding:10px 14px;border-bottom:1px solid #D8CFBC;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Practical examination · SQL</span>
+</div>
+<div style="flex:1 1 40px"></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+<span class="cap">Time remaining</span>
+<span class="mono" style="font-size:26px;font-weight:500">1:31:05</span>
+</div>
+<a href="HandedIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Hand in my answer
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</header>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px;padding:14px 0;border-bottom:1px solid #1D1B16">
+<div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span class="cap">Paper</span><span style="font-size:19px;font-weight:500">DBMS Lab</span></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Candidate</span><span style="font-size:19px;font-weight:500">Aarav Mehta</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="cap">Roll no.</span><div style="display:flex;padding-left:1.5px" aria-label="Roll number 2323541"><span class="box">2</span><span class="box">3</span><span class="box">2</span><span class="box">3</span><span class="box">5</span><span class="box">4</span><span class="box">1</span></div></div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="cap">Seat</span><span style="font-size:19px;font-weight:500">Lab 2 / 14</span></div>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px;padding:14px 18px;border:1.5px solid #1D1B16;background:#FBF8F1">
+<span style="font-size:18px;font-weight:600">Lost connection to the exam server.</span>
+<span style="font-size:17px;color:#33302A;flex:1 1 300px">Keep working. Your answer is saved on this computer and syncs when the network is back. The timer keeps running.</span>
+<button type="button" class="btn" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Retry now</button>
+</div>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Opening your paper…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Fetching your variant and setting up the sample database.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">No paper has been handed out yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t started this exam. Stay on this page and it opens on its own.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;padding-top:28px;align-items:flex-start">
+<section aria-label="Question" style="flex:1 1 340px;max-width:440px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:flex-start;gap:16px">
+<span style="font-size:76px;line-height:0.8;font-weight:500;font-style:italic">1</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;min-width:0">
+<span class="cap" style="color:#1D1B16">Your variant · 04</span>
+<h1 style="margin:0;font-size:29px;line-height:1.15;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">Students above their department’s average CGPA</h1>
+</div>
+</div>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">For each department, show how many students have a CGPA above <i>that department’s</i> average. Sort by the count, highest first.</p><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Expected columns</span>
+<div class="mono" style="font-size:15px">department, above_avg</div>
+</div><div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #CFC5B0">
+<span class="cap">Schema</span>
+<sc-for list="{{schema}}" as="t" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:2px;padding:6px 0">
+<span class="mono" style="font-size:15px;font-weight:600">{{t.name}}</span>
+<span class="mono" style="font-size:13px;color:#5E584C;line-height:1.6">{{t.cols}}</span>
+</div>
+</sc-for>
+</div><p style="margin:0;font-size:16px;line-height:1.55;font-style:italic;color:#5E584C">Your query runs on the sample data here. After you hand in, it is checked against hidden data with different rows.</p>
+</section>
+
+<section aria-label="Answer" style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span class="mono" style="font-size:14px;font-weight:600">answer.sql</span>
+<span class="cap">PostgreSQL 16 · read-only sample data</span>
+</div>
+<div class="ruled" style="display:flex">
+<div class="gut" aria-hidden="true"><sc-for list="{{lines}}" as="l" hint-placeholder-count="7"><div style="padding-right:10px">{{l.n}}</div></sc-for></div>
+<div style="flex:1;min-width:0"><label for="sql" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Your SQL query</label>
+<textarea id="sql" class="code" spellcheck="false" rows="{{lineCount}}" value="{{code}}" onChange="{{onCode}}"></textarea></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 18px;border-top:1.5px solid #1D1B16">
+<button type="button" class="btn" onClick="{{run}}" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="#FBF8F1"><path d="M6 3l15 9-15 9z"/></svg>{{runLabel}}</button>
+<button type="button" class="btn" onClick="{{reset}}" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Reset to last save</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;border-bottom:1px solid #1D1B16;padding-bottom:10px">
+<h2 style="margin:0;font-size:24px;font-weight:600">Result on sample data</h2>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}"><span class="cap pulse">Running query…</span></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{true}}"><span class="cap">3 rows · 14 ms</span></sc-if>
+</div>
+<sc-if value="{{done}}" hint-placeholder-val="{{true}}">
+<div style="overflow-x:auto;border:1px solid #CFC5B0;background:#FBF8F1">
+<table style="width:100%;border-collapse:collapse"><thead><tr><th class="th">department</th><th class="th">above_avg</th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><tr><td class="td">{{r.d}}</td><td class="td">{{r.c}}</td></tr></sc-for></tbody></table>
+</div>
+<div style="display:flex;align-items:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Passed" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg><span style="font-size:17px">Matches the expected output for the sample data.</span></div>
+</sc-if>
+</div>
+</section>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props);
+this.saved = "SELECT d.name AS department, COUNT(*) AS above_avg\nFROM students s\nJOIN departments d ON d.id = s.dept_id\nWHERE s.cgpa > (SELECT AVG(cgpa) FROM students\n                WHERE dept_id = s.dept_id)\nGROUP BY d.name\nORDER BY above_avg DESC;";
+this.state = { code: this.saved, running: false }; }
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() { var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isError: st === 'error', isLoading: st === 'loading', isEmpty: st === 'empty', showSheet: st === 'normal' || st === 'error' };
+var lines = s.code.split('\n').map(function (_, i) { return { n: i + 1 }; });
+return Object.assign(S, {
+code: s.code, lines: lines, lineCount: lines.length, running: s.running, done: !s.running,
+runLabel: s.running ? 'Running…' : 'Run on sample data',
+schema: [
+{ name: 'students', cols: 'roll_no · name · dept_id → departments.id · cgpa' },
+{ name: 'departments', cols: 'id · name · hod' },
+{ name: 'enrolments', cols: 'roll_no → students · course_id · marks' }
+],
+rows: [{ d: 'CSE', c: 3 }, { d: 'IT', c: 2 }, { d: 'ECE', c: 1 }],
+onCode: function (e) { self.setState({ code: e.target.value }); },
+reset: function () { self.setState({ code: self.saved }); },
+run: function () { if (s.running) return; self.setState({ running: true }); clearTimeout(self.t); self.t = setTimeout(function () { self.setState({ running: false }); }, 1000); }
+}); }
+}
+</script>
+</body>
+</html>

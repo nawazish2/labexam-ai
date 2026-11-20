@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Waiting room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite;flex:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.sk{height:14px;background:#E4DCCB;border-radius:2px}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<a href="MyExams.dc.html" style="font-size:30px;font-weight:600;letter-spacing:-0.02em;text-decoration:none">LabExam <i style="font-weight:500">AI</i></a>
+<span class="cap">Student</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="MyExams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">My exams</a>
+<a href="Marks.dc.html"  class="btn" style="border:none;color:#5E584C">My marks</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<span style="font-size:18px;white-space:nowrap">Aarav Mehta · <span class="mono" style="font-size:15px">2323541</span></span>
+<a href="SignIn.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Sign out</a>
+</header>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Getting your seat ready…</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Checking your seat and the exam start time.</span>
+
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">This exam isn’t open yet.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Your teacher hasn’t opened the waiting room for Data Structures Lab. It opens 10 minutes before the start time.</span>
+<a href="MyExams.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">Back to my exams</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:32px;line-height:1.2;font-weight:500;max-width:760px;text-wrap:balance">Can’t reach the exam server.</span>
+<span style="font-size:19px;line-height:1.5;color:#5E584C;max-width:580px;text-wrap:pretty">Stay seated. The paper will open on its own once the network is back. Raise your hand if this lasts more than a minute.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:48px;padding-top:40px;align-items:flex-start">
+<section aria-label="Countdown" style="flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:22px">
+<span class="cap">Waiting room · Data Structures Lab</span>
+<h1 style="margin:0;font-size:46px;line-height:1.1;font-weight:500;letter-spacing:-0.025em;text-wrap:balance">Your paper opens when the exam starts.</h1>
+<div style="display:flex;align-items:baseline;gap:18px;padding:22px 0;border-top:1.5px solid #1D1B16;border-bottom:1.5px solid #1D1B16">
+<span class="cap">Starts in</span>
+<span class="mono" role="timer" aria-live="off" style="font-size:88px;line-height:1;font-weight:500;letter-spacing:-0.02em">{{clock}}</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 32px;font-size:19px">
+<span><span class="cap">Lab</span>&nbsp; 3</span><span><span class="cap">Seat</span>&nbsp; 14</span><span><span class="cap">Time</span>&nbsp; 10:00 – 12:00</span>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+<a href="Main.dc.html" class="btn" style="align-self:flex-start;min-height:52px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Open my paper
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</sc-if>
+<sc-if value="{{closed}}" hint-placeholder-val="{{true}}">
+<button type="button" class="btn" disabled style="align-self:flex-start;min-height:52px;background:#8A8272;color:#FBF8F1;border:1.5px solid #8A8272;cursor:not-allowed">Open my paper</button>
+</sc-if>
+</section>
+
+<aside aria-label="Before you start" style="flex:1 1 420px;max-width:520px;display:flex;flex-direction:column;gap:24px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16">
+<div style="padding:14px 20px;border-bottom:1.5px solid #1D1B16"><span style="font-size:21px;font-weight:600">Before you start</span></div>
+<div style="display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid #D8CFBC">
+<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Done" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg>
+<span style="font-size:18px;flex:1">Signed in at seat 14</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:16px 20px">
+<sc-if value="{{micOk}}" hint-placeholder-val="{{false}}"><svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Done" fill="none" stroke="#1F3A93" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg></sc-if>
+<sc-if value="{{micNot}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="width:18px;height:18px;border:1.5px solid #1D1B16;margin:2px"></span></sc-if>
+<span style="font-size:18px;flex:1 1 180px">{{micText}}</span>
+<button type="button" class="btn" onClick="{{testMic}}" style="min-height:40px;background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">{{micBtn}}</button>
+</div>
+</div>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;border-top:1.5px solid #1D1B16">
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">i.</span><span style="font-size:18px;line-height:1.5">Your question is your own variant. The students next to you have different ones.</span></li>
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">ii.</span><span style="font-size:18px;line-height:1.5">You can run the sample tests as often as you like. Hidden tests run after you hand in.</span></li>
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">iii.</span><span style="font-size:18px;line-height:1.5">Switching tabs is noted for your teacher as a hint. It never cuts marks by itself.</span></li>
+<li style="display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #CFC5B0"><span style="font-size:20px;font-style:italic;color:#5E584C;width:26px;flex:none">iv.</span><span style="font-size:18px;line-height:1.5">After you hand in, a short spoken viva asks about your code. English or Hindi.</span></li>
+</ol>
+</aside>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { left: 90, mic: 'idle' }; }
+componentDidMount() { var self = this; this.t = setInterval(function () { if (self.state.left > 0) self.setState({ left: self.state.left - 1 }); }, 1000); }
+componentWillUnmount() { clearInterval(this.t); clearTimeout(this.m); }
+renderVals() {
+var self = this, s = this.state;
+var st = this.props.state || 'normal';
+var S = { isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error' };
+var mm = String(Math.floor(s.left / 60)).padStart(2, '0'), ss = String(s.left % 60).padStart(2, '0');
+return Object.assign(S, {
+clock: mm + ':' + ss, open: s.left === 0, closed: s.left > 0,
+micOk: s.mic === 'ok', micNot: s.mic !== 'ok',
+micText: s.mic === 'ok' ? 'Microphone works' : (s.mic === 'testing' ? 'Say your roll number aloud…' : 'Test your microphone for the viva'),
+micBtn: s.mic === 'ok' ? 'Test again' : (s.mic === 'testing' ? 'Listening…' : 'Test microphone'),
+testMic: function () { self.setState({ mic: 'testing' }); clearTimeout(self.m); self.m = setTimeout(function () { self.setState({ mic: 'ok' }); }, 1800); }
+});
+}
+}
+</script>
+</body>
+</html>

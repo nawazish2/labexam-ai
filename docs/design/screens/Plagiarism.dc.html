@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Similarity review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:44px;padding:0 18px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.row{display:flex;white-space:pre;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:28px;color:#1D1B16}
+.no{width:40px;flex:none;text-align:right;padding-right:12px;color:#8A8272;border-right:1.5px solid #D98A82;margin-right:14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:22px;height:22px;border:2.5px solid #1D1B16;border-right-color:transparent;border-radius:999px;animation:spin .8s linear infinite}
+</style>
+</helmet>
+<div style="width:100%;max-width:1440px;margin:0 auto;min-height:960px;box-sizing:border-box;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3;display:flex;flex-direction:column;padding:0 40px 40px">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<div style="display:flex;align-items:baseline;gap:14px">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Teacher</span>
+</div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="TeacherHome.dc.html" class="btn" style="border:none;color:#5E584C">Home</a>
+<a href="Exams.dc.html" aria-current="page" class="btn" style="border:none;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px">Exams</a>
+<a href="Problems.dc.html" class="btn" style="border:none;color:#5E584C">Problems</a>
+<a href="Students.dc.html" class="btn" style="border:none;color:#5E584C">Students</a>
+</nav>
+<div style="flex:1 1 40px"></div>
+<a href="Teacher.dc.html" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1D1B16" stroke-width="2" stroke-linecap="square"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>Back to register</a>
+</header>
+
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<div role="status" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:120px 0;text-align:center">
+<span class="spin" aria-hidden="true"></span>
+<span style="font-size:28px;font-weight:500">Comparing the two submissions…</span>
+</div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:34px;font-weight:500">Nothing flagged in this exam.</span>
+<span style="font-size:19px;color:#5E584C;max-width:560px">The copy checker found no pair of submissions that look alike. It keeps checking as more students hand in.</span>
+<a href="Teacher.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Back to the register</a>
+</div>
+</sc-if>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:120px 0;text-align:center">
+<span style="font-size:34px;font-weight:500">Couldn’t load this comparison.</span>
+<span style="font-size:19px;color:#5E584C;max-width:560px">The submissions are safe. Try again, or open each student from the register.</span>
+<button type="button" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Try again</button>
+</div>
+</sc-if>
+<sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:28px 0 24px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<span class="cap" style="color:#B3261E">Similarity review · pair 1 of 1</span>
+<h1 style="margin:0;font-size:46px;line-height:1.05;font-weight:500;letter-spacing:-0.025em">Karan Singh <i style="color:#5E584C">&amp;</i> Rohit Verma</h1>
+</div>
+<div style="flex:1"></div>
+<label style="display:inline-flex;align-items:center;gap:10px;min-height:44px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;cursor:pointer">
+<input type="checkbox" checked="{{marks}}" onChange="{{toggleMarks}}" style="width:20px;height:20px;accent-color:#1D1B16;margin:0">Highlight matching lines</label>
+</div>
+
+<sc-if value="{{decided}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 20px;margin-bottom:24px;background:#1D1B16;color:#FBF8F1">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 5"/></svg>
+<span style="font-size:19px">{{decisionText}}</span>
+<div style="flex:1"></div>
+<button type="button" class="btn" onClick="{{undo}}" style="min-height:40px;background:transparent;color:#FBF8F1;border:1.5px solid #FBF8F1">Undo</button>
+</div>
+</sc-if>
+
+<main style="flex:1;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<div style="flex:999 1 720px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:24px">
+<sc-for list="{{sheets}}" as="sh" hint-placeholder-count="2">
+<section aria-label="{{sh.label}}" style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:6px 6px 0 #1D1B16;min-width:0">
+<div style="display:flex;flex-direction:column;gap:2px;padding:14px 18px;border-bottom:1.5px solid #1D1B16">
+<span style="font-size:21px;font-weight:600">{{sh.name}}</span>
+<span class="cap">{{sh.meta}}</span>
+</div>
+<div style="padding:14px 0;overflow-x:auto">
+<sc-for list="{{sh.lines}}" as="l" hint-placeholder-count="12">
+<sc-if value="{{l.hl}}" hint-placeholder-val="{{true}}">
+<div class="row" style="background:#F4DF7A"><span class="no" style="color:#1D1B16;font-weight:600">{{l.n}}</span><span>{{l.t}}</span></div>
+</sc-if>
+<sc-if value="{{l.plain}}" hint-placeholder-val="{{false}}">
+<div class="row"><span class="no">{{l.n}}</span><span>{{l.t}}</span></div>
+</sc-if>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-top:1px solid #CFC5B0">
+<span class="cap">Hidden tests {{sh.tests}}</span>
+<span class="cap" style="color:#1D1B16">Viva {{sh.viva}}</span>
+</div>
+</section>
+</sc-for>
+</div>
+
+<aside aria-label="Findings and decision" style="flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:18px">
+<span style="font-family:Caveat,cursive;font-size:64px;font-weight:700;line-height:1;color:#B3261E;padding:6px 16px;border:2.5px solid #B3261E;border-radius:50% 44% 52% 46%;transform:rotate(-5deg)">91%</span>
+<span style="font-size:19px;line-height:1.35">structural match, with variable names ignored</span>
+</div>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:18px;border-top:1.5px solid #1D1B16;padding-top:20px">
+<li style="display:flex;gap:14px"><span style="font-size:22px;font-style:italic;color:#5E584C;width:22px;flex:none">i.</span><span style="font-size:18px;line-height:1.5"><b>Same shape, new names.</b> 11 of 12 lines match once <span style="font-family:'IBM Plex Mono',monospace;font-size:15px">head</span>, <span style="font-family:'IBM Plex Mono',monospace;font-size:15px">cur</span> and friends are renamed.</span></li>
+<li style="display:flex;gap:14px"><span style="font-size:22px;font-style:italic;color:#5E584C;width:22px;flex:none">ii.</span><span style="font-size:18px;line-height:1.5"><b>Four minutes apart.</b> Handed in at 10:31 and 10:35, from seats 16 and 18, on different variants.</span></li>
+<li style="display:flex;gap:14px"><span style="font-size:22px;font-style:italic;color:#5E584C;width:22px;flex:none">iii.</span><span style="font-size:18px;line-height:1.5"><b>The viva doesn’t back it up.</b> Rohit couldn’t explain the early return on line 5.</span></li>
+</ol>
+<p style="margin:0;font-size:17px;line-height:1.5;font-style:italic;color:#5E584C">A signal, not a verdict. No marks change until you decide.</p>
+<div style="display:flex;flex-direction:column;gap:10px">
+<button type="button" class="btn" onClick="{{reviva}}" disabled="{{decided}}" style="min-height:52px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Call both for a re-viva</button>
+<button type="button" class="btn" onClick="{{copied}}" disabled="{{decided}}" style="min-height:52px;background:transparent;color:#B3261E;border:1.5px solid #B3261E">Mark as copied</button>
+<button type="button" class="btn" onClick="{{dismiss}}" disabled="{{decided}}" style="background:transparent;color:#5E584C;border:none;text-decoration:underline;text-underline-offset:4px">Dismiss flag</button>
+</div>
+</aside>
+</main>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["normal","loading","empty","error"],"default":"normal","section":"Screen state"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.a = ['def reverse_group(head, k):', '    cur, n = head, 0', '    while cur and n < k:', '        cur, n = cur.next, n + 1', '    if n < k: return head', '    prev, cur = None, head', '    for _ in range(k):', '        nxt = cur.next', '        cur.next = prev', '        prev, cur = cur, nxt', '    head.next = reverse_group(cur, k)', '    return prev'];
+this.b = ['def rev(node, size):', '    c, i = node, 0', '    while c and i < size:', '        c, i = c.next, i + 1', '    if i < size: return node', '    p, c = None, node', '    for _ in range(size):', '        t = c.next', '        c.next = p', '        p, c = c, t', '    node.next = rev(c, size)', '    return p'];
+this.state = { marks: true, decision: null };
+}
+renderVals() {
+var self = this, s = this.state;
+var mk = function (src) {
+return src.map(function (t, i) { var hl = s.marks && i > 0; return { n: i + 1, t: t, hl: hl, plain: !hl }; });
+};
+var texts = {
+reviva: 'Re-viva scheduled for Karan and Rohit. Both have been notified.',
+copied: 'Marked as copied. Rohit’s code marks are on hold for your final call.',
+dismiss: 'Flag dismissed. Both submissions keep their marks.'
+};
+var set = function (d) { return function () { self.setState({ decision: d }); }; };
+var st = this.props.state || 'normal';
+return {
+isNormal: st === 'normal', isLoading: st === 'loading', isEmpty: st === 'empty', isError: st === 'error',
+marks: s.marks,
+toggleMarks: function () { self.setState({ marks: !self.state.marks }); },
+sheets: [
+{ label: 'Karan Singh’s code', name: 'Karan Singh', meta: '2323529 · Seat 18 · Variant 03 · handed in 10:31', tests: '6 / 6', viva: '7 / 10', lines: mk(this.a) },
+{ label: 'Rohit Verma’s code', name: 'Rohit Verma', meta: '2323538 · Seat 16 · Variant 05 · handed in 10:35', tests: '6 / 6', viva: '4 / 10', lines: mk(this.b) }
+],
+decided: !!s.decision,
+decisionText: s.decision ? texts[s.decision] : '',
+reviva: set('reviva'), copied: set('copied'), dismiss: set('dismiss'),
+undo: function () { self.setState({ decision: null }); }
+};
+}
+}
+</script>
+</body>
+</html>

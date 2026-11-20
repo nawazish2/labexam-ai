@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabExam AI — Fair lab practicals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE3}
+a{color:#1D1B16}a:hover{color:#5E584C}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#5E584C}
+.btn{min-height:48px;padding:0 22px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width:100%;font-family:Newsreader,Georgia,serif;color:#1D1B16;background:#F3EEE3">
+<div style="max-width:1280px;margin:0 auto;padding:0 40px;box-sizing:border-box">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:22px 0 18px;border-bottom:3px double #1D1B16">
+<span style="font-size:30px;font-weight:600;letter-spacing:-0.02em">LabExam <i style="font-weight:500">AI</i></span>
+<div style="flex:1 1 40px"></div>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px">
+<a href="#how" style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;text-decoration:none;min-height:44px;display:inline-flex;align-items:center">How it works</a>
+<a href="#types" style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;text-decoration:none;min-height:44px;display:inline-flex;align-items:center">Question types</a>
+<a href="SignIn.dc.html" class="btn" style="min-height:44px;background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Sign in</a>
+</nav>
+</header>
+
+<section aria-label="Introduction" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding:80px 0 96px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:28px">
+<span class="cap">For CS branches and ECE · lab practical exams</span>
+<h1 style="margin:0;font-size:68px;line-height:1.02;font-weight:500;letter-spacing:-0.03em;text-wrap:balance">A lab practical where every seat gets <i>its own</i> question.</h1>
+<p style="margin:0;font-size:22px;line-height:1.5;max-width:560px;text-wrap:pretty">Each student gets a unique variant. Their work is checked automatically, a short spoken viva asks about what they wrote, and the teacher always makes the final call.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<a href="SignIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Sign in to your lab
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+<a href="#how" class="btn" style="background:transparent;color:#1D1B16;border:1.5px solid #1D1B16">See how it works</a>
+</div>
+</div>
+
+<figure aria-label="Seating plan: neighbouring seats get different variants" style="flex:1 1 420px;max-width:520px;margin:0;display:flex;flex-direction:column;gap:14px">
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:8px 8px 0 #1D1B16">
+<div style="display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1.5px solid #1D1B16">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600">Lab 3 · seating plan</span>
+<span class="cap">Row B</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:22px">
+<sc-for list="{{seats}}" as="s" hint-placeholder-count="9">
+<sc-if value="{{s.me}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:4px;padding:12px;background:#F4DF7A;border:1.5px solid #1D1B16">
+<span class="cap" style="color:#1D1B16">Seat {{s.seat}}</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600">V{{s.v}}</span>
+</div>
+</sc-if>
+<sc-if value="{{s.other}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #CFC5B0">
+<span class="cap">Seat {{s.seat}}</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:500">V{{s.v}}</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</div>
+<figcaption style="font-size:17px;font-style:italic;color:#5E584C">Seat 14 has variant 07. None of its neighbours share it.</figcaption>
+</figure>
+</section>
+
+<section id="how" aria-labelledby="how-h" style="padding:64px 0 80px;border-top:1.5px solid #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;margin-bottom:40px">
+<h2 id="how-h" style="margin:0;font-size:44px;line-height:1.1;font-weight:500;letter-spacing:-0.02em">How a practical runs</h2>
+<span class="cap">Four steps, about two hours</span>
+</div>
+<ol style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0;border-top:1px solid #CFC5B0">
+<li style="display:flex;flex-direction:column;gap:12px;padding:28px 28px 28px 0;border-bottom:1px solid #CFC5B0">
+<span style="font-size:52px;line-height:1;font-style:italic;font-weight:500">i.</span>
+<h3 style="margin:0;font-size:24px;font-weight:600">Your own variant</h3>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Every student gets a different version of the same question, and neighbouring seats never match.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;padding:28px 28px 28px 0;border-bottom:1px solid #CFC5B0">
+<span style="font-size:52px;line-height:1;font-style:italic;font-weight:500">ii.</span>
+<h3 style="margin:0;font-size:24px;font-weight:600">Checked automatically</h3>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">Hidden tests, hidden data or a hidden testbench, depending on the lab. Results show only after you hand in.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;padding:28px 28px 28px 0;border-bottom:1px solid #CFC5B0">
+<span style="font-size:52px;line-height:1;font-style:italic;font-weight:500">iii.</span>
+<h3 style="margin:0;font-size:24px;font-weight:600">A short spoken viva</h3>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">A few questions about the work you just handed in. Answer in English or Hindi.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;padding:28px 28px 28px 0;border-bottom:1px solid #CFC5B0">
+<span style="font-size:52px;line-height:1;font-style:italic;font-weight:500">iv.</span>
+<h3 style="margin:0;font-size:24px;font-weight:600">The teacher decides</h3>
+<p style="margin:0;font-size:18px;line-height:1.55;text-wrap:pretty">The copy checker, AI detector and activity logs are hints for the teacher, never automatic penalties.</p>
+</li>
+</ol>
+</section>
+
+<section id="types" aria-labelledby="types-h" style="padding:64px 0 80px;border-top:1.5px solid #1D1B16">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;margin-bottom:32px">
+<h2 id="types-h" style="margin:0;font-size:44px;line-height:1.1;font-weight:500;letter-spacing:-0.02em">Six kinds of lab question</h2>
+<span class="cap">Every lab fits one of these</span>
+</div>
+<div style="border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:8px 8px 0 #1D1B16">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="6">
+<div style="display:flex;flex-wrap:wrap;gap:8px 28px;padding:22px 26px;border-bottom:1px solid #D8CFBC;align-items:baseline">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;width:28px;flex:none">0{{t.n}}</span>
+<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px">
+<span style="font-size:26px;font-weight:600">{{t.name}}</span>
+<span style="font-size:17px;font-style:italic;color:#5E584C">{{t.check}}</span>
+</div>
+<span style="flex:2 1 340px;min-width:0;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.7">{{t.labs}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="fair-h" style="padding:64px 0 80px;border-top:1.5px solid #1D1B16;display:flex;flex-wrap:wrap;gap:40px">
+<h2 id="fair-h" style="margin:0;flex:1 1 320px;font-size:44px;line-height:1.1;font-weight:500;letter-spacing:-0.02em">Fair to students, <i>in the teacher’s hands.</i></h2>
+<ul style="flex:2 1 520px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column">
+<li style="display:flex;gap:18px;padding:18px 0;border-top:1px solid #CFC5B0"><span class="cap" style="width:90px;flex:none;padding-top:5px;color:#1D1B16">Marks</span><span style="font-size:20px;line-height:1.5">The teacher confirms every final mark. Nothing is cut automatically.</span></li>
+<li style="display:flex;gap:18px;padding:18px 0;border-top:1px solid #CFC5B0"><span class="cap" style="width:90px;flex:none;padding-top:5px;color:#1D1B16">Hints</span><span style="font-size:20px;line-height:1.5">Copy matches, the AI detector and activity logs are shown as hints, with the reason next to each one.</span></li>
+<li style="display:flex;gap:18px;padding:18px 0;border-top:1px solid #CFC5B0;border-bottom:1px solid #CFC5B0"><span class="cap" style="width:90px;flex:none;padding-top:5px;color:#1D1B16">Viva</span><span style="font-size:20px;line-height:1.5">Students explain their own work, in English or Hindi. It checks understanding, not how fluently they speak.</span></li>
+</ul>
+</section>
+
+<section aria-label="Branches" style="padding:40px 0;border-top:1.5px solid #1D1B16;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:baseline">
+<span class="cap">Built for</span>
+<span style="font-size:22px;line-height:1.6;flex:1 1 600px">CSE · IT · AI &amp; ML · Data Science · Cyber Security · IoT · CS minor degrees · ECE</span>
+</section>
+
+<section aria-label="Get started" style="margin:24px 0 72px;padding:56px;border:1.5px solid #1D1B16;background:#FBF8F1;box-shadow:8px 8px 0 #1D1B16;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center">
+<div style="flex:1 1 420px;display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:40px;line-height:1.1;font-weight:500;letter-spacing:-0.02em">Ready for your practical?</h2>
+<p style="margin:0;font-size:19px;line-height:1.5;color:#5E584C">Students sign in with roll number and password. Teachers sign in with college email.</p>
+</div>
+<a href="SignIn.dc.html" class="btn" style="background:#1D1B16;color:#FBF8F1;border:1.5px solid #1D1B16">Sign in to your lab
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="square"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</section>
+
+<footer style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:22px 0 36px;border-top:3px double #1D1B16">
+<span style="font-size:20px;font-weight:600">LabExam <i style="font-weight:500">AI</i></span>
+<span class="cap">Fair lab practicals</span>
+<div style="flex:1"></div>
+<a href="SignIn.dc.html" style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600">Sign in</a>
+</footer>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2800}}'>
+class Component extends DCLogic {
+renderVals() {
+var plan = [[11, '04'], [12, '09'], [13, '02'], [14, '07'], [15, '12'], [16, '05'], [17, '10'], [18, '03'], [19, '08']];
+return {
+seats: plan.map(function (p) { return { seat: p[0], v: p[1], me: p[0] === 14, other: p[0] !== 14 }; }),
+types: [
+{ n: 1, name: 'Code', check: 'Hidden tests', labs: 'C, C++, Java, Python · DSA, OOP, DAA, OS, Compiler Design, Graphics, Cryptography, ECE C and DSP' },
+{ n: 2, name: 'SQL', check: 'Checked against hidden data', labs: 'DBMS lab' },
+{ n: 3, name: 'Network', check: 'Client and server tested together', labs: 'TCP/UDP sockets, CRC, Hamming code, sliding window, routing, subnetting, IoT MQTT' },
+{ n: 4, name: 'Notebook', check: 'Scored on a hidden dataset', labs: 'ML, Deep Learning, Data Science, Big Data · accuracy above a threshold' },
+{ n: 5, name: 'Hardware simulation', check: 'Hidden testbench or emulator checks', labs: 'Verilog/VHDL, 8085/8086 assembly, Octave for signals and DSP' },
+{ n: 6, name: 'Upload + rubric', check: 'AI suggests a mark, the teacher confirms', labs: 'SRS and UML, Packet Tracer, Wireshark, Arduino, web development, Nmap, Burp' }
+]
+};
+}
+}
+</script>
+</body>
+</html>
