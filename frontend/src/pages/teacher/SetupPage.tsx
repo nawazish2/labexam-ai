@@ -1,15 +1,16 @@
-import { Check, ChevronDown, Loader2, Lock, Play, Trash2, Users } from 'lucide-react'
-import { Dialog } from 'radix-ui'
-import { type ReactNode, useState } from 'react'
+// Set up an exam (docs/design/screens/ExamSetup.dc.html): its name, problem, time, languages,
+// marks and room, then the seating plan. Each seat gets a variant none of its neighbours have.
+// Nothing is shown to students until the teacher presses Start.
+
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Note, Panel } from '@/components/Surface'
-import { PageTitle, PhasePill } from '@/components/teacher/Bits'
-import { TeacherShell } from '@/components/teacher/TeacherShell'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button, Card, CardHeader, Checkbox, Dialog, DialogClose, SelectField, TextField, Tick } from '@/components/paper'
+import { ExamHeading, TeacherPage } from '@/components/teacher/Paper'
+import { Section } from '@/components/teacher/ProblemParts'
 import { HOME } from '@/lib/auth'
+import { useExamContext } from '@/lib/examContext'
+import { count } from '@/lib/format'
 import { type Language, LANGUAGE_NAMES } from '@/lib/student'
 import {
   aisleAfter,
@@ -26,8 +27,6 @@ import {
   version,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
-import { useExamContext } from '@/lib/examContext'
-import { ExamTabs } from '@/pages/teacher/ExamRoute'
 
 const LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c']
 
@@ -66,47 +65,44 @@ function problemIn(form: ExamIn): string | null {
   return null
 }
 
-/** A new exam: the form alone; the seat plan comes once it exists. */
+/** A new exam: the form alone; the seating plan comes once it exists. */
 export function NewExamPage() {
   const navigate = useNavigate()
   const create = useCreateExam()
   const [form, setForm] = useState<ExamIn>(BLANK)
   const missing = problemIn(form)
   return (
-    <TeacherShell>
-      <PageTitle
-        crumbs={[{ to: `${HOME.teacher}/exams`, label: 'Exams' }, { label: 'New exam' }]}
-        title="New exam"
-        sub="Start with the basics. You seat the students next, and nobody sees anything until you start it."
-        actions={
-          <>
-            <Button variant="light" asChild>
-              <Link to={`${HOME.teacher}/exams`}>Cancel</Link>
-            </Button>
+    <TeacherPage>
+      <div className="flex flex-col gap-2 pt-7 pb-6">
+        <span className="paper-cap">Exams · New</span>
+        <h1 className="m-0 text-[46px] leading-[1.08] font-medium tracking-[-0.025em]">Set up a practical</h1>
+        <p className="m-0 text-[19px] text-muted">Start with the basics. You seat the students next, and nobody sees anything until you start it.</p>
+      </div>
+      <div className="flex flex-wrap items-start gap-10 pb-14">
+        <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-10 pt-4">
+          <ExamForm form={form} onChange={setForm} />
+        </div>
+        <aside aria-label="Summary" className="w-full max-w-[360px] min-w-0 flex-[1_1_300px] lg:sticky lg:top-6">
+          <Summary form={form}>
+            {create.isError && (
+              <p role="alert" className="m-0 text-base text-red-pen">
+                {create.error.message}
+              </p>
+            )}
             <Button
               disabled={!!missing || create.isPending}
-              title={missing ?? undefined}
-              onClick={() =>
-                create.mutate(form, {
-                  onSuccess: (exam) => navigate(`${HOME.teacher}/exams/${exam.id}/setup`, { replace: true }),
-                })
-              }
+              onClick={() => create.mutate(form, { onSuccess: (exam) => navigate(`${HOME.teacher}/exams/${exam.id}/setup`, { replace: true }) })}
             >
-              {create.isPending && <Loader2 className="animate-spin" />}
-              Create exam
+              {create.isPending ? 'Creating…' : 'Create and seat students'}
             </Button>
-          </>
-        }
-      />
-      {create.isError && (
-        <p role="alert" className="text-13 text-fail">
-          {create.error.message}
-        </p>
-      )}
-      <div className="grid max-w-[560px]">
-        <ExamForm form={form} onChange={setForm} />
+            <Button asChild variant="secondary">
+              <Link to={`${HOME.teacher}/exams`}>Cancel</Link>
+            </Button>
+            <span className="text-base text-muted">{missing ?? 'Saved as a draft. Students see nothing yet.'}</span>
+          </Summary>
+        </aside>
       </div>
-    </TeacherShell>
+    </TeacherPage>
   )
 }
 
@@ -127,299 +123,290 @@ export function SetupPage() {
   const remove = useDeleteExam(exam.id)
   const locked = phase !== 'draft'
   const dirty = !same(form, saved)
-  const missing = problemIn(form)
-  const versions = new Set(exam.sessions.map((seat) => seat.variant_id)).size
+  const missing = problemIn(form) ?? (exam.sessions.length ? null : 'Seat the students first.')
+  const variants = new Set(exam.sessions.map((seat) => seat.variant_id)).size
 
   return (
-    <TeacherShell>
-      <PageTitle
-        crumbs={[{ to: `${HOME.teacher}/exams`, label: 'Exams' }, { label: exam.title }]}
-        title={exam.title}
-        pill={<PhasePill phase={phase} />}
-        sub={
+    <TeacherPage>
+      <ExamHeading
+        label="Exam setup"
+        facts={
           locked
             ? 'The exam has started, so its setup is locked.'
             : 'Students see it in their list now. The question stays hidden until you start.'
         }
-        actions={
-          !locked && (
-            <>
-              <Button variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 />
-                Delete
-              </Button>
-              <Button
-                variant="light"
-                disabled={!dirty || !!missing || save.isPending}
-                onClick={() => save.mutate(form, { onSuccess: (exam) => setForm(fromExam(exam)) })}
-              >
-                {save.isPending && <Loader2 className="animate-spin" />}
-                {dirty ? 'Save' : 'Saved'}
-              </Button>
-              <Button
-                onClick={() => setStarting(true)}
-                disabled={!exam.sessions.length || !!missing}
-                title={exam.sessions.length ? undefined : 'Seat the students first'}
-              >
-                <Play className="fill-current" />
-                Start exam
-              </Button>
-            </>
-          )
-        }
       />
-      <ExamTabs />
-      {save.isError && (
-        <p role="alert" className="text-13 text-fail">
-          {save.error.message}
-        </p>
-      )}
-      <div className="grid items-start gap-5 xl:grid-cols-[420px_minmax(0,1fr)]">
-        <ExamForm form={form} onChange={setForm} locked={locked} />
-        <SeatPlan exam={exam} locked={locked || dirty} dirty={dirty} />
+      <div className="flex flex-wrap items-start gap-10 pb-14">
+        <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-10 pt-4">
+          <ExamForm form={form} onChange={setForm} locked={locked} />
+          <SeatPlan exam={exam} locked={locked || dirty} dirty={dirty} />
+        </div>
+        <aside aria-label="Summary" className="flex w-full max-w-[360px] min-w-0 flex-[1_1_300px] flex-col gap-4 lg:sticky lg:top-6">
+          <Summary form={form} seated={exam.sessions.length} variants={variants}>
+            {save.isError && (
+              <p role="alert" className="m-0 text-base text-red-pen">
+                {save.error.message}
+              </p>
+            )}
+            {locked ? (
+              <Button asChild>
+                <Link to={`${HOME.teacher}/exams/${exam.id}/live`}>Open the desk</Link>
+              </Button>
+            ) : (
+              <>
+                <Button onClick={() => setStarting(true)} disabled={!!missing}>
+                  Start the exam
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!dirty || !!problemIn(form) || save.isPending}
+                  onClick={() => save.mutate(form, { onSuccess: (exam) => setForm(fromExam(exam)) })}
+                >
+                  {save.isPending ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
+                </Button>
+                <span className="text-base text-muted">{missing ?? 'Saved as a draft until you start it.'}</span>
+              </>
+            )}
+          </Summary>
+          {!locked && (
+            <Button variant="text" className="self-start" onClick={() => setDeleting(true)}>
+              Delete this draft
+            </Button>
+          )}
+        </aside>
       </div>
 
-      <ConfirmDialog
+      <Dialog
         open={starting}
-        onOpenChange={setStarting}
+        onOpenChange={(open) => !start.isPending && setStarting(open)}
         title="Start the exam now?"
-        confirm="Start exam"
-        pending={start.isPending}
-        error={start.error?.message}
-        onConfirm={() => start.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/exams/${exam.id}/live`) })}
+        description={`The clock starts for all ${exam.sessions.length} students, each sees their own variant (${variants} in this room), and the setup locks.${dirty ? ' Your changes are saved first.' : ''}`}
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={start.isPending}>
+                Not yet
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={start.isPending}
+              onClick={() => start.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/exams/${exam.id}/live`) })}
+            >
+              {start.isPending ? 'Starting…' : 'Start the exam'}
+            </Button>
+          </>
+        }
       >
-        <p>
-          The clock starts for all {exam.sessions.length} students, each sees their own version ({versions}{' '}
-          in this room), and the setup locks.
-          {dirty && ' Your changes are saved first.'}
-        </p>
-      </ConfirmDialog>
-      <ConfirmDialog
+        {start.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {start.error.message}
+          </p>
+        )}
+      </Dialog>
+      <Dialog
         open={deleting}
-        onOpenChange={setDeleting}
+        onOpenChange={(open) => !remove.isPending && setDeleting(open)}
         title="Delete this draft?"
-        confirm="Delete"
-        danger
-        pending={remove.isPending}
-        error={remove.error?.message}
-        onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/exams`, { replace: true }) })}
+        description="The exam and its seating plan go. The problem and its variants stay."
+        actions={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={remove.isPending}>
+                Keep it
+              </Button>
+            </DialogClose>
+            <Button
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(undefined, { onSuccess: () => navigate(`${HOME.teacher}/exams`, { replace: true }) })}
+            >
+              {remove.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </>
+        }
       >
-        <p>The exam and its seat plan go. The problem and its versions stay.</p>
-      </ConfirmDialog>
-    </TeacherShell>
+        {remove.isError && (
+          <p role="alert" className="m-0 text-base text-red-pen">
+            {remove.error.message}
+          </p>
+        )}
+      </Dialog>
+    </TeacherPage>
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/** The summary card beside the form: the exam in a few lines, and its buttons. */
+function Summary({ form, seated, variants, children }: { form: ExamIn; seated?: number; variants?: number; children: React.ReactNode }) {
+  const problems = useProblems()
+  const problem = problems.data?.find((item) => item.id === form.problem_id)
+  const rows: [string, string][] = [
+    ['Problem', problem ? problem.title : 'Not picked'],
+    ['Time', `${form.duration_minutes || 0} minutes`],
+    ['Languages', form.languages.map((language) => LANGUAGE_NAMES[language].split(' ')[0]).join(', ') || 'None'],
+    ['Marks', form.viva_marks > 0 ? `${form.test_marks} tests + ${form.viva_marks} viva` : `${form.test_marks} tests, no viva`],
+    ['Room', `${form.rows} × ${form.cols} seats`],
+  ]
+  if (seated !== undefined) rows.push(['Seated', seated ? `${count(seated, 'student')} · ${count(variants ?? 0, 'variant')}` : 'Nobody yet'])
   return (
-    <label className="flex flex-col gap-[7px]">
-      <span className="text-13 font-semibold">{label}</span>
-      {children}
-      {hint && <small className="text-xs text-tx3">{hint}</small>}
-    </label>
+    <Card>
+      <CardHeader title="Summary" rule="double" />
+      <dl className="m-0 flex flex-col">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 border-b border-rule px-5 py-2.5">
+            <dt className="paper-cap flex-none">{label}</dt>
+            <dd className="m-0 min-w-0 truncate text-right text-[17px]" title={value}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-col gap-2.5 px-5 py-4">{children}</div>
+    </Card>
   )
 }
 
-function NumberInput({
-  value,
-  onChange,
-  min,
-  max,
-  suffix,
-  disabled,
-  label,
-}: {
-  value: number
-  onChange: (value: number) => void
-  min: number
-  max: number
-  suffix?: string
-  disabled?: boolean
-  label?: string
-}) {
-  return (
-    <span className="relative flex items-center">
-      <Input
-        type="number"
-        inputMode="numeric"
-        aria-label={label}
-        min={min}
-        max={max}
-        value={Number.isNaN(value) ? '' : value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.valueAsNumber)}
-        className="tabular-nums"
-      />
-      {suffix && <span className="pointer-events-none absolute right-3.5 text-sm text-tx3">{suffix}</span>}
-    </span>
-  )
-}
-
-function ExamForm({
-  form,
-  onChange,
-  locked = false,
-}: {
-  form: ExamIn
-  onChange: (form: ExamIn) => void
-  locked?: boolean
-}) {
+function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: (form: ExamIn) => void; locked?: boolean }) {
   const problems = useProblems()
   const set = <K extends keyof ExamIn>(key: K, value: ExamIn[K]) => onChange({ ...form, [key]: value })
   const chosen = problems.data?.find((problem) => problem.id === form.problem_id)
   const viva = form.viva_marks > 0
+  const number = (value: number) => (Number.isNaN(value) ? '' : value)
   return (
-    <Panel className="flex flex-col gap-5 p-[22px]">
-      {locked && (
-        <Note icon={<Lock />}>The exam has started. What it is set to stays as it is.</Note>
-      )}
-      <Field label="Exam name">
-        <Input
+    <>
+      <Section number={1} title="The exam">
+        {locked && <p className="m-0 text-lg text-ink-2">The exam has started. What it is set to stays as it is.</p>}
+        <TextField
+          label="Exam name"
           value={form.title}
           maxLength={200}
           disabled={locked}
-          placeholder="DS Lab · Practical Exam 1"
+          placeholder="DS Lab · Practical exam 1"
           onChange={(event) => set('title', event.target.value)}
         />
-      </Field>
-      <Field
-        label="Problem"
-        hint="Only versions you approved that pass their own tests are handed out."
-      >
-        <span className="relative flex items-center">
-          <select
-            value={form.problem_id || ''}
-            disabled={locked}
-            onChange={(event) => {
-              const id = Number(event.target.value)
-              // An SQL problem is answered in SQL alone, and SQL answers nothing else
-              const sql = problems.data?.find((problem) => problem.id === id)?.language === 'sql'
-              onChange({
-                ...form,
-                problem_id: id,
-                languages: sql ? ['sql'] : form.languages.includes('sql') ? BLANK.languages : form.languages,
-              })
-            }}
-            className="h-[42px] w-full appearance-none rounded-lg bg-white pr-10 pl-3.5 text-sm text-ink shadow-[inset_0_0_0_1px_#d2d2d7] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f,0_0_0_4px_rgb(0_0_0/0.07)] disabled:opacity-50"
-          >
-            <option value="" disabled>
-              {problems.isPending ? 'Loading problems…' : 'Pick a problem'}
+        <SelectField
+          label="Problem"
+          hint="Only variants you approved that pass their own tests are handed out."
+          value={form.problem_id || ''}
+          disabled={locked}
+          error={chosen && chosen.pool === 0 ? 'No variant of this problem is ready yet: approve some first.' : undefined}
+          onChange={(event) => {
+            const id = Number(event.target.value)
+            // An SQL problem is answered in SQL alone, and SQL answers nothing else
+            const sql = problems.data?.find((problem) => problem.id === id)?.language === 'sql'
+            onChange({
+              ...form,
+              problem_id: id,
+              languages: sql ? ['sql'] : form.languages.includes('sql') ? BLANK.languages : form.languages,
+            })
+          }}
+        >
+          <option value="" disabled>
+            {problems.isPending ? 'Loading problems…' : 'Pick a problem'}
+          </option>
+          {problems.data?.map((problem) => (
+            <option key={problem.id} value={problem.id}>
+              {problem.title} · {problem.pool} {problem.pool === 1 ? 'variant' : 'variants'} ready
             </option>
-            {problems.data?.map((problem) => (
-              <option key={problem.id} value={problem.id}>
-                {problem.title} · {problem.pool} {problem.pool === 1 ? 'version' : 'versions'} ready
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 size-4 text-tx3" />
-        </span>
-      </Field>
-      {chosen && chosen.pool === 0 && (
-        <p className="-mt-3 text-13 text-[#c2410c]">
-          No version of this problem is ready yet: approve some, and check that their solutions pass.
-        </p>
-      )}
-      {problems.data?.length === 0 && (
-        <p className="text-13 text-tx2">
-          There are no problems yet. <Link className="text-link" to={`${HOME.teacher}/problems`}>Add one</Link> first.
-        </p>
-      )}
-      <Field label="Time">
-        <NumberInput
-          value={form.duration_minutes}
+          ))}
+        </SelectField>
+        {problems.data?.length === 0 && (
+          <p className="-mt-2 m-0 text-base text-muted">
+            There are no problems yet. <Link to={`${HOME.teacher}/problems/new`}>Write one</Link> first.
+          </p>
+        )}
+        <TextField
+          label="Time, minutes"
+          type="number"
+          inputMode="numeric"
           min={5}
           max={360}
-          suffix="minutes"
+          value={number(form.duration_minutes)}
           disabled={locked}
-          onChange={(value) => set('duration_minutes', value)}
+          onChange={(event) => set('duration_minutes', event.target.valueAsNumber)}
+          wrapperClassName="max-w-[220px]"
         />
-      </Field>
-      <div className="flex flex-col gap-[7px]">
-        <span className="text-13 font-semibold">Room size</span>
-        <span className="flex items-center gap-2.5 text-sm text-tx3">
-          <span className="w-[90px]">
-            <NumberInput label="Rows" value={form.rows} min={1} max={26} disabled={locked} onChange={(v) => set('rows', v)} />
-          </span>
-          rows ×
-          <span className="w-[90px]">
-            <NumberInput label="Seats per row" value={form.cols} min={1} max={20} disabled={locked} onChange={(v) => set('cols', v)} />
-          </span>
-          seats per row
-        </span>
-      </div>
-      <fieldset className="flex flex-col gap-[7px]">
-        <legend className="mb-[7px] text-13 font-semibold">Languages</legend>
-        {chosen?.language === 'sql' ? (
-          <span className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm font-medium text-white">
-              <Check className="size-3.5" strokeWidth={2.5} />
-              SQL
-            </span>
-            <span className="text-13 text-tx3">An SQL problem is answered in SQL only.</span>
-          </span>
-        ) : (
-          <span className="flex flex-wrap gap-2">
-            {LANGUAGES.map((language) => {
-            const on = form.languages.includes(language)
-            return (
-              <button
-                key={language}
-                type="button"
-                aria-pressed={on}
-                disabled={locked}
-                onClick={() =>
-                  set(
-                    'languages',
-                    on
-                      ? form.languages.filter((l) => l !== language)
-                      : LANGUAGES.filter((l) => l === language || form.languages.includes(l)),
-                  )
-                }
-                className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium shadow-[inset_0_0_0_1px_#d2d2d7] disabled:opacity-50',
-                  on && 'bg-ink text-white shadow-none',
-                )}
-              >
-                {on && <Check className="size-3.5" strokeWidth={2.5} />}
-                {LANGUAGE_NAMES[language].split(' ')[0]}
-              </button>
-            )
-          })}
-        </span>
-        )}
-      </fieldset>
-      <div className="grid grid-cols-2 gap-3.5">
-        <Field label="Hidden tests marks">
-          <NumberInput value={form.test_marks} min={1} max={100} disabled={locked} onChange={(v) => set('test_marks', v)} />
-        </Field>
-        <Field label="Viva marks">
-          <NumberInput
-            value={form.viva_marks}
-            min={viva ? 1 : 0}
-            max={100}
-            disabled={locked || !viva}
-            onChange={(v) => set('viva_marks', v)}
-          />
-        </Field>
-      </div>
-      <label className="flex items-center gap-3 rounded-lg bg-g1 px-3.5 py-3">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={viva}
-          disabled={locked}
-          onClick={() => set('viva_marks', viva ? 0 : 10)}
-          className={cn(
-            'relative h-[22px] w-[38px] shrink-0 rounded-full bg-line2 transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-[18px] after:rounded-full after:bg-white after:shadow-[0_1px_2px_rgb(0_0_0/0.2)] after:transition-transform disabled:opacity-50',
-            viva && 'bg-pass after:translate-x-4',
+        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+          <legend className="mb-2 p-0 font-mono text-13 font-semibold tracking-[0.04em]">Languages</legend>
+          {chosen?.language === 'sql' ? (
+            <p className="m-0 text-lg text-ink-2">SQL only: an SQL problem is answered in SQL.</p>
+          ) : (
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {LANGUAGES.map((language) => {
+                const on = form.languages.includes(language)
+                return (
+                  <Checkbox
+                    key={language}
+                    label={LANGUAGE_NAMES[language].split(' ')[0]}
+                    checked={on}
+                    disabled={locked}
+                    onChange={() =>
+                      set('languages', on ? form.languages.filter((l) => l !== language) : LANGUAGES.filter((l) => l === language || form.languages.includes(l)))
+                    }
+                  />
+                )
+              })}
+            </div>
           )}
-        />
-        <span className="flex flex-col leading-[18px]">
-          <span className="text-sm font-semibold">Voice viva after hand in</span>
-          <span className="text-xs text-tx2">3 questions about each student's own code</span>
-        </span>
-      </label>
-    </Panel>
+        </fieldset>
+      </Section>
+
+      <Section number={2} title="Marks and room">
+        <div className="flex flex-col gap-3">
+          <Checkbox
+            label="Spoken viva after hand-in: 3 questions on the student’s own code"
+            checked={viva}
+            disabled={locked}
+            onChange={() => set('viva_marks', viva ? 0 : 10)}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Hidden tests marks"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100}
+              value={number(form.test_marks)}
+              disabled={locked}
+              onChange={(event) => set('test_marks', event.target.valueAsNumber)}
+            />
+            <TextField
+              label="Viva marks"
+              type="number"
+              inputMode="numeric"
+              min={viva ? 1 : 0}
+              max={100}
+              value={number(form.viva_marks)}
+              disabled={locked || !viva}
+              onChange={(event) => set('viva_marks', event.target.valueAsNumber)}
+            />
+          </div>
+          <p className="m-0 text-base text-muted">
+            Marks come only from the hidden tests and the viva. The copy check and activity hints never change a mark.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="Rows"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={26}
+            value={number(form.rows)}
+            disabled={locked}
+            onChange={(event) => set('rows', event.target.valueAsNumber)}
+          />
+          <TextField
+            label="Seats per row"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={20}
+            value={number(form.cols)}
+            disabled={locked}
+            onChange={(event) => set('cols', event.target.valueAsNumber)}
+          />
+        </div>
+      </Section>
+    </>
   )
 }
 
@@ -431,32 +418,32 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
   const near = (seat: Seat) =>
     chosen !== null && seat.id !== chosen.id && Math.abs(seat.row - chosen.row) <= 1 && Math.abs(seat.col - chosen.col) <= 1
   const clash = chosen && exam.sessions.some((seat) => near(seat) && seat.variant_id === chosen.variant_id)
+  // Every seat checked against every neighbour, so the line under the plan is a real check
+  const anyClash = exam.sessions.some((a) =>
+    exam.sessions.some((b) => a.id !== b.id && Math.abs(a.row - b.row) <= 1 && Math.abs(a.col - b.col) <= 1 && a.variant_id === b.variant_id),
+  )
   const aisle = aisleAfter(exam.cols)
-  const columns = [
-    `repeat(${aisle}, minmax(74px, 1fr))`,
-    aisle < exam.cols ? `16px repeat(${exam.cols - aisle}, minmax(74px, 1fr))` : '',
-  ].join(' ')
+  const columns = [`repeat(${aisle}, minmax(78px, 1fr))`, aisle < exam.cols ? `20px repeat(${exam.cols - aisle}, minmax(78px, 1fr))` : ''].join(' ')
 
   return (
-    <Panel aria-label="Seat plan" className="flex min-w-0 flex-col gap-4 p-[22px]">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-lg font-semibold tracking-tight">Seat plan</h2>
-          <p className="text-13 text-tx2">
-            {exam.sessions.length} of {exam.rows * exam.cols} seats filled · no two neighbours, in any
-            direction, share a version
-          </p>
-        </div>
-        {!locked && (
-          <Button variant="light" className="ml-auto" onClick={() => setPasting(true)}>
-            <Users />
+    <Section
+      number={3}
+      title="Seating plan"
+      aside={
+        !locked && (
+          <Button variant="secondary" size="sm" onClick={() => setPasting(true)}>
             {exam.sessions.length ? 'Change seats' : 'Seat students'}
           </Button>
-        )}
-      </div>
-      {dirty && <Note>Save your changes before changing the seats.</Note>}
-      <p className="cap border-b border-line pb-2.5 text-center">Front of the lab · teacher's desk</p>
-      <div className="overflow-x-auto pb-1">
+        )
+      }
+    >
+      <p className="m-0 text-lg text-ink-2">
+        {exam.sessions.length} of {exam.rows * exam.cols} seats filled. Each seat gets a variant; no two seats side by side,
+        or front and back, share one.
+      </p>
+      {dirty && <p className="m-0 font-semibold">Save your changes before changing the seats.</p>}
+      <p className="paper-cap m-0 border-b border-rule pb-2.5 text-center">Front · teacher’s desk</p>
+      <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label="Seats">
         <div className="grid gap-2" style={{ gridTemplateColumns: columns }}>
           {Array.from({ length: exam.rows }, (_, row) =>
             Array.from({ length: exam.cols }, (_, col) => {
@@ -468,23 +455,18 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
                   type="button"
                   onClick={() => setSelected(seat.id === selected ? null : seat.id)}
                   aria-pressed={seat.id === selected}
+                  aria-label={`${label}, ${seat.name}, ${version(seat.variant_number)}`}
                   className={cn(
-                    'mono flex flex-col rounded-md bg-g1 px-2.5 py-2 text-left text-cap leading-[15px] text-tx2 hover:bg-line',
-                    near(seat) && 'bg-white shadow-[inset_0_0_0_1.5px_#1d1d1f]',
-                    near(seat) && seat.variant_id === chosen?.variant_id && 'shadow-[inset_0_0_0_1.5px_#b91c1c]',
-                    seat.id === selected && 'bg-ink text-white hover:bg-ink',
+                    'paper-focus flex min-h-12 cursor-pointer flex-col items-center justify-center border-[1.5px] border-ink bg-sheet-input px-2 py-1.5 font-mono leading-tight',
+                    near(seat) && 'border-dashed bg-sheet',
+                    seat.id === selected && 'bg-ink text-sheet',
                   )}
                 >
-                  <span className="font-semibold">
-                    {label} · {version(seat.variant_number)}
-                  </span>
-                  <span className={seat.id === selected ? 'text-white/70' : 'text-tx3'}>{seat.roll_no}</span>
+                  <span className={cn('text-[11px]', seat.id === selected ? 'text-sheet/80' : 'text-muted')}>{label}</span>
+                  <span className="text-sm font-semibold">{version(seat.variant_number)}</span>
                 </button>
               ) : (
-                <span
-                  key={label}
-                  className="mono flex min-h-[46px] items-start rounded-md px-2.5 py-2 text-cap text-tx3 outline-1 -outline-offset-1 outline-line2 outline-dashed"
-                >
+                <span key={label} className="flex min-h-12 items-center justify-center border border-dashed border-rule font-mono text-[11px] text-faint">
                   {label}
                 </span>
               )
@@ -493,24 +475,30 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
           )}
         </div>
       </div>
-      <p className="text-13 text-tx2">
+      <p className="m-0 flex items-start gap-2.5 text-[17px]">
         {chosen ? (
           clash ? (
-            <span className="text-fail">
+            <span className="font-semibold">
               {chosen.seat} shares {version(chosen.variant_number)} with a neighbour. Seat the students again.
             </span>
           ) : (
-            <>
-              {chosen.name} at {chosen.seat} gets {version(chosen.variant_number)}; the outlined neighbours all
-              get other versions.
-            </>
+            <span>
+              {chosen.name} at {chosen.seat} gets {version(chosen.variant_number)}; the dashed neighbours all get other variants.
+            </span>
           )
+        ) : exam.sessions.length === 0 ? (
+          <span className="text-muted">Nobody is seated yet.</span>
+        ) : anyClash ? (
+          <span className="font-semibold">Two neighbouring seats share a variant. Seat the students again.</span>
         ) : (
-          'V is the version each seat gets. Select a seat to check its neighbours.'
+          <>
+            <Tick label={null} className="mt-1 size-4" />
+            <span>Checked: no neighbouring seats share a variant. Select a seat to see who sits there.</span>
+          </>
         )}
       </p>
       {pasting && <SeatDialog exam={exam} onClose={() => setPasting(false)} />}
-    </Panel>
+    </Section>
   )
 }
 
@@ -528,60 +516,50 @@ function SeatDialog({ exam, onClose }: { exam: Exam; onClose: () => void }) {
     .split('\n')
     .map((line) => line.trim().split(/[\s,;\t]+/).filter(Boolean))
     .filter((parts) => parts.length > 0)
-  const everyone = () =>
-    setText((students.data ?? []).map((student) => student.roll_no).join('\n'))
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-32px)] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-white p-6 shadow-hero">
-          <Dialog.Title className="text-xl font-semibold tracking-tight">Seat the students</Dialog.Title>
-          <Dialog.Description className="text-sm text-tx2">
-            One roll number per line. Add a seat after it (like <span className="mono">2323512 C4</span>) to fix
-            where a student sits; everyone else fills the free seats row by row. Each seat then gets a version
-            none of its neighbours have.
-          </Dialog.Description>
-          <textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            rows={12}
-            spellCheck={false}
-            aria-label="Roll numbers"
-            className="mono min-h-0 grow resize-none rounded-lg px-3.5 py-3 text-13 shadow-[inset_0_0_0_1px_#d2d2d7] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_#1d1d1f,0_0_0_4px_rgb(0_0_0/0.07)]"
-          />
-          <div className="flex items-center gap-2 text-13 text-tx3">
-            {lines.length} students
-            {students.data && students.data.length > 0 && (
-              <Button variant="link" size="sm" className="h-auto px-0" onClick={everyone}>
-                Use the whole class ({students.data.length})
-              </Button>
-            )}
-          </div>
-          {seat.isError && (
-            <p role="alert" className="text-13 text-fail">
-              {seat.error.message}
-            </p>
-          )}
-          <div className="flex justify-end gap-2.5">
-            <Dialog.Close asChild>
-              <Button variant="light">Cancel</Button>
-            </Dialog.Close>
-            <Button
-              disabled={!lines.length || seat.isPending}
-              onClick={() =>
-                seat.mutate(
-                  lines.map(([roll_no, place]) => ({ roll_no, seat: place ?? null })),
-                  { onSuccess: onClose },
-                )
-              }
-            >
-              {seat.isPending && <Loader2 className="animate-spin" />}
-              Seat {lines.length} students
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !seat.isPending && onClose()}
+      title="Seat the students"
+      description="One roll number per line. Add a seat after it, like 2323512 C4, to fix where a student sits; everyone else fills the free seats row by row."
+      actions={
+        <>
+          <DialogClose asChild>
+            <Button variant="secondary" disabled={seat.isPending}>
+              Cancel
             </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </DialogClose>
+          <Button
+            disabled={!lines.length || seat.isPending}
+            onClick={() => seat.mutate(lines.map(([roll_no, place]) => ({ roll_no, seat: place ?? null })), { onSuccess: onClose })}
+          >
+            {seat.isPending ? 'Seating…' : `Seat ${count(lines.length, 'student')}`}
+          </Button>
+        </>
+      }
+    >
+      <textarea
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        rows={10}
+        spellCheck={false}
+        aria-label="Roll numbers"
+        className="paper-focus box-border min-h-0 w-full resize-none rounded-xs border-[1.5px] border-ink bg-sheet-input px-3.5 py-2.5 font-mono text-sm leading-6"
+      />
+      <div className="flex flex-wrap items-center gap-3 text-base text-muted">
+        {count(lines.length, 'student')}
+        {students.data && students.data.length > 0 && (
+          <Button variant="text" size="sm" onClick={() => setText(students.data.map((student) => student.roll_no).join('\n'))}>
+            Use the whole class ({students.data.length})
+          </Button>
+        )}
+      </div>
+      {seat.isError && (
+        <p role="alert" className="m-0 text-base text-red-pen">
+          {seat.error.message}
+        </p>
+      )}
+    </Dialog>
   )
 }

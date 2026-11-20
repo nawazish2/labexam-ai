@@ -52,7 +52,7 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 | --- | --- |
 | `backend/app/` | FastAPI app. `api/` routes; `models.py` tables; `grading.py`, `exams.py`, `variants.py`, `viva.py`, `speech.py`, `detector.py`, `copycheck.py`, `sql_runner.py`; `worker.py` + `jobs.py` job queue; CLI modules (`users`, `seed`, `drills`, `trial`, `*_check`) run with `python -m app.<name>` |
 | `backend/tests/` | pytest; `fakes.py` and `fake_ollama.py` stand in for the sandbox and Ollama |
-| `frontend/src/` | `pages/student/`, `pages/teacher/`, `components/` (shadcn in `components/ui/`), `lib/` API clients |
+| `frontend/src/` | `pages/student/`, `pages/teacher/`, `components/paper/` (the exam-paper design system), `lib/` API clients |
 | `frontend/nginx/` | nginx + https for the lab's Wi-Fi (`lan` profile, `LAN_HOSTS` in `.env`) |
 | `sandbox/` | go-judge image with the compilers, JDK and ML libraries |
 | `detector/` | detector training (`labdetect/`, Kaggle notebooks, in PR #57) and the exported model |

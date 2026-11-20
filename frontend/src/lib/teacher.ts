@@ -4,7 +4,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
-import type { Tone } from '@/components/Pill'
+/** The colour family of a state, kept for the activity feed and the register */
+type Tone = 'grey' | 'dark' | 'blue' | 'amber' | 'teal' | 'orange' | 'green' | 'red' | 'ready'
 import { apiDelete, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
 import { setSession } from '@/lib/auth'
 import type { ExamStatus, Language, SessionState, SubmissionStatus, Verdict, VivaKind } from '@/lib/student'
