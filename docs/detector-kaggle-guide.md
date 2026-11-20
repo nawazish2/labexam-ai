@@ -85,8 +85,9 @@ down-arrow icon above the file).
    - Make sure **both have their tick box on** for this notebook. A secret that isn't ticked is
      invisible to the notebook.
 6. **Optional quick check (2 minutes).** Click in the first code cell and press **Shift+Enter**.
-   It should download the code and install a few packages with no red error. If you get
-   "Couldn't get the code from GitHub", see [If something fails](#if-something-fails). Then
+   It should print `GITHUB_TOKEN: found, 93 characters` (or a similar number),
+   `Code downloaded: commit ...`, then install a few packages with no red error. If it doesn't,
+   see [If something fails](#if-something-fails). Then
    click **Stop session** (or the power icon) so it doesn't use GPU time while idle.
 7. Top right, click **Save Version**. Choose **Save & Run All (Commit)** and click **Save**.
 8. That's it. Kaggle runs the whole notebook on its own servers. You can close the tab.
@@ -170,7 +171,11 @@ says what went wrong. Look it up here, or copy the last 50 lines and paste them 
 
 | You see | What it means | Fix |
 | --- | --- | --- |
-| `Couldn't get the code from GitHub` | Kaggle couldn't download the repo | Check Internet is On, the `GITHUB_TOKEN` secret is added **and ticked**, the token has access to `labexam-ai` with Contents read, and it hasn't expired |
+| `GITHUB_TOKEN: not available` at the top of the log | The notebook can't see the secret | In the notebook's editor, Add-ons > Secrets: check `GITHUB_TOKEN` is spelled exactly like that and its tick box is on, then Save Version again |
+| `HTTP 401` | GitHub says the token is wrong or expired | Make a new token (step 2) and paste it into the secret again (Add-ons > Secrets > edit) |
+| `HTTP 404` with a token found | The token can't see the repo | Make a new token with Repository access > Only select repositories > `labexam-ai` |
+| `HTTP 403` | The token has no read permission | Make a new token with Contents: Read-only |
+| `Couldn't reach GitHub` | No internet in the notebook | Settings > Internet On (needs the phone number) |
 | `No such file` for `requirements.txt` or `No module named labdetect` | The training code isn't on `main` yet | Merge PR #57 (step 0), then run again |
 | Internet switch greyed out, or no GPU option | Phone not verified | Step 1 |
 | "GPU quota exceeded" | You used the week's 30 hours | Settings shows when it resets; run again then. A stopped notebook 2 resumes (see above) |
