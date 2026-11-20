@@ -260,7 +260,7 @@ function Register({ seats }: { seats: Seat[] }) {
               <tr key={seat.id}>
                 <Td mono>{seat.seat}</Td>
                 <Td>
-                  <span className="block max-w-[240px] truncate font-medium" title={seat.name}>
+                  <span className="block max-w-[200px] truncate font-medium" title={seat.name}>
                     {seat.name}
                   </span>
                 </Td>
@@ -276,8 +276,12 @@ function Register({ seats }: { seats: Seat[] }) {
                         ? 'running'
                         : '—'}
                 </Td>
-                <Td mono>{seat.marks.viva !== null ? `${marks(seat.marks.viva)} / ${exam.viva_marks}` : '—'}</Td>
-                <Td>
+                <Td mono>
+                  {seat.marks.viva !== null && (seat.state === 'scored' || seat.state === 'finalised')
+                    ? `${marks(seat.marks.viva)} / ${exam.viva_marks}`
+                    : '—'}
+                </Td>
+                <Td className="min-w-[160px] whitespace-normal">
                   <Hints seat={seat} />
                 </Td>
                 <Td className="text-right">
@@ -321,14 +325,14 @@ function Hints({ seat }: { seat: Seat }) {
   const copy = seat.copy_match !== null && seat.copy_match >= COPY_HINT
   if (!quiet.length && !copy && !seat.ai_flagged) return <span className="text-faint">—</span>
   return (
-    <span className="flex items-baseline gap-3">
+    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       {copy && (
-        <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-[22px] leading-none" title="Copy check: review the pair">
+        <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-xl leading-none whitespace-nowrap" title="Copy check: review the pair">
           copy {percent(seat.copy_match!)}
         </Link>
       )}
       {seat.ai_flagged && seat.ai_score !== null && (
-        <span className="red-pen text-[22px] leading-none" title="The AI-code detector's hint">
+        <span className="red-pen text-xl leading-none whitespace-nowrap" title="The AI-code detector’s hint">
           AI-like {percent(seat.ai_score)}
         </span>
       )}
