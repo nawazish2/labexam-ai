@@ -94,6 +94,17 @@ def test_a_model_with_one_logit(tmp_path):
     assert scorer.score(SUSPECT) > 0.6 > scorer.score(PLAIN)
 
 
+def test_code_is_cleaned_up_first_when_the_model_was_trained_that_way(model):
+    commented = "x = 1  # Initialize Initialize Initialize\n"
+    before = detector.OnnxDetector(model).score(commented, "python")
+    settings = json.loads((model / "detector.json").read_text())
+    (model / "detector.json").write_text(json.dumps({**settings, "normalize": True}))
+
+    after = detector.OnnxDetector(model).score(commented, "python")
+
+    assert after <= 0.5 < before  # only the comment voted AI
+
+
 def test_long_code_is_cut_to_the_models_length(model):
     settings = json.loads((model / "detector.json").read_text())
     (model / "detector.json").write_text(json.dumps({**settings, "max_length": 3}))
