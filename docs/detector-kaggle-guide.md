@@ -112,12 +112,17 @@ lines of the log say `ALL DONE` and show the export check. The **Output** tab no
 
 ### If notebook 2 stopped part way
 
-If it ran out of time or hit an error after some models finished, you don't lose them:
+If one model fails, the notebook says `!!! ... FAILED`, carries on with the others, and still
+finishes. The end of the log lists any runs that were left out.
+
+If it ran out of time or stopped after some models finished, you don't lose them:
 
 1. Open notebook 2 and click **Edit**.
-2. **Add Input** > Notebooks > add `labexam 02 train detector` itself (its own last version).
-3. **Save Version > Save & Run All** again. It finds the models that already finished and skips
-   them.
+2. **Add Input** > Notebooks > add `labexam 02 train detector` itself, and pick the version that
+   stopped (its Output must show something, for example 1 GB).
+3. Keep `labexam-code` and notebook 1 as inputs too.
+4. **Save Version > Save & Run All** again. Every model with a finished `runs/<model>/preds.npz`
+   is skipped, so only the rest are trained.
 
 ## Step 7: download the two zip files
 
