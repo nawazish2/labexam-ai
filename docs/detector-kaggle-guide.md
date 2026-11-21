@@ -9,7 +9,7 @@ change now and then, so a button may be worded a little differently from this pa
 - **Notebook 1 (about 2 hours)** collects thousands of programs written by people and by AI from
   public datasets, and makes about 3,000 more AI-written ones in a lab style. It cleans them,
   removes duplicates and splits them into training and test sets.
-- **Notebook 2 (about 6 to 9 hours)** teaches three models to tell human code from AI code,
+- **Notebook 2 (about 8 to 14 hours, often in two runs)** teaches three models to tell human code from AI code,
   compares them with two simple baselines (TF-IDF and MOSS-style winnowing), picks the best
   one, and tunes it so that at most 5% of honest students get flagged. Then it saves the winner
   as a small file that the app runs on your Mac's CPU.
@@ -17,7 +17,7 @@ change now and then, so a button may be worded a little differently from this pa
 You get two zip files at the end: the **model** (goes into `detector/model/`) and the
 **results** (tables and charts for the report, go into `docs/results/`).
 
-**Total time:** about 30 minutes of setup, then about 8 to 11 hours of waiting. A good plan is
+**Total time:** about 30 minutes of setup, then about 10 to 16 hours of waiting. A good plan is
 to start notebook 1 in the afternoon, start notebook 2 in the evening, and download in the
 morning. You can close the browser and turn off your Mac while they run.
 
@@ -100,7 +100,8 @@ pull`).
    - **Datasets** > **Your Datasets** > `labexam-code` (the code, as before).
    - **Notebooks** (or **Your Work**) > `labexam 01 build dataset` (notebook 1's results).
 5. **Save Version > Save & Run All (Commit) > Save**, and close the tab.
-6. It takes about 6 to 9 hours. Kaggle stops any run at 12 hours, so this fits.
+6. It takes about 8 to 14 hours. Kaggle stops a run at 12 hours, so it may need a second run;
+   the second one picks up where the first stopped (see below).
 
 ### How to know notebook 2 is done
 
