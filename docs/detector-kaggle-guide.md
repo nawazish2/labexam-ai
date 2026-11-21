@@ -9,7 +9,7 @@ change now and then, so a button may be worded a little differently from this pa
 - **Notebook 1 (about 2 hours)** collects thousands of programs written by people and by AI from
   public datasets, and makes about 3,000 more AI-written ones in a lab style. It cleans them,
   removes duplicates and splits them into training and test sets.
-- **Notebook 2 (about 6 to 9 hours)** teaches three models to tell human code from AI code,
+- **Notebook 2 (about 8 to 14 hours, often in two runs)** teaches three models to tell human code from AI code,
   compares them with two simple baselines (TF-IDF and MOSS-style winnowing), picks the best
   one, and tunes it so that at most 5% of honest students get flagged. Then it saves the winner
   as a small file that the app runs on your Mac's CPU.
@@ -17,7 +17,7 @@ change now and then, so a button may be worded a little differently from this pa
 You get two zip files at the end: the **model** (goes into `detector/model/`) and the
 **results** (tables and charts for the report, go into `docs/results/`).
 
-**Total time:** about 30 minutes of setup, then about 8 to 11 hours of waiting. A good plan is
+**Total time:** about 30 minutes of setup, then about 10 to 16 hours of waiting. A good plan is
 to start notebook 1 in the afternoon, start notebook 2 in the evening, and download in the
 morning. You can close the browser and turn off your Mac while they run.
 
@@ -100,7 +100,8 @@ pull`).
    - **Datasets** > **Your Datasets** > `labexam-code` (the code, as before).
    - **Notebooks** (or **Your Work**) > `labexam 01 build dataset` (notebook 1's results).
 5. **Save Version > Save & Run All (Commit) > Save**, and close the tab.
-6. It takes about 6 to 9 hours. Kaggle stops any run at 12 hours, so this fits.
+6. It takes about 8 to 14 hours. Kaggle stops a run at 12 hours, so it may need a second run;
+   the second one picks up where the first stopped (see below).
 
 ### How to know notebook 2 is done
 
@@ -112,12 +113,17 @@ lines of the log say `ALL DONE` and show the export check. The **Output** tab no
 
 ### If notebook 2 stopped part way
 
-If it ran out of time or hit an error after some models finished, you don't lose them:
+If one model fails, the notebook says `!!! ... FAILED`, carries on with the others, and still
+finishes. The end of the log lists any runs that were left out.
+
+If it ran out of time or stopped after some models finished, you don't lose them:
 
 1. Open notebook 2 and click **Edit**.
-2. **Add Input** > Notebooks > add `labexam 02 train detector` itself (its own last version).
-3. **Save Version > Save & Run All** again. It finds the models that already finished and skips
-   them.
+2. **Add Input** > Notebooks > add `labexam 02 train detector` itself, and pick the version that
+   stopped (its Output must show something, for example 1 GB).
+3. Keep `labexam-code` and notebook 1 as inputs too.
+4. **Save Version > Save & Run All** again. Every model with a finished `runs/<model>/preds.npz`
+   is skipped, so only the rest are trained.
 
 ## Step 7: download the two zip files
 
