@@ -38,7 +38,8 @@ from labdetect.common import (
 MIN_LINES, MAX_LINES = 10, 150
 PER_PROBLEM = 20  # samples per class per problem, so a few problems don't dominate
 TOKEN = re.compile(r"\w+|[^\w\s]")
-HELD_OUT = re.compile(r"gpt-?4o", re.I)
+# CoDET-M4 names GPT-4o just "gpt" (its only GPT model); other sources say "gpt-4o"
+HELD_OUT = re.compile(r"gpt-?4o|^gpt$", re.I)
 
 
 class Counts:
