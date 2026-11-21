@@ -126,10 +126,15 @@ def programs(count: int, seed: int, source: str) -> list[dict]:
                 "source": source,
                 "generator": "human"
                 if label == HUMAN
-                else rng.choice(["Qwen2.5-Coder-7B", "gpt-4o", "gpt", "CodeLlama-7b"]),
+                else rng.choice(["Qwen2.5-Coder-7B", "gpt-4o", "CodeLlama-7b"]),
                 "problem": f"{source}:p{k % 97}",
             }
         )
+    # CoDET-M4 calls GPT-4o just "gpt": name every other one that way (no extra random draws,
+    # so the rest of the data stays the same)
+    for n, row in enumerate(r for r in rows if r["generator"] == "gpt-4o"):
+        if n % 2:
+            row["generator"] = "gpt"
     return rows
 
 
