@@ -52,11 +52,12 @@ def test_prep_splits_by_problem_and_balances(data):
     for df in splits.values():
         counts = df.groupby(["language", "label"]).size().unstack()
         assert (counts[0] == counts[1]).all()
-        assert not df["generator"].str.contains("gpt-4o").any()
+        assert not df["generator"].isin(["gpt-4o", "gpt"]).any()
         assert not df["code"].str.contains("```|Here is", regex=True).any()
         assert not df["code"].str.contains("Only even|// Compute", regex=True).any()
     held = pd.read_parquet(data / "test_gpt4o.parquet")
-    assert len(held) and (held["generator"] == "gpt-4o").all()
+    assert len(held) and held["generator"].isin(["gpt-4o", "gpt"]).all()
+    assert set(held["generator"]) == {"gpt-4o", "gpt"}
     # A GPT-4o problem's other solutions are never trained or validated on
     assert not set(held["problem"]) & (problems[0] | problems[1])
     assert len(pd.read_parquet(data / "poj104.parquet")) <= 60

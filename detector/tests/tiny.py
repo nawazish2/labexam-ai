@@ -126,7 +126,7 @@ def programs(count: int, seed: int, source: str) -> list[dict]:
                 "source": source,
                 "generator": "human"
                 if label == HUMAN
-                else rng.choice(["Qwen2.5-Coder-7B", "gpt-4o", "CodeLlama-7b"]),
+                else rng.choice(["Qwen2.5-Coder-7B", "gpt-4o", "gpt", "CodeLlama-7b"]),
                 "problem": f"{source}:p{k % 97}",
             }
         )
