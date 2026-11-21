@@ -18,7 +18,7 @@ scripts in `labdetect/`. Each notebook runs start to finish with **Save Version 
 | --- | --- | --- | --- |
 | Our own lab-style AI samples (Qwen2.5-Coder-3B and DeepSeek-Coder-1.3B, four prompt styles) | `01_build_dataset.ipynb` | `labdetect/generate.py` | about 50 min |
 | Read the datasets, clean both classes the same way, remove duplicates across sources, hold GPT-4o out, split by problem, balance, write the data card | `01_build_dataset.ipynb` | `labdetect/prep.py`, `labdetect/sources.py` | 30 to 60 min |
-| Train UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B (LoRA), then two more seeds for the best two | `02_train_eval.ipynb` | `labdetect/train.py` | 5 to 8 h |
+| Train UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B (LoRA), then two more seeds for the best two | `02_train_eval.ipynb` | `labdetect/train.py` | 8 to 14 h (UniXcoder about 1 h, ModernBERT about 1.5 h) |
 | TF-IDF and MOSS-style winnowing baselines | `02_train_eval.ipynb` | `labdetect/baselines.py` | a few minutes |
 | Calibrate (temperature, then the threshold for at most 5 % false flags), try the ensemble, evaluate all six test sets, charts, error samples, pick the winner | `02_train_eval.ipynb` | `labdetect/evaluate.py` | a few minutes |
 | Export the winner to ONNX and check the app scores it the same | `02_train_eval.ipynb` | `labdetect/export.py` | a few minutes |
