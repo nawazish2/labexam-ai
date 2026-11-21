@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from labdetect import baselines, evaluate, export, prep, train
-from labdetect.common import normalize, strip_llm_leftovers
+from labdetect.common import data_fingerprint, normalize, strip_llm_leftovers
 from tests import tiny
 
 
@@ -86,11 +86,15 @@ def test_train_each_candidate(work, data, kind):
     assert preds["val__logits"].shape[1] == 2
     assert "test_gpt4o__logits" in preds.files
     assert (run / "best" / "tokenizer.json").exists()
-    assert json.loads((run / "run.json").read_text())["model"] == kind
+    info = json.loads((run / "run.json").read_text())
+    assert info["model"] == kind
+    assert info["data_md5"] == data_fingerprint(data)
 
 
 def test_baselines_and_evaluation(work, data):
     baselines.main(["--data", str(data), "--out", str(work / "runs")])
+    tfidf = json.loads((work / "runs" / "tfidf" / "run.json").read_text())
+    assert tfidf["data_md5"] == data_fingerprint(data)
     runs = sorted((work / "runs").iterdir())
     evaluate.main(["--data", str(data), "--runs", *map(str, runs), "--out", str(work / "results")])
     results = json.loads((work / "results" / "results.json").read_text())
@@ -98,6 +102,11 @@ def test_baselines_and_evaluation(work, data):
     for name, run in results["runs"].items():
         assert 0 < run["threshold"] < 1, name
         assert run["metrics"]["val"]["false_flag_rate"] <= 0.05, name
+        # Half the real student code sets the threshold; the other half is only reported
+        calib, unseen = run["metrics"]["poj104_calib"], run["metrics"]["poj104"]
+        assert calib["false_flag_rate"] <= 0.05, name
+        assert calib["rows"] > 0 and unseen["rows"] > 0, name
+        assert calib["rows"] + unseen["rows"] == len(pd.read_parquet(data / "poj104.parquet"))
     # TF-IDF separates the two synthetic styles perfectly
     assert results["runs"]["tfidf"]["metrics"]["test"]["macro_f1"] > 0.95
     # Winnowing compares across problems, so it scores unseen problems too

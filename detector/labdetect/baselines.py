@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from labdetect.common import AI, write_json
+from labdetect.common import AI, data_fingerprint, write_json
 from labdetect.train import SETS
 
 TOKEN = re.compile(r"[A-Za-z_]\w*|\d+|\S")
@@ -44,14 +44,18 @@ def sets(data: Path) -> dict[str, pd.DataFrame]:
     return found
 
 
-def save(run: Path, name: str, scores: dict[str, np.ndarray], frames: dict) -> None:
+def save(
+    run: Path, name: str, scores: dict[str, np.ndarray], frames: dict, fingerprint: str = ""
+) -> None:
     run.mkdir(parents=True, exist_ok=True)
     preds = {}
     for set_name, p in scores.items():
         preds[f"{set_name}__logits"] = to_logits(p)
         preds[f"{set_name}__labels"] = frames[set_name]["label"].to_numpy()
     np.savez_compressed(run / "preds.npz", **preds)
-    write_json(run / "run.json", {"model": name, "seed": 0, "baseline": True})
+    write_json(
+        run / "run.json", {"model": name, "seed": 0, "baseline": True, "data_md5": fingerprint}
+    )
 
 
 def tfidf(train: pd.DataFrame, frames: dict) -> dict[str, np.ndarray]:
@@ -114,7 +118,7 @@ def main(argv=None) -> None:
     train = pd.read_parquet(args.data / "train.parquet")
     frames = sets(args.data)
     for name, method in (("tfidf", tfidf), ("winnowing", winnowing)):
-        save(args.out / name, name, method(train, frames), frames)
+        save(args.out / name, name, method(train, frames), frames, data_fingerprint(args.data))
         print(f"{name}: done")
 
 
