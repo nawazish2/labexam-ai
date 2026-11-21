@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from labdetect.common import write_json
+from labdetect.common import data_fingerprint, write_json
 
 # name: (Hub id, learning rate, epochs, batch, gradient accumulation, LoRA)
 MODELS = {
@@ -173,6 +173,7 @@ def train(args) -> Path:
             "epochs": epochs,
             "batch": batch * accumulate,
             "max_length": args.max_length,
+            "data_md5": data_fingerprint(args.data),
             "train_rows": len(train_set),
             "val_rows": len(val_set),
             "train_seconds": round(trained),

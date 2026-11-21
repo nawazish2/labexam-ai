@@ -4,7 +4,10 @@ and writes the results chapter's tables and charts (docs/detector-training.md#ev
     python -m labdetect.evaluate --data DATA --runs runs/* --out results
 
 Calibration, per run: one temperature fitted on the validation set (lowest log loss), then the
-threshold: the lowest score at which at most 5 % of the human validation programs are flagged.
+threshold: the lowest score at which at most 5 % of the human validation programs are flagged,
+and at most 5 % of the real student programs in the calibration half of POJ-104 (half its
+problems, picked by a stable hash). POJ-104 results are reported on the other half only, so
+the student code a number describes was never used to set the threshold.
 
 Writes results.md (tables), results.json (every number, and the winner's temperature and
 threshold for export.py), errors.md (30 false flags and 30 misses to read and group by
@@ -20,14 +23,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from labdetect.common import AI, BUCKETS, HUMAN, bucket, write_json
+from labdetect.common import AI, BUCKETS, HUMAN, bucket, stable_fraction, write_json
 
 MAX_FALSE_FLAGS = 0.05
 HARD = ("test_gpt4o", "poj104", "aigcodeset", "semeval_c", "lab")
 SET_NAMES = {
     "test": "Held-out test split (unseen problems)",
     "test_gpt4o": "Unseen generator (GPT-4o)",
-    "poj104": "POJ-104 real student code (human only)",
+    "poj104": "POJ-104 real student code, unseen half (human only)",
     "aigcodeset": "AIGCodeSet AI-fixed code",
     "semeval_c": "SemEval subtask C hybrid and adversarial",
     "lab": "Team lab set",
@@ -132,12 +135,49 @@ def hard_score(run: Run) -> float:
     return float(np.mean(values)) if values else float("nan")
 
 
+STUDENT_CALIB = "poj104_calib"  # the half of the real student code that sets the threshold
+
+
+def student_calibration_mask(frames: dict[str, pd.DataFrame]) -> np.ndarray | None:
+    """True for the POJ-104 rows whose problem falls in the calibration half."""
+    if "poj104" not in frames or frames["poj104"].empty:
+        return None
+    df = frames["poj104"]
+    keys = [
+        p or "code:" + str(c) for p, c in zip(df["problem"].astype(str), df["code"], strict=True)
+    ]
+    # Sort the problems by a stable hash and take the first half, so the halves are even
+    order = sorted(set(keys), key=lambda k: stable_fraction(k, "student-calibration"))
+    calib = set(order[: len(order) // 2])
+    return np.array([k in calib for k in keys])
+
+
+def split_students(run: Run, mask: np.ndarray | None) -> None:
+    """Moves the calibration half of POJ-104 to its own set, leaving the unseen half."""
+    if mask is None or "poj104" not in run.logits:
+        return
+    if len(mask) != len(run.labels["poj104"]):
+        raise SystemExit(f"{run.path}: poj104 predictions don't match poj104.parquet")
+    for store in (run.logits, run.labels):
+        everything = store.pop("poj104")
+        store[STUDENT_CALIB], store["poj104"] = everything[mask], everything[~mask]
+
+
+def pick_threshold(scores: dict[str, np.ndarray], labels: dict[str, np.ndarray]) -> float:
+    """At most 5 % false flags on human validation code and, when present, on the
+    calibration half of the real student code: whichever needs the higher threshold."""
+    threshold = threshold_for(scores["val"][labels["val"] == HUMAN])
+    if STUDENT_CALIB in scores and len(scores[STUDENT_CALIB]):
+        threshold = max(threshold, threshold_for(scores[STUDENT_CALIB]))
+    return threshold
+
+
 def calibrate(run: Run) -> None:
     if "val" not in run.logits:
         raise SystemExit(f"{run.path} has no validation logits")
     run.temperature = fit_temperature(run.logits["val"], run.labels["val"])
     run.scores = {s: probability(lg, run.temperature) for s, lg in run.logits.items()}
-    run.threshold = threshold_for(run.scores["val"][run.labels["val"] == HUMAN])
+    run.threshold = pick_threshold(run.scores, run.labels)
     run.metrics = {s: metrics(run.scores[s], run.labels[s], run.threshold) for s in run.scores}
 
 
@@ -152,7 +192,7 @@ def ensemble(first: Run, second: Run) -> Run:
         {s: first.labels[s] for s in sets},
     )
     run.scores = {s: (first.scores[s] + second.scores[s]) / 2 for s in sets}
-    run.threshold = threshold_for(run.scores["val"][run.labels["val"] == HUMAN])
+    run.threshold = pick_threshold(run.scores, run.labels)
     run.metrics = {s: metrics(run.scores[s], run.labels[s], run.threshold) for s in sets}
     return run
 
@@ -352,8 +392,12 @@ def charts(winner: Run, others: list[Run], frames: dict, out: Path) -> list[str]
 
 
 def report(runs: list[Run], frames: dict, out: Path) -> dict:
+    mask = student_calibration_mask(frames)
     for run in runs:
+        split_students(run, mask)
         calibrate(run)
+    if mask is not None:
+        frames = {**frames, "poj104": frames["poj104"][~mask].reset_index(drop=True)}
     models = {m: rs for m, rs in by_model(runs).items() if not rs[0].baseline}
     baselines = [r for r in runs if r.baseline]
     if not models:
@@ -374,8 +418,9 @@ def report(runs: list[Run], frames: dict, out: Path) -> dict:
         "# Detector results",
         "",
         f"Every number is at the calibrated threshold (at most {MAX_FALSE_FLAGS:.0%} false "
-        "flags on human validation code). Mean ± spread over seeds where a model has more "
-        "than one. Made by `python -m labdetect.evaluate`.",
+        "flags on human validation code and on the calibration half of the real student code; "
+        "POJ-104 numbers are on the other, unseen half). Mean ± spread over seeds where a "
+        "model has more than one. Made by `python -m labdetect.evaluate`.",
         "",
         "## Summary",
         "",
