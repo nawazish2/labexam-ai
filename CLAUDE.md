@@ -66,19 +66,21 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 - A SQL problem makes a SQL-only exam. Student marks return 409 until the teacher signs off.
 - UI: a light Apple/Stripe look with one token set, no dark mode. Teacher nav has 4 items; page states match the backend enums.
 
-## Timeline and open work (as of 7 Nov 2026)
+## Timeline and open work (as of 21 Nov 2026)
 
-- **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
-- **PR #57** (open): detector training. Nawazish must run both Kaggle notebooks (01 about 2 h, 02 about 6 to 9 h, T4 + internet) before 9 Nov, unzip the model into `detector/model/` and copy results to `docs/results/`.
-- **#26**: Nawazish runs the fallback drills on the Mac with real Ollama and Whisper before 10 Nov (`docker compose --profile drills run --rm drills`).
-- **#28**: backup demo video, next to build.
-- Report issues: #29 results, #30 screenshots, #31 report, #32 review and rehearsal.
+No dates are fixed; work goes in dependency order. Built and merged: the exam core, variants, viva, copy checker, the exam-paper redesign of every page (#65 to #67), and the detector training code (#57, with Kaggle fixes in #68 and #69).
+
+1. **Detector model**: Nawazish runs both Kaggle notebooks (01 about 2 h, 02 about 6 to 9 h, T4 + internet), unzips the model into `detector/model/` and copies results to `docs/results/`. Both are still empty.
+2. **#26 fallback drills**: on the Mac with real Ollama and Whisper (`docker compose --profile drills run --rm drills`), then feature freeze.
+3. **#27 controlled evaluation**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code from #25, planted copies) plus the Locust load test.
+4. **#28** backup demo video.
+5. Report: #29 results, #30 screenshots, #31 report (Claude writes it from `docs/`), #32 review and rehearsal.
 
 ## Holds: don't start these unless asked
 
 - The Python ML question pack (beyond the merged ML libraries in the sandbox): Nawazish said "stop it".
 - New subjects (COA, EC) are future scope only.
-- There is no lab pilot with faculty or classmates; it isn't possible. Call the 11 Nov trial a "controlled evaluation".
+- There is no lab pilot with faculty or classmates; it isn't possible. Call the trial (#27) a "controlled evaluation".
 
 ## Report rules
 
