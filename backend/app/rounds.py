@@ -36,6 +36,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -334,8 +335,11 @@ def run_round(tag: str, out: Path) -> int:
             f"{result['passed']}/{result['total']} hidden tests",
         )
 
-    for seat in seats:
-        take_viva(seat, log)
+    # All at once, as in a lab: each viva's clock starts when its questions are ready, so
+    # answering one after another could let a later one run out of time
+    with ThreadPoolExecutor(max_workers=len(seats)) as pool:
+        for done in [pool.submit(take_viva, seat, log) for seat in seats]:
+            done.result()
     log.check(True, "all 15 vivas answered and finished")
 
     for language, exam_id in exams.items():
@@ -481,7 +485,8 @@ def set_up_load(tag: str, students: int) -> int:
     passwords = add_students(teacher, rolls, f"Load {tag}")
     original, versions = load_problem(tag)
     problem_id = make_problem(teacher, original, versions)
-    cols = 6
+    # Six a row, like a lab bench, and wider when 26 rows (A to Z) aren't enough
+    cols = max(6, -(-students // 26))
     title = f"Load test {tag}"
     exam = ok(
         teacher.post(
