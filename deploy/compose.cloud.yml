@@ -1,0 +1,67 @@
+# LabExam AI on a cloud server (docs/deploy.md). Merged over docker-compose.yml: .env on the
+# server sets COMPOSE_FILE=docker-compose.yml:deploy/compose.cloud.yml, so a plain
+# `docker compose up -d --build` uses both files. Only Caddy (ports 80 and 443) is open to the
+# internet; the database, sandbox, API and Ollama stay inside the server, as on a laptop.
+services:
+  # Qwen2.5-Coder runs on the server's CPU, inside the server: no code leaves it
+  ollama:
+    image: ollama/ollama:0.40.16
+    restart: unless-stopped
+    environment:
+      # Keep the model loaded between viva questions instead of reading 5 GB from disk again
+      OLLAMA_KEEP_ALIVE: 24h
+    volumes:
+      - ollama:/root/.ollama
+
+  api:
+    restart: unless-stopped
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_started
+
+  worker:
+    restart: unless-stopped
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_started
+
+  db:
+    restart: unless-stopped
+
+  sandbox:
+    restart: unless-stopped
+
+  # The web app and the API at https://$SITE_ADDRESS, with a Let's Encrypt certificate
+  web:
+    build:
+      context: ./frontend
+      target: cloud
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env (see docs/deploy.md)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # The certificate, kept across restarts so Let's Encrypt isn't asked again
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        # Inside the server the public name leads straight to Caddy, so deploy/check.sh can run
+        # whole exams over the real https certificate without going out to the internet and back
+        aliases:
+          - ${SITE_ADDRESS}
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  ollama:
+  caddy_data:
+  caddy_config:
