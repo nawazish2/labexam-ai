@@ -34,7 +34,7 @@ export function Wordmark({ to, size = 'default' }: { to?: string; size?: 'defaul
     </span>
   )
   return to ? (
-    <Link to={to} className="paper-focus text-ink no-underline hover:text-ink">
+    <Link to={to} className="paper-focus -my-1 inline-block py-1 text-ink no-underline hover:text-ink">
       {text}
     </Link>
   ) : (
@@ -45,7 +45,7 @@ export function Wordmark({ to, size = 'default' }: { to?: string; size?: 'defaul
 /** Mono links; the current page is ink and underlined, the others muted. */
 export function Nav({ items, label = 'Main' }: { items: NavItem[]; label?: string }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-1">
+    <nav aria-label={label} className="flex flex-wrap gap-1 max-sm:-ml-2.5">
       {items.map((item) => (
         <NavLink
           key={item.to}
@@ -53,7 +53,7 @@ export function Nav({ items, label = 'Main' }: { items: NavItem[]; label?: strin
           end={item.end}
           className={({ isActive }) =>
             cn(
-              'paper-focus inline-flex min-h-11 items-center px-[18px] font-mono text-sm font-semibold',
+              'paper-focus inline-flex min-h-11 items-center px-2.5 font-mono text-sm font-semibold sm:px-[18px]',
               isActive
                 ? 'text-ink underline decoration-2 underline-offset-[6px]'
                 : 'text-muted no-underline hover:text-ink',
