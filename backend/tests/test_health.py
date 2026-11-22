@@ -23,8 +23,9 @@ class BrokenSession:
 
 
 def test_health_ok(client, sqlite_db, tmp_path, monkeypatch):
-    # An empty model folder, whatever this machine has downloaded
+    # Empty model folders, whatever this machine has downloaded or copied into detector/model
     monkeypatch.setenv("HF_HOME", str(tmp_path))
+    monkeypatch.setattr(get_settings(), "detector_dir", str(tmp_path / "detector"))
     app.dependency_overrides[get_db] = lambda: sqlite_db
     app.dependency_overrides[get_sandbox] = lambda: FakeSandbox(up=True)
     app.dependency_overrides[get_llm] = lambda: FakeLLM()
