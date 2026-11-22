@@ -5,7 +5,7 @@ import onnx
 import pytest
 from onnx import TensorProto, helper
 from sqlalchemy import delete, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from tokenizers import Tokenizer, models, pre_tokenizers
 
 from app import detector, exams, worker
@@ -202,3 +202,25 @@ def test_the_worker_runs_the_detector_lane(engine, sqlite_db, live, students, mo
     sqlite_db.expire_all()
     assert sqlite_db.get(Submission, answer.id).detection.model == "tiny-test"
     assert worker.run_next(sessions, lane) is False
+
+
+def test_an_answer_deleted_while_it_is_scored_is_skipped(engine, sqlite_db, live, students, model):
+    answer = handed_in(sqlite_db, live, students, SUSPECT)
+    scorer = detector.OnnxDetector(model)
+
+    class DeletedMeanwhile:
+        settings = scorer.settings
+
+        def score(self, code, language=""):
+            # A teacher deletes the exam, in another request, while the model is busy
+            sqlite_db.execute(delete(Job))
+            sqlite_db.execute(delete(Submission).where(Submission.id == answer.id))
+            sqlite_db.commit()
+            return scorer.score(code, language)
+
+    with Session(engine, expire_on_commit=False) as db:
+        detector.detect(db, answer.id, DeletedMeanwhile())
+
+    sqlite_db.expire_all()
+    assert sqlite_db.get(Submission, answer.id) is None
+    assert sqlite_db.scalars(select(DetectorScore)).all() == []
