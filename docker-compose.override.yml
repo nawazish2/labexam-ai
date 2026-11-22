@@ -6,6 +6,9 @@ services:
   api:
     build:
       target: dev
+    # Its own image name: the dev image has no code inside (backend/ is mounted), so the
+    # trial setup (docker-compose.yml alone) must never pick it up in place of its own
+    image: labexam-api-dev
     volumes:
       - ./backend:/app
       # Backend regression tests exercise the load-test polling code too.
@@ -16,6 +19,7 @@ services:
   worker:
     build:
       target: dev
+    image: labexam-worker-dev
     # Restarts the worker when a Python file changes, like the API's --reload
     command: ["watchfiles", "--filter", "python", "python -m app.worker", "app"]
     volumes:

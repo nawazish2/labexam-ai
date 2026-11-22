@@ -206,8 +206,16 @@ def size_problem(base: Size, size: Size) -> str | None:
     return None
 
 
+def words(text: str) -> list[str]:
+    """The statement's words, with every one-letter name and every number made the same, so
+    a variant that only renames x and y to m and n, or changes 5 to 7, still counts as a copy."""
+    return [
+        "#" if len(w) == 1 or w.isdigit() else w for w in re.findall(r"[a-z0-9]+", text.lower())
+    ]
+
+
 def similarity(one: str, other: str) -> float:
-    return SequenceMatcher(None, one.lower().split(), other.lower().split()).ratio()
+    return SequenceMatcher(None, words(one), words(other)).ratio()
 
 
 def copy_problem(statement: str, variants: list[Variant]) -> str | None:

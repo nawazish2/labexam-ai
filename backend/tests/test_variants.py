@@ -56,6 +56,13 @@ def test_similarity_ignores_case_and_spacing():
     assert similarity("Print the sum of two numbers", "Find the largest of three values") < 0.5
 
 
+def test_renamed_variables_and_numbers_still_count_as_the_same_statement():
+    base = "Read two integers x and y (1 <= x, y <= 1000) and print x + y."
+    renamed = "Read two integers m and n (1 <= m, n <= 5000) and print m + n."
+    assert similarity(base, renamed) == 1
+    assert similarity(base, "Read a word and print it backwards, one letter per line.") < 0.6
+
+
 @pytest.mark.parametrize(
     ("broken", "message"),
     [
