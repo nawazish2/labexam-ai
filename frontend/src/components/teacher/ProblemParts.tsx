@@ -156,7 +156,7 @@ export function Segmented<T extends string | boolean>({
           aria-checked={value === option.key}
           onClick={() => onChange(option.key)}
           className={cn(
-            'paper-focus -ml-[1.5px] min-h-[38px] cursor-pointer border-[1.5px] border-ink px-3 font-mono text-13 font-semibold whitespace-nowrap first:ml-0',
+            'paper-focus -ml-[1.5px] min-h-11 sm:min-h-[38px] cursor-pointer border-[1.5px] border-ink px-3 font-mono text-13 font-semibold whitespace-nowrap first:ml-0',
             value === option.key ? 'bg-ink text-sheet' : 'bg-transparent text-ink hover:bg-sheet-input',
           )}
         >

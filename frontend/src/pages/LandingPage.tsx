@@ -230,7 +230,7 @@ export function LandingPage() {
           </span>
           <span className="paper-cap">Fair lab practicals</span>
           <div className="flex-1" />
-          <Link to="/login" className="paper-focus font-mono text-sm font-semibold text-ink">
+          <Link to="/login" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink">
             Sign in
           </Link>
         </footer>

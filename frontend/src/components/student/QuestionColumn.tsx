@@ -3,9 +3,14 @@
 
 import { useState } from 'react'
 
+import { RowsTable } from '@/components/student/SqlRows'
+import { sqlRows, sqlSchema } from '@/lib/sql'
+import { cn } from '@/lib/utils'
 import { comparedBy, fileSize, type Question } from '@/lib/student'
 
 export function QuestionColumn({ question, sql }: { question: Question; sql: boolean }) {
+  // Every sample database has the same tables, so the first one gives the schema
+  const tables = sql && question.samples.length > 0 ? sqlSchema(question.samples[0].input) : []
   return (
     <section aria-label="Question" className="flex min-w-0 flex-[1_1_360px] flex-col gap-[22px] lg:max-w-[470px]">
       <div className="flex items-start gap-[18px]">
@@ -33,6 +38,20 @@ export function QuestionColumn({ question, sql }: { question: Question; sql: boo
         </div>
       </dl>
 
+      {tables.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <span className="paper-cap">{tables.length === 1 ? 'The table' : 'The tables'}</span>
+          <dl className="m-0 flex flex-col gap-2">
+            {tables.map((table) => (
+              <div key={table.name} className="flex flex-col gap-0.5">
+                <dt className="font-mono text-[15px] font-semibold break-all">{table.name}</dt>
+                <dd className="m-0 font-mono text-13 leading-[1.6] break-words text-ink-2">{table.columns.join(', ')}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
       {question.files.length > 0 && (
         <div className="flex flex-col gap-2.5">
           <span className="paper-cap">Data {question.files.length === 1 ? 'file' : 'files'} next to your program</span>
@@ -57,21 +76,31 @@ export function QuestionColumn({ question, sql }: { question: Question; sql: boo
         <div className="flex flex-col gap-3">
           <span className="paper-cap">{question.samples.length === 1 ? 'Example' : 'Examples'}</span>
           {question.samples.map((sample, index) => (
-            <div key={index} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-b-0">
+            <div key={index} className="flex flex-col gap-3 border-b border-rule pb-3 last:border-b-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-13 font-semibold">
                   Sample {index + 1}
-                  {sql && ' · the database'}
                 </span>
                 <CopyButton text={sample.input} label={`Copy sample ${index + 1} ${sql ? 'database' : 'input'}`} />
               </div>
-              <Block label={sql ? 'Tables' : 'Input'} text={sample.input} />
-              <Block label={sql ? 'Rows your query should return' : 'Output'} text={sample.expected_output || (sql ? '(no rows)' : '')} />
+              {sql ? (
+                <Block label="The database (SQL that creates and fills it)" text={sample.input} boxed />
+              ) : (
+                <Block label="Input" text={sample.input} />
+              )}
+              {sql ? (
+                <div className="flex flex-col gap-1">
+                  <span className="paper-cap">Rows your query should return</span>
+                  <RowsTable rows={sqlRows(sample.expected_output)} label={`Rows expected on sample ${index + 1}`} />
+                </div>
+              ) : (
+                <Block label="Output" text={sample.expected_output} />
+              )}
             </div>
           ))}
           {sql && (
             <p className="m-0 text-[15px] text-muted">
-              Values are split by “ | ”. Rows are compared in any order unless your query has ORDER BY.
+              Rows are compared in any order unless your query has ORDER BY. The column names don’t matter, only the values.
             </p>
           )}
         </div>
@@ -82,17 +111,26 @@ export function QuestionColumn({ question, sql }: { question: Question; sql: boo
       )}
 
       <p className="m-0 text-base leading-[1.55] text-pretty text-muted italic">
-        Hidden tests run when you hand in. A short spoken viva then asks you to explain the code you wrote.
+        {sql
+          ? 'When you hand in, a short spoken viva asks you to explain your query.'
+          : 'Hidden tests run when you hand in. A short spoken viva then asks you to explain the code you wrote.'}
       </p>
     </section>
   )
 }
 
-function Block({ label, text }: { label: string; text: string }) {
+function Block({ label, text, boxed = false }: { label: string; text: string; boxed?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="paper-cap">{label}</span>
-      <pre className="m-0 max-h-48 overflow-auto font-mono text-[15px] leading-[1.7] whitespace-pre-wrap">{text || ' '}</pre>
+      <pre
+        className={cn(
+          'm-0 max-h-48 overflow-auto font-mono leading-[1.7] whitespace-pre-wrap',
+          boxed ? 'border border-rule bg-sheet px-3 py-2 text-13' : 'text-[15px]',
+        )}
+      >
+        {text || ' '}
+      </pre>
     </div>
   )
 }

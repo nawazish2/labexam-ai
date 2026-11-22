@@ -87,19 +87,20 @@ export function StatRow({ stats, className }: { stats: Stat[]; className?: strin
   return (
     <dl
       className={cn(
-        'm-0 grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] border-y-[1.5px] border-ink',
+        // Two to a row on a phone, ruled between; side by side on anything wider
+        'm-0 grid grid-cols-2 border-y-[1.5px] border-ink sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]',
         className,
       )}
     >
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="relative flex flex-col gap-1.5 border-rule px-0 py-4 not-first:pl-6 sm:not-first:border-l"
+          className="relative flex min-w-0 flex-col gap-1.5 border-rule px-0 py-4 max-sm:even:border-l max-sm:even:pl-4 max-sm:nth-[n+3]:border-t sm:not-first:border-l sm:not-first:pl-6"
         >
           <dt className={cn('paper-cap', stat.flag && 'text-red-pen')}>{stat.label}</dt>
           <dd
             className={cn(
-              'm-0 flex items-baseline gap-2 text-[54px] tabular-nums leading-none font-medium',
+              'm-0 flex items-baseline gap-2 text-[44px] tabular-nums leading-none font-medium sm:text-[54px]',
               stat.flag && 'text-red-pen',
             )}
           >

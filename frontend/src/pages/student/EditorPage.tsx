@@ -144,7 +144,7 @@ export function EditorPage({ exam, live }: { exam: StudentExam; live: ReturnType
         <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-9">
           <AnswerSheet
             fileName={FILE_NAMES[language]}
-            meta={`${LANGUAGE_NAMES[language]} · sandboxed`}
+            meta={language === 'sql' ? 'SQLite · sample data in memory' : `${LANGUAGE_NAMES[language]} · sandboxed`}
             status={
               <>
                 {lines} {lines === 1 ? 'line' : 'lines'} · <SaveStatus state={autosave.state} />
@@ -153,7 +153,7 @@ export function EditorPage({ exam, live }: { exam: StudentExam; live: ReturnType
             actions={
               <>
                 <Button onClick={() => runRef.current()} disabled={sample.running}>
-                  {sample.running ? 'Running…' : 'Run sample tests'}
+                  {sample.running ? 'Running…' : language === 'sql' ? 'Run on sample data' : 'Run sample tests'}
                 </Button>
                 <span className="self-center font-mono text-13 text-muted">Ctrl + Enter</span>
                 <div className="flex-1" />
@@ -191,6 +191,7 @@ export function EditorPage({ exam, live }: { exam: StudentExam; live: ReturnType
             ranAt={sample.ranAt}
             error={sample.error}
             samples={exam.question?.samples.length ?? 0}
+            sql={language === 'sql'}
           />
 
           <p className="m-0 text-base text-muted">
