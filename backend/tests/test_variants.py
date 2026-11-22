@@ -110,7 +110,7 @@ def test_a_good_candidate_becomes_a_variant_waiting_for_approval(sqlite_db, vari
     assert [test.expected_output for test in new.tests][:2] == ["6\n", "0\n"]
     # Its solution ran on its tests, then the brute-force one, and the solution goes in the
     # queue as a check like any other
-    assert [call["source"] for call in sandbox.calls] == [
+    assert [call["source"] for call in sandbox.calls[:2]] == [
         THREE.strip(),
         "print(sum(map(int, input().split())))",
     ]
@@ -118,6 +118,14 @@ def test_a_good_candidate_becomes_a_variant_waiting_for_approval(sqlite_db, vari
     assert (check.kind, check.user_id) == (SubmissionKind.solution_check, None)
     job = sqlite_db.scalar(select(Job).where(Job.subject_id == check.id))
     assert job.kind == JobKind.grade
+
+
+FOUR = answer(
+    title="Sum of four",
+    statement="Add up four integers.",
+    solution="a, b, c, d = map(int, input().split())\nprint(a + b + c + d)\n",
+    tests=cases([(n, 1, 2, 3) for n in range(8)]),
+)
 
 
 class TwoPrograms(FakeSandbox):
@@ -184,7 +192,7 @@ def test_three_rejections_fail_the_job(sqlite_db, variant, candidate, sandbox, r
 def test_later_variants_are_told_about_the_earlier_ones(sqlite_db, variant):
     first = FakeLLM(answer())
     variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), first)
-    second = FakeLLM(answer(), answer(title="Sum of four", statement="Add up four integers."))
+    second = FakeLLM(answer(), FOUR)
 
     variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), second)
 
@@ -224,7 +232,7 @@ def test_each_try_is_given_one_task_from_the_ideas(sqlite_db, variant):
 
 def test_existing_variants_are_left_out_of_the_ideas(sqlite_db, variant):
     variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), FakeLLM(answer()))
-    llm = FakeLLM(answer(title="Sum of four", statement="Add up four integers."))
+    llm = FakeLLM(FOUR)
 
     variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), llm)
 
@@ -239,3 +247,29 @@ def test_without_ideas_the_variant_is_asked_for_anyway(sqlite_db, variant, ideas
 
     assert "this task" not in llm.prompts[0]
     assert variant.problem.variants[-1].title == "Sum of three"
+
+
+def test_a_task_that_gives_an_existing_variants_answers_is_the_same_task(sqlite_db, variant):
+    variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), FakeLLM(answer()))
+    # Worded nothing like V1, but it adds up three numbers just the same
+    reworded = answer(title="Total", statement="Your program gets a line with a trio of values.")
+    llm = FakeLLM(reworded, FOUR)
+
+    variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), llm)
+
+    first = attempts(sqlite_db, variant.problem_id)[1]
+    assert first.reason == (
+        "its solution gives the same answers as V1's on all of V1's tests, so it is the same "
+        "task as V1 (Sum of three)"
+    )
+    assert variant.problem.variants[-1].title == "Sum of four"
+
+
+def test_each_job_starts_on_a_different_idea(sqlite_db, variant):
+    ideas = ["Sum of three", "Sum of four", "Largest"]
+    variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), FakeLLM(answer(), ideas=ideas))
+    llm = FakeLLM(FOUR, ideas=ideas)
+
+    variants.generate(sqlite_db, variant.problem_id, FakeSandbox(), llm)
+
+    assert "this task: Sum of four" in llm.prompts[0]
