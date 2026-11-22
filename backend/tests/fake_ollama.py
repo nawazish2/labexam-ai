@@ -3,8 +3,9 @@
     python3 tests/fake_ollama.py   # listens on port 11434, like Ollama
 
 It answers /api/chat from the request alone, so any number of runs give the same results.
-Asked for a variant, it first gives one with a wrong expected output, which the checks must
-reject, then a different good variant each time. Asked for viva questions, it asks about an
+Asked for variant ideas, it lists three. Asked for a variant, it first gives one whose
+brute-force solution disagrees with its solution, which the checks must reject, then a
+different good variant each time. Asked for viva questions, it asks about an
 A + B program; asked to score a viva answer, it gives 2. Standard library only, so it runs on
 the CI machine without the backend's packages.
 """
@@ -29,6 +30,7 @@ GOOD = [
         "statement": "Three integers x, y and z (each between -1000 and 1000) are given on one "
         "line. Output their total.",
         "solution": "x, y, z = map(int, input().split())\nprint(x + y + z)\n",
+        "check": "print(sum(int(part) for part in input().split()))\n",
         "tests": tests([*THREES, (-1000, 1000, 0)], sum),
     },
     {
@@ -36,17 +38,20 @@ GOOD = [
         "statement": "You get three whole numbers on a single line, all in the range -1000 to "
         "1000. Print whichever one is biggest.",
         "solution": "x, y, z = map(int, input().split())\nprint(max(x, y, z))\n",
+        "check": "print(sorted(int(part) for part in input().split())[-1])\n",
         "tests": tests([*THREES, (-5, -9, -7)], max),
     },
     {
         "title": "Product of two",
         "statement": "Given a and b (-1000 <= a, b <= 1000) separated by a space, write a * b.",
         "solution": "a, b = map(int, input().split())\nprint(a * b)\n",
+        "check": "a, b = input().split()\nprint(int(a) * int(b))\n",
         "tests": tests(TWOS, lambda row: row[0] * row[1]),
     },
 ]
 WRONG = json.loads(json.dumps(GOOD[0]))
-WRONG["tests"][3]["expected_output"] = "14\n"
+WRONG["check"] = "x, y, z = map(int, input().split())\nprint(x + y)\n"
+IDEAS = ["Print the sum of three numbers", "Print the largest of three", "Print a times b"]
 
 
 VIVA_QUESTIONS = {
@@ -89,6 +94,8 @@ class Ollama(BaseHTTPRequestHandler):
         wanted = body["format"]["required"]
         if wanted == ["explain", "modify", "predict"]:
             reply = VIVA_QUESTIONS
+        elif wanted == ["ideas"]:
+            reply = {"ideas": IDEAS}
         elif wanted == ["score", "reason"]:
             reply = {"score": 2, "reason": "Correct and specific to the code."}
         else:
