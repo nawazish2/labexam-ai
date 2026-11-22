@@ -148,7 +148,8 @@ services:
   drills:
     build: ./backend
     profiles: ["drills"]
-    command: ["python", "-m", "app.drills"]
+    # An entrypoint rather than a command, so `run --rm drills sandbox worker` picks drills
+    entrypoint: ["python", "-m", "app.drills"]
     environment:
       <<: *backend-env
       API_URL: http://api:8000
