@@ -1,0 +1,32 @@
+# LabExam AI online (docs/deploy.md). SITE_ADDRESS is the server's public name, such as
+# labexam.140-238-1-2.sslip.io or labexam.example.in; Caddy gets its https certificate from
+# Let's Encrypt the first time it starts and renews it by itself. https lets the viva page
+# use the microphone.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The API, including the exam clock's and the live view's WebSockets. Caddy keeps the
+	# browser's Host header and sets X-Forwarded-Proto, so the login cookie is marked secure
+	# and the sockets' same-page check holds.
+	handle /api/* {
+		# Spoken viva answers are uploaded here (the API refuses more than 5 MB itself)
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# The built web app; every other path is a page of the app itself
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}
