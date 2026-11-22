@@ -56,6 +56,9 @@ say "Downloading ${model:-qwen2.5-coder:7b} into Ollama (about 5 GB)"
 $DOCKER compose exec -T ollama ollama pull "${model:-qwen2.5-coder:7b}"
 
 say "Done. LabExam AI is at https://$site"
+if [ "$DOCKER" != "docker" ]; then
+    echo "First log out and SSH in again, so docker works without sudo for the commands below."
+fi
 echo "Next: make a teacher account (never the demo accounts online):"
 echo "  docker compose exec api python -m app.users add-teacher --name \"Your Name\" --email you@college.edu"
 echo "Then check it end to end:  sh deploy/check.sh"
