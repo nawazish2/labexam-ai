@@ -83,8 +83,7 @@ def fingerprints(code: str, k: int = 5, window: int = 4) -> set[int]:
     # crc32 rather than hash(): Python salts hash() differently in every process, which made
     # the fingerprints, and so the baseline's results, change from run to run
     grams = [
-        zlib.crc32(" ".join(tokens[i : i + k]).encode())
-        for i in range(max(1, len(tokens) - k + 1))
+        zlib.crc32(" ".join(tokens[i : i + k]).encode()) for i in range(max(1, len(tokens) - k + 1))
     ]
     if len(grams) <= window:
         return set(grams)
