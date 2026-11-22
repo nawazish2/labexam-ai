@@ -12,7 +12,11 @@ describe('sqlRows', () => {
 
   test('no output is no rows', () => {
     expect(sqlRows('')).toEqual([])
-    expect(sqlRows('\n\r\n')).toEqual([])
+  })
+
+  test('a row whose only value is an empty string is kept', () => {
+    expect(sqlRows('\nAlice\n')).toEqual([[''], ['Alice']])
+    expect(sqlRows('Alice\r\n\r\n')).toEqual([['Alice'], ['']])
   })
 })
 
@@ -27,6 +31,12 @@ describe('sqlSchema', () => {
       { name: 'students', columns: ['id', 'name', 'cgpa', 'dept_id'] },
       { name: 'dept', columns: ['id', 'name'] },
     ])
+  })
+
+  test('brackets and commas inside quoted text or comments are not structure', () => {
+    const script = `CREATE TABLE people (id INT, note TEXT DEFAULT ')', -- the (odd) one
+      tag TEXT DEFAULT 'a, b', age INT /* years ) */);`
+    expect(sqlSchema(script)).toEqual([{ name: 'people', columns: ['id', 'note', 'tag', 'age'] }])
   })
 
   test('a script with no tables gives none', () => {
