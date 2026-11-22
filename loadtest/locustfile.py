@@ -14,9 +14,20 @@ hidden-test result. Besides the usual request times, Locust reports two made-up 
 
 The second is the number the report needs: how long a student waits for marks when the whole
 lab hands in together. CSV files land in docs/results/ (loadtest_stats.csv and friends).
+
+Against another server, such as the deployed site, the exam is set up through its API instead
+(`python -m app.rounds load`, which writes the students' logins to a file), and Locust is
+pointed at it:
+
+    LOADTEST_HOST=https://labexam.example.org LOADTEST_SETUP=/mnt/loadtest/logins/<tag>.json \
+    LOADTEST_TEACHER=<email> LOADTEST_TEACHER_PASSWORD=<password> \
+    docker compose --profile loadtest run --rm --no-deps loadtest
+
+scripts/test-round.sh does all of that for a test round (docs/test-rounds.md).
 """
 
 import itertools
+import json
 import os
 import random
 import time
@@ -27,8 +38,17 @@ from locust import HttpUser, between, constant, events, task
 from locust.exception import StopUser
 
 PASSWORD = os.environ.get("LOADTEST_PASSWORD", "")
-TEACHER = os.environ.get("LOADTEST_TEACHER", "loadtest-teacher@example.com")
+TEACHER = os.environ.get("LOADTEST_TEACHER") or "loadtest-teacher@example.com"
+TEACHER_PASSWORD = os.environ.get("LOADTEST_TEACHER_PASSWORD") or PASSWORD
+# From `python -m app.rounds load`: the exam's title and each student's own login
+SETUP = os.environ.get("LOADTEST_SETUP", "")
 EXAM_TITLE = os.environ.get("LOADTEST_EXAM", "Load test")
+LOGINS: list[tuple[str, str]] = []
+if SETUP:
+    with open(SETUP, encoding="utf-8") as file:
+        setup = json.load(file)
+    EXAM_TITLE = setup["exam_title"]
+    LOGINS = [(student["login"], student["password"]) for student in setup["students"]]
 # How long everyone types before the whole lab hands in together
 TYPING_SECONDS = float(os.environ.get("LOADTEST_TYPING_SECONDS", "60"))
 AUTOSAVE_SECONDS = 10
@@ -51,15 +71,19 @@ ANSWERS = {
 # Most of a lab writes Python or C++; Java's compile step makes it the heaviest to grade
 LANGUAGE_MIX = ["python"] * 5 + ["cpp"] * 3 + ["java"] * 2
 
-roll_numbers = (f"LT{n:03d}" for n in itertools.count(1))
+# Each virtual student takes the next login
+logins = iter(LOGINS) if LOGINS else ((f"LT{n:03d}", PASSWORD) for n in itertools.count(1))
 hand_in_at = 0.0
 
 
 @events.test_start.add_listener
 def set_the_moment(environment, **_):
     global hand_in_at
-    if not PASSWORD:
-        raise SystemExit("Set LOADTEST_PASSWORD to the password `python -m app.seed load` printed.")
+    if not PASSWORD and not LOGINS:
+        raise SystemExit(
+            "Set LOADTEST_PASSWORD to the password `python -m app.seed load` printed, "
+            "or LOADTEST_SETUP to the file `python -m app.rounds load` wrote."
+        )
     hand_in_at = time.time() + TYPING_SECONDS
 
 
@@ -84,10 +108,13 @@ class Student(HttpUser):
     wait_time = constant(0)
 
     def on_start(self):
-        self.roll = next(roll_numbers)
+        try:
+            self.roll, password = next(logins)
+        except StopIteration:
+            raise StopUser("More virtual students than logins in LOADTEST_SETUP.") from None
         self.client.post(
             "/api/auth/login",
-            json={"login": self.roll, "password": PASSWORD},
+            json={"login": self.roll, "password": password},
             name="sign in",
         ).raise_for_status()
         exams = self.client.get("/api/student/exams", name="my exams").json()
@@ -203,7 +230,7 @@ class Teacher(HttpUser):
     def on_start(self):
         self.client.post(
             "/api/auth/login",
-            json={"login": TEACHER, "password": PASSWORD},
+            json={"login": TEACHER, "password": TEACHER_PASSWORD},
             name="sign in",
         ).raise_for_status()
         exams = self.client.get("/api/exams", name="teacher exams").json()
