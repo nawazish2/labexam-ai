@@ -63,7 +63,7 @@ Train the three strongest models that fit on a free GPU, then pick the winner on
 | --- | --- | --- |
 | `microsoft/unixcoder-base` | 125M | Best binary detector in the [CoDet-M4](https://arxiv.org/html/2503.13733v1) study (98.65% accuracy) and the most robust there on unseen languages |
 | `answerdotai/ModernBERT-base` | 149M | Newer encoder pre-trained with code; the [DroidDetect](https://arxiv.org/html/2507.10583v3) detectors are built on it and stayed robust on code written to fool detectors |
-| `Qwen/Qwen2.5-Coder-1.5B` with LoRA | 1.5B | An LLM that has seen far more code. In SemEval-2026, LLMs fine-tuned with LoRA generalised best when trained gently: one epoch (LoRA rank 16 at learning rate 1e-4, on at most 20,000 training rows to fit the T4's time). Slower to train and to run, so it must clearly win to be chosen |
+| `Qwen/Qwen2.5-Coder-1.5B` with LoRA | 1.5B | An LLM that has seen far more code. In SemEval-2026, LLMs fine-tuned with LoRA generalised best when trained gently: one epoch (LoRA rank 16 at learning rate 1e-4, on at most 20,000 training rows to fit the T4's time). Slower to train and to run, so it must clearly win to be chosen. Supported by the scripts, but left out of the final notebook run: it failed in run 1 and doesn't fit the remaining free GPU time |
 
 **Order of work:** one seed of each model first, then 3 seeds for the best two. If the best two are close, average their probabilities (a two-model ensemble) and keep it only if it beats both on the hard test sets. In the report, present it as "we compared three models and an ensemble, and chose the most robust".
 
@@ -80,7 +80,7 @@ Train the three strongest models that fit on a free GPU, then pick the winner on
 
 On a free T4, one run on about 40,000 samples should take roughly 1 to 2 hours; that is an estimate, so time the first epoch and plan from it.
 
-**After training, calibrate.** Fit one temperature value on the validation set so a score of 0.8 really means about 80%. Then pick the threshold where the false-flag rate on human validation code is 5% or lower. The detector is only a viva hint, so it should rarely point at an honest student.
+**After training, calibrate.** Fit one temperature value on the validation set so a score of 0.8 really means about 80%. Then pick the threshold where the false-flag rate is 5% or lower on human validation code and on the real student code of half the POJ-104 problems (picked by a stable hash); POJ-104 results are reported on the other half only. Run 1 showed why: tuned on validation code alone, the threshold flagged 76% of the POJ-104 student programs. The detector is only a viva hint, so it should rarely point at an honest student.
 
 **Optional, if time remains:** the [DroidCollection](https://arxiv.org/html/2507.10583v3) authors improved results by dropping the 7% of human training samples the model was most unsure about (measured with MC Dropout), since some may be mislabelled. Try it once and keep it only if validation F1 improves.
 
