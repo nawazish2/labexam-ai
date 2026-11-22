@@ -11,6 +11,7 @@ same format as a training run, so evaluate.py treats them alike:
 
 import argparse
 import re
+import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -79,7 +80,12 @@ def fingerprints(code: str, k: int = 5, window: int = 4) -> set[int]:
         t if t in KEYWORDS or not t[0].isalpha() and t[0] != "_" else "V"
         for t in TOKEN.findall(code)
     ]
-    grams = [hash(" ".join(tokens[i : i + k])) for i in range(max(1, len(tokens) - k + 1))]
+    # crc32 rather than hash(): Python salts hash() differently in every process, which made
+    # the fingerprints, and so the baseline's results, change from run to run
+    grams = [
+        zlib.crc32(" ".join(tokens[i : i + k]).encode())
+        for i in range(max(1, len(tokens) - k + 1))
+    ]
     if len(grams) <= window:
         return set(grams)
     return {min(grams[i : i + window]) for i in range(len(grams) - window + 1)}
