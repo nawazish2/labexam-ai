@@ -104,7 +104,9 @@ neighbouring seats get different questions of the same difficulty. List {count} 
 short sentence each. Every task practises the same programming skill on the same kind of \
 input as the original, and is about as hard, but asks for a different result: what is \
 computed or printed must change, not only the story or the names. No task may be the \
-original or one of the versions that already exist, and no two may be alike.
+original or one of the versions that already exist, and no two may be alike. Use only \
+what the original's input gives: for an SQL question, only the tables and columns it \
+describes. Don't make a task much easier than the original, such as only counting the items.
 
 Answer with JSON only."""
 
