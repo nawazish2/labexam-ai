@@ -22,7 +22,8 @@ const buttonVariants = cva(
       },
       size: {
         default: 'min-h-11 px-[18px]',
-        sm: 'min-h-[38px] px-3.5 text-13',
+        // 44px tap targets on phones; the compact size only where there is a mouse-sized screen
+        sm: 'min-h-11 px-3.5 text-13 sm:min-h-[38px]',
         lg: 'min-h-[50px] px-[22px]',
       },
     },

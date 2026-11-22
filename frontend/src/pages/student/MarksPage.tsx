@@ -51,7 +51,7 @@ export function MarksPage() {
       {exams.data && current !== null && (
         <div className="flex flex-wrap items-start gap-10 pb-14">
           {published.length > 0 && (
-            <nav aria-label="Exams with marks" className="flex w-full max-w-[320px] min-w-0 flex-[1_1_260px] flex-col">
+            <nav aria-label="Exams with marks" className="flex w-full min-w-0 flex-[1_1_260px] flex-col lg:max-w-[320px]">
               <ul className="m-0 list-none border-t-[1.5px] border-ink p-0">
                 {published.map((exam) => (
                   <li key={exam.exam_id}>
@@ -152,16 +152,16 @@ function Breakdown({ data }: { data: MyMarks }) {
         </thead>
         <tbody>
           <tr>
-            <Td>Hidden tests</Td>
-            <Td>{testsDetail}</Td>
+            <Td className="whitespace-normal">Hidden tests</Td>
+            <Td className="py-2 whitespace-normal">{testsDetail}</Td>
             <Td mono className="text-right whitespace-nowrap">
               {marks(tests.marks)} / {tests.out_of}
             </Td>
           </tr>
           {viva && (
             <tr>
-              <Td>Spoken viva</Td>
-              <Td>
+              <Td className="whitespace-normal">Spoken viva</Td>
+              <Td className="py-2 whitespace-normal">
                 {answered} of {viva.questions.length} answered
               </Td>
               <Td mono className="text-right whitespace-nowrap">
@@ -170,15 +170,15 @@ function Breakdown({ data }: { data: MyMarks }) {
             </tr>
           )}
           <tr>
-            <Td>Suggested total</Td>
-            <Td>Tests and viva, before your teacher’s review</Td>
+            <Td className="whitespace-normal">Suggested total</Td>
+            <Td className="py-2 whitespace-normal">Before your teacher’s review</Td>
             <Td mono className="text-right whitespace-nowrap">
               {marks(suggested)} / {data.out_of}
             </Td>
           </tr>
           <tr>
-            <Td className="font-semibold">Teacher’s final mark</Td>
-            <Td>{data.signed_off_by ? `Confirmed by ${data.signed_off_by}` : 'Confirmed by your teacher'}</Td>
+            <Td className="font-semibold whitespace-normal">Teacher’s final mark</Td>
+            <Td className="py-2 whitespace-normal">{data.signed_off_by ? `Confirmed by ${data.signed_off_by}` : 'Confirmed by your teacher'}</Td>
             <Td className="text-right">
               <RedPen size={30}>
                 {marks(data.total)} / {data.out_of}

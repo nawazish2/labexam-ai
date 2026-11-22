@@ -327,7 +327,7 @@ function Hints({ seat }: { seat: Seat }) {
   return (
     <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       {copy && (
-        <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-xl leading-none whitespace-nowrap" title="Copy check: review the pair">
+        <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen -my-3 inline-block py-3 text-xl leading-none whitespace-nowrap" title="Copy check: review the pair">
           copy {percent(seat.copy_match!)}
         </Link>
       )}
