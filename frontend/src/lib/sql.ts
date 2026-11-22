@@ -4,11 +4,10 @@
 
 /** The rows of the printed output, each split into its values */
 export function sqlRows(text: string): string[][] {
-  return text
-    .split('\n')
-    .map((line) => line.replace(/\r$/, ''))
-    .filter((line) => line.trim() !== '')
-    .map((line) => line.split(' | '))
+  // Only the newline after the last row goes: a blank line is a real row whose one value is ''
+  const body = text.replace(/\r?\n$/, '')
+  if (body === '') return []
+  return body.split('\n').map((line) => line.replace(/\r$/, '').split(' | '))
 }
 
 export interface Table {
@@ -18,10 +17,14 @@ export interface Table {
 
 const CREATE = /create\s+table\s+(?:if\s+not\s+exists\s+)?["`[]?(\w+)["`\]]?\s*\(/gi
 const NOT_A_COLUMN = /^(primary|foreign|unique|check|constraint)$/i
+// Quoted text and comments, blanked before reading, so a bracket or comma inside them can't end a
+// column list early ('' stays a valid empty string). Quoted names ("x", `x`) are kept.
+const STRINGS_AND_COMMENTS = /'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g
 
 /** The tables a sample's setup script creates, and their columns, for a short schema list.
  * Only CREATE TABLE is read; anything it can't follow is simply left out. */
-export function sqlSchema(script: string): Table[] {
+export function sqlSchema(source: string): Table[] {
+  const script = source.replace(STRINGS_AND_COMMENTS, (found) => (found.startsWith("'") ? "''" : ' '))
   const tables: Table[] = []
   for (const match of script.matchAll(CREATE)) {
     // The column list runs to the bracket that closes the one after the table name
