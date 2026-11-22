@@ -38,7 +38,10 @@ over `docker-compose.yml`), [`frontend/caddy/Caddyfile`](../frontend/caddy/Caddy
    - SSH keys: **Save private key** (for example as `~/.ssh/labexam-oracle.key` on the Mac).
    - Boot volume: 100 GB.
    - "Out of capacity" is common for free ARM machines: try another availability domain, or
-     again later.
+     again later. Or let [`deploy/oracle-retry.sh`](../deploy/oracle-retry.sh) keep asking from
+     the Mac until one is free (it needs the OCI CLI: `brew install oci-cli`, and an API key from
+     Profile → API keys → Add API key). It makes the network, opens ports 80 and 443, and prints
+     the public IP, so steps 3 and 4 are done too.
 3. Open the instance's **subnet → Security list → Add ingress rules**, source `0.0.0.0/0`:
    TCP port 80, TCP port 443 and UDP port 443.
 4. Note the instance's **public IP address**.
