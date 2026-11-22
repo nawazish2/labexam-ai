@@ -1,0 +1,549 @@
+{
+  "winner": {
+    "run": "/kaggle/working/runs/unixcoder-s42",
+    "model": "unixcoder",
+    "seed": 42,
+    "temperature": 2.0650971298313916,
+    "threshold": 0.9751243552622506,
+    "hard_score": 0.7755285533192522
+  },
+  "ensemble": {
+    "runs": [
+      "unixcoder-s42",
+      "modernbert-s7"
+    ],
+    "threshold": 0.9660373847229241,
+    "hard_score": 0.7244798158913577,
+    "beats_both": false
+  },
+  "runs": {
+    "winnowing": {
+      "model": "winnowing",
+      "seed": 0,
+      "baseline": true,
+      "temperature": 0.05000000000000001,
+      "threshold": 0.7478238276039533,
+      "hard_score": 0.6363338256406611,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.740990990990991,
+          "macro_f1": 0.7291059860892263,
+          "auroc": 0.8605255656056456,
+          "false_flag_rate": 0.04954954954954955,
+          "recall": 0.5315315315315315
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6412748643761302,
+          "macro_f1": 0.5171570169772117,
+          "auroc": 0.563482499565746,
+          "false_flag_rate": 0.10183875530410184,
+          "recall": 0.18609022556390978
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.39207258834765996,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.39207258834765996
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.6919831223628692,
+          "macro_f1": 0.6545672356993112,
+          "auroc": 0.7443490178163545,
+          "false_flag_rate": 0.12,
+          "recall": 0.4321608040201005
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.737,
+          "macro_f1": 0.7249269762179499,
+          "auroc": 0.851639375,
+          "false_flag_rate": 0.0535,
+          "recall": 0.5275
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9861796643632774,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.013820335636722606,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9815384615384616,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.018461538461538463,
+          "recall": null
+        }
+      }
+    },
+    "modernbert-s7": {
+      "model": "modernbert",
+      "seed": 7,
+      "baseline": false,
+      "temperature": 2.8727160642736873,
+      "threshold": 0.9883377600292218,
+      "hard_score": 0.6367254257221052,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.8661161161161162,
+          "macro_f1": 0.8637095177850644,
+          "auroc": 0.9919362555748943,
+          "false_flag_rate": 0.001001001001001001,
+          "recall": 0.7332332332332332
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6584538878842676,
+          "macro_f1": 0.44766195576165463,
+          "auroc": 0.6624672537071107,
+          "false_flag_rate": 0.001768033946251768,
+          "recall": 0.05639097744360902
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.5176695319961796,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.5176695319961796
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.7067510548523207,
+          "macro_f1": 0.6513138048741764,
+          "auroc": 0.8830881681132937,
+          "false_flag_rate": 0.04727272727272727,
+          "recall": 0.36683417085427134
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.869,
+          "macro_f1": 0.8667303851415571,
+          "auroc": 0.9940561250000001,
+          "false_flag_rate": 0.0005,
+          "recall": 0.7385
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9506416584402764,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.049358341559723594,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9302564102564103,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.06974358974358974,
+          "recall": null
+        }
+      }
+    },
+    "unixcoder-s7": {
+      "model": "unixcoder",
+      "seed": 7,
+      "baseline": false,
+      "temperature": 2.1928277729950274,
+      "threshold": 0.9797990435727668,
+      "hard_score": 0.7464081778499565,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.9014014014014013,
+          "macro_f1": 0.9004920461845374,
+          "auroc": 0.9911906400895389,
+          "false_flag_rate": 0.003003003003003003,
+          "recall": 0.8058058058058059
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6704339963833634,
+          "macro_f1": 0.4807235841081995,
+          "auroc": 0.6483685123345847,
+          "false_flag_rate": 0.002828854314002829,
+          "recall": 0.09147869674185463
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.8104106972301814,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.8104106972301814
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.7447257383966245,
+          "macro_f1": 0.7221907377537526,
+          "auroc": 0.8618821379625399,
+          "false_flag_rate": 0.11272727272727273,
+          "recall": 0.5477386934673367
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.9035,
+          "macro_f1": 0.9026852566399034,
+          "auroc": 0.9912952500000001,
+          "false_flag_rate": 0.005,
+          "recall": 0.812
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9506416584402764,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.049358341559723594,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9723076923076923,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.027692307692307693,
+          "recall": null
+        }
+      }
+    },
+    "unixcoder-s42": {
+      "model": "unixcoder",
+      "seed": 42,
+      "baseline": false,
+      "temperature": 2.0650971298313916,
+      "threshold": 0.9751243552622506,
+      "hard_score": 0.7755285533192522,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.9219219219219219,
+          "macro_f1": 0.9215142367626663,
+          "auroc": 0.9921486802117433,
+          "false_flag_rate": 0.006006006006006006,
+          "recall": 0.8498498498498499
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6751808318264014,
+          "macro_f1": 0.4940546353263749,
+          "auroc": 0.6613077291886009,
+          "false_flag_rate": 0.0038896746817538895,
+          "recall": 0.10651629072681704
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.8662846227316141,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.8662846227316141
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.7721518987341772,
+          "macro_f1": 0.7684416218856863,
+          "auroc": 0.8616811329374144,
+          "false_flag_rate": 0.22545454545454546,
+          "recall": 0.7688442211055276
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.92675,
+          "macro_f1": 0.9264122275251044,
+          "auroc": 0.9918107500000001,
+          "false_flag_rate": 0.0055,
+          "recall": 0.859
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9506416584402764,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.049358341559723594,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9733333333333334,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.02666666666666667,
+          "recall": null
+        }
+      }
+    },
+    "tfidf": {
+      "model": "tfidf",
+      "seed": 0,
+      "baseline": true,
+      "temperature": 0.759521053486453,
+      "threshold": 0.843264679896427,
+      "hard_score": 0.6780092502413322,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.8808808808808809,
+          "macro_f1": 0.8796260012940501,
+          "auroc": 0.970970970970971,
+          "false_flag_rate": 0.01701701701701702,
+          "recall": 0.7787787787787788
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6794755877034359,
+          "macro_f1": 0.5123297570616673,
+          "auroc": 0.6528649239789714,
+          "false_flag_rate": 0.010608203677510608,
+          "recall": 0.13032581453634084
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.6146131805157593,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.6146131805157593
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.7109704641350211,
+          "macro_f1": 0.6743248326186715,
+          "auroc": 0.800822293284605,
+          "false_flag_rate": 0.09818181818181818,
+          "recall": 0.4472361809045226
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.8805,
+          "macro_f1": 0.8791678252736419,
+          "auroc": 0.972888,
+          "false_flag_rate": 0.0145,
+          "recall": 0.7755
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9506416584402764,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.049358341559723594,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9107692307692308,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.08923076923076922,
+          "recall": null
+        }
+      }
+    },
+    "unixcoder-s1234": {
+      "model": "unixcoder",
+      "seed": 1234,
+      "baseline": false,
+      "temperature": 2.1280043092594036,
+      "threshold": 0.9850369455424107,
+      "hard_score": 0.6958020450410489,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.8786286286286287,
+          "macro_f1": 0.8768890951825552,
+          "auroc": 0.9921213756298841,
+          "false_flag_rate": 0.0025025025025025025,
+          "recall": 0.7597597597597597
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6645569620253164,
+          "macro_f1": 0.46356092962935364,
+          "auroc": 0.6565246213128295,
+          "false_flag_rate": 0.0014144271570014145,
+          "recall": 0.07268170426065163
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.6766953199617957,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.6766953199617957
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.7130801687763713,
+          "macro_f1": 0.6634647510858671,
+          "auroc": 0.8637094563727729,
+          "false_flag_rate": 0.05454545454545454,
+          "recall": 0.39195979899497485
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.877,
+          "macro_f1": 0.8751570369689956,
+          "auroc": 0.9925790000000001,
+          "false_flag_rate": 0.0015,
+          "recall": 0.7555
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9516288252714709,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.04837117472852912,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9794871794871794,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.020512820512820513,
+          "recall": null
+        }
+      }
+    },
+    "modernbert-s1234": {
+      "model": "modernbert",
+      "seed": 1234,
+      "baseline": false,
+      "temperature": 2.844125107985812,
+      "threshold": 0.9894600157017632,
+      "hard_score": 0.6303007400265455,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.8531031031031031,
+          "macro_f1": 0.8499083095498264,
+          "auroc": 0.9918689961232504,
+          "false_flag_rate": 0.001001001001001001,
+          "recall": 0.7072072072072072
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.658001808318264,
+          "macro_f1": 0.4449223568553645,
+          "auroc": 0.6575006956925553,
+          "false_flag_rate": 0.0007072135785007072,
+          "recall": 0.05325814536340852
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.5138490926456543,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.5138490926456543
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.6835443037974683,
+          "macro_f1": 0.6198674080410607,
+          "auroc": 0.8729008679762449,
+          "false_flag_rate": 0.05818181818181818,
+          "recall": 0.32663316582914576
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.86075,
+          "macro_f1": 0.8579964717094618,
+          "auroc": 0.99401075,
+          "false_flag_rate": 0.0,
+          "recall": 0.7215
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9506416584402764,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.049358341559723594,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9425641025641026,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.057435897435897436,
+          "recall": null
+        }
+      }
+    },
+    "modernbert-s42": {
+      "model": "modernbert",
+      "seed": 42,
+      "baseline": false,
+      "temperature": 2.78779402529347,
+      "threshold": 0.994001130194653,
+      "hard_score": 0.603606810845039,
+      "metrics": {
+        "val": {
+          "rows": 3996,
+          "accuracy": 0.8175675675675675,
+          "macro_f1": 0.8113579691124256,
+          "auroc": 0.9922337252167082,
+          "false_flag_rate": 0.001001001001001001,
+          "recall": 0.6361361361361362
+        },
+        "aigcodeset": {
+          "rows": 4424,
+          "accuracy": 0.6586799276672695,
+          "macro_f1": 0.44627465647052894,
+          "auroc": 0.6693057564349346,
+          "false_flag_rate": 0.0003536067892503536,
+          "recall": 0.05451127819548872
+        },
+        "test_gpt4o": {
+          "rows": 2094,
+          "accuracy": 0.45081184336198665,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": null,
+          "recall": 0.45081184336198665
+        },
+        "semeval_c": {
+          "rows": 474,
+          "accuracy": 0.6624472573839663,
+          "macro_f1": 0.5675971538040503,
+          "auroc": 0.8788396528095022,
+          "false_flag_rate": 0.025454545454545455,
+          "recall": 0.23115577889447236
+        },
+        "test": {
+          "rows": 4000,
+          "accuracy": 0.81725,
+          "macro_f1": 0.8109357136811483,
+          "auroc": 0.993521875,
+          "false_flag_rate": 0.0,
+          "recall": 0.6345
+        },
+        "poj104_calib": {
+          "rows": 1013,
+          "accuracy": 0.9516288252714709,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.04837117472852912,
+          "recall": null
+        },
+        "poj104": {
+          "rows": 975,
+          "accuracy": 0.9497435897435897,
+          "macro_f1": null,
+          "auroc": null,
+          "false_flag_rate": 0.050256410256410255,
+          "recall": null
+        }
+      }
+    }
+  }
+}
