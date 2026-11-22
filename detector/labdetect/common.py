@@ -93,6 +93,16 @@ def read(path: Path) -> pd.DataFrame:
     return pd.read_parquet(path)
 
 
+def data_fingerprint(data: Path) -> str:
+    """md5 of the training programs and labels. A run records it, so the notebook can tell a
+    run trained on this data from one trained on an older build of it."""
+    df = pd.read_parquet(data / "train.parquet", columns=["code", "label"])
+    digest = hashlib.md5()
+    for code, label in zip(df["code"], df["label"], strict=True):
+        digest.update(f"{label}\0{code}\0".encode())
+    return digest.hexdigest()
+
+
 def write_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, default=float) + "\n")

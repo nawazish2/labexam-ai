@@ -69,7 +69,7 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 ## Timeline and open work (as of 7 Nov 2026)
 
 - **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
-- **PR #57** (open): detector training. Nawazish must run both Kaggle notebooks (01 about 2 h, 02 about 6 to 9 h, T4 + internet) before 9 Nov, unzip the model into `detector/model/` and copy results to `docs/results/`.
+- **Detector (final retrain, Nov 2026):** run 1 showed GPT-4o leaking into training and 76% false flags on POJ-104 student code. The fix: GPT-4o hold-out regex, threshold calibrated on half of POJ-104, UniXcoder + ModernBERT only (Qwen dropped for GPU time). Steps: docs/detector-kaggle-guide.md "Running it again". Submission is **3 Dec 2026**.
 - **#26**: Nawazish runs the fallback drills on the Mac with real Ollama and Whisper before 10 Nov (`docker compose --profile drills run --rm drills`).
 - **#28**: backup demo video, next to build.
 - Report issues: #29 results, #30 screenshots, #31 report, #32 review and rehearsal.

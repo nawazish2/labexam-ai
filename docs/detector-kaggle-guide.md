@@ -6,12 +6,13 @@ change now and then, so a button may be worded a little differently from this pa
 
 ## What the two notebooks do, in plain words
 
-- **Notebook 1 (about 2 hours)** collects thousands of programs written by people and by AI from
+- **Notebook 1 (1 to 2 hours)** collects thousands of programs written by people and by AI from
   public datasets, and makes about 3,000 more AI-written ones in a lab style. It cleans them,
   removes duplicates and splits them into training and test sets.
-- **Notebook 2 (about 8 to 14 hours, often in two runs)** teaches three models to tell human code from AI code,
-  compares them with two simple baselines (TF-IDF and MOSS-style winnowing), picks the best
-  one, and tunes it so that at most 5% of honest students get flagged. Then it saves the winner
+- **Notebook 2 (about 8 hours)** teaches two models (UniXcoder and ModernBERT, three times
+  each) to tell human code from AI code, compares them with two simple baselines (TF-IDF and
+  MOSS-style winnowing), picks the best one, and tunes it so that at most 5% of honest students
+  get flagged, checked on real student code. Then it saves the winner
   as a small file that the app runs on your Mac's CPU.
 
 You get two zip files at the end: the **model** (goes into `detector/model/`) and the
@@ -21,7 +22,45 @@ You get two zip files at the end: the **model** (goes into `detector/model/`) an
 to start notebook 1 in the afternoon, start notebook 2 in the evening, and download in the
 morning. You can close the browser and turn off your Mac while they run.
 
-**Cost:** free. Kaggle gives about 30 GPU hours a week; this uses about 10.
+**Cost:** free. Kaggle gives about 30 GPU hours a week; this uses about 8.
+
+## Running it again (the final retrain)
+
+You already have both notebooks on Kaggle from the first run, so you only update them. This
+uses about 8 GPU hours, all in notebook 2. Notebook 1 runs without a GPU: it reuses the AI
+samples it made last time.
+
+1. **New code.** Download the new `labexam-code.zip` from the project thread. Kaggle > Your
+   Work > Datasets > `labexam-code` > **New Version** (top right) > drag the zip in > **Create**.
+   Wait until it says the new version is ready.
+2. **Notebook 1.** Your Work > `labexam 01 build dataset` > **Edit**.
+   - **File > Import Notebook** > pick the new `01_build_dataset.ipynb` > Import (it replaces
+     the cells).
+   - Right panel, **Accelerator: None**. **Internet: On**.
+   - Right panel, **Input**: `labexam-code` should be there. If it shows an update arrow or
+     "new version available", click it so it uses the newest version.
+   - **Add Input** > Notebooks > Your Work > `labexam 01 build dataset` (this same notebook) >
+     **+**. That gives it last time's AI samples.
+   - **Save Version > Save & Run All (Commit) > Save**. Close the tab.
+3. **Wait about 1 to 1.5 hours**, until notebook 1 shows **Successful**. Its last lines say
+   `DATA OK`. If it shows **Error** instead, the data check stopped it before anything was
+   wasted: send me the last 50 lines of the log.
+4. **Notebook 2.** Your Work > `labexam 02 train eval` > **Edit**.
+   - **File > Import Notebook** > pick the new `02_train_eval.ipynb` > Import.
+   - Right panel, **Accelerator: GPU T4** (x1 or x2). **Internet: On**.
+   - Right panel, **Input**:
+     - `labexam-code`: update to the newest version if it offers one.
+     - `labexam 01 build dataset`: make sure it uses the **newest version** (the one from step
+       3). If it offers an update, click it.
+     - `labexam 02 train eval` (its own old output): **remove it** (the three dots or the X next
+       to it). It's not needed, and the notebook would ignore its old models anyway.
+   - **Save Version > Save & Run All (Commit) > Save**. Close the tab.
+5. **Check after 5 minutes** that it's still **Running**. In its first minutes it checks the
+   data again and stops with an error if it got the old data, so a quick look saves hours.
+6. **Wait about 8 hours**, until it shows **Successful** and the log ends with `ALL DONE`.
+7. Download the two zips (step 7 below) and send me `labexam-detector-results.zip`.
+
+The first-time steps are below.
 
 ## Step 1: Kaggle account and phone number
 
@@ -100,7 +139,7 @@ pull`).
    - **Datasets** > **Your Datasets** > `labexam-code` (the code, as before).
    - **Notebooks** (or **Your Work**) > `labexam 01 build dataset` (notebook 1's results).
 5. **Save Version > Save & Run All (Commit) > Save**, and close the tab.
-6. It takes about 8 to 14 hours. Kaggle stops a run at 12 hours, so it may need a second run;
+6. It takes about 8 hours. Kaggle stops a run at 12 hours; if it ever needs a second run,
    the second one picks up where the first stopped (see below).
 
 ### How to know notebook 2 is done

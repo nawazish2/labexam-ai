@@ -16,11 +16,11 @@ scripts in `labdetect/`. Each notebook runs start to finish with **Save Version 
 
 | Step | Notebook | Script | Time on a T4 |
 | --- | --- | --- | --- |
-| Our own lab-style AI samples (Qwen2.5-Coder-3B and DeepSeek-Coder-1.3B, four prompt styles) | `01_build_dataset.ipynb` | `labdetect/generate.py` | about 50 min |
+| Our own lab-style AI samples (Qwen2.5-Coder-3B and DeepSeek-Coder-1.3B, four prompt styles), or reused from an earlier notebook 1 output | `01_build_dataset.ipynb` | `labdetect/generate.py` | about 50 min, none when reused |
 | Read the datasets, clean both classes the same way, remove duplicates across sources, hold GPT-4o out, split by problem, balance, write the data card | `01_build_dataset.ipynb` | `labdetect/prep.py`, `labdetect/sources.py` | 30 to 60 min |
-| Train UniXcoder, ModernBERT and Qwen2.5-Coder-1.5B (LoRA), then two more seeds for the best two | `02_train_eval.ipynb` | `labdetect/train.py` | 8 to 14 h (UniXcoder about 1 h, ModernBERT about 1.5 h) |
+| Train UniXcoder and ModernBERT, three seeds each (Qwen2.5-Coder-1.5B with LoRA is supported but left out of the notebook: it didn't fit the GPU time) | `02_train_eval.ipynb` | `labdetect/train.py` | about 7.5 h (UniXcoder about 1 h, ModernBERT about 1.5 h per seed) |
 | TF-IDF and MOSS-style winnowing baselines | `02_train_eval.ipynb` | `labdetect/baselines.py` | a few minutes |
-| Calibrate (temperature, then the threshold for at most 5 % false flags), try the ensemble, evaluate all six test sets, charts, error samples, pick the winner | `02_train_eval.ipynb` | `labdetect/evaluate.py` | a few minutes |
+| Calibrate (temperature, then the threshold for at most 5 % false flags on human validation code and on half of the POJ-104 student code; the other half is reported), try the ensemble, evaluate all six test sets, charts, error samples, pick the winner | `02_train_eval.ipynb` | `labdetect/evaluate.py` | a few minutes |
 | Export the winner to ONNX and check the app scores it the same | `02_train_eval.ipynb` | `labdetect/export.py` | a few minutes |
 
 ### On Kaggle, step by step
@@ -32,15 +32,19 @@ The full beginner's version, with every click, is
    **labexam-code** (a zip of `detector/` and `backend/app/codetext.py`), added as an input to
    both. Without it they fall back to downloading `main` with a **GITHUB_TOKEN** secret. A
    Hugging Face read token as the secret **HF_TOKEN** is optional.
-2. **Notebook 1.** Import `detector/01_build_dataset.ipynb`, set Accelerator to **GPU T4** (x1 or x2),
-   turn **Internet on** (needs a verified phone number), Save Version > Save & Run All. Optional
+2. **Notebook 1.** Import `detector/01_build_dataset.ipynb`, turn **Internet on** (needs a
+   verified phone number), Save Version > Save & Run All. With an earlier version of notebook 1
+   added as an input, its `generated.parquet` is reused and Accelerator can be **None**;
+   otherwise pick **GPU T4** to make the samples. The last cell stops with an error if GPT-4o
+   isn't held out or the student code is missing, and prints `DATA OK` otherwise. Optional
    inputs: a dataset with `lab_problems.txt` (one lab problem per paragraph) and the team lab set
    (`human/` and `ai/` folders, file names like `sum-of-digits_1.py`). Read `data/data_card.md`
    in its Output: every row count, and any source that failed to load.
 3. **Notebook 2.** Import `detector/02_train_eval.ipynb`, same settings, Add Input > notebook 1's
    output (or a private dataset `labexam-detector-data` made from its `data` folder), Save
    Version > Save & Run All. If it stops part way, add its own output as an input and run it
-   again; finished runs are skipped.
+   again; finished runs on the same data are skipped (each run records the md5 of the
+   training data, and runs on other data are ignored).
 4. Download `labexam-detector-model.zip` and `labexam-detector-results.zip` from its Output.
    Unzip the results into `docs/results/` (the report's tables and charts) and the model into
    `detector/model/` on the server laptop (below).
