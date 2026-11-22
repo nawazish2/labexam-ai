@@ -274,7 +274,7 @@ function ComingUp({ drafts }: { drafts: ExamSummary[] }) {
           Coming up
         </h2>
         <div className="flex-1" />
-        <Link to={`${HOME.teacher}/exams`} className="font-mono text-sm font-semibold">
+        <Link to={`${HOME.teacher}/exams`} className="inline-flex min-h-11 items-center font-mono text-sm font-semibold">
           All exams
         </Link>
       </div>
