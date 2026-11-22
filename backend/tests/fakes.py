@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 
 from app.sandbox import Batch, RunResult
@@ -47,7 +48,20 @@ class FakeSandbox:
             raise self.error
         if self.compile_error:
             return Batch(compile_error=self.compile_error, runs=[])
-        return Batch(compile_error=None, runs=[self.program(stdin) for stdin in inputs])
+        unpacked = re.match(
+            r"\s*(\w+(?:\s*,\s*\w+)+)\s*=\s*map\(int, input\(\)\.split\(\)\)", source
+        )
+        names = len(unpacked.group(1).split(",")) if unpacked else None
+        return Batch(
+            compile_error=None,
+            runs=[
+                # Like Python, `a, b, c = map(...)` fails on a line with another count of values
+                ran(status="Nonzero Exit Status", stderr="ValueError: not enough values")
+                if self.program is adds and names and len(stdin.split()) != names
+                else self.program(stdin)
+                for stdin in inputs
+            ],
+        )
 
 
 class FakeLLM:

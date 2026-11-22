@@ -14,7 +14,9 @@ Each candidate is checked before a teacher sees it, and thrown away if:
 2. its solution is much longer or more complex than the teacher's: lizard's token count and
    cyclomatic complexity must each be within about 30%, so no seat gets a harder question;
 3. its solution fails on any of its test inputs, or its brute-force solution prints something
-   else for any of them. Two solutions written two ways that agree are very likely right.
+   else for any of them. Two solutions written two ways that agree are very likely right;
+4. its solution prints an existing variant's expected outputs on all of that variant's tests:
+   then it asks for the same thing in other words.
 
 Problems with data files (ML labs) skip the brute-force check: a model's score has no simpler
 second way to get it. SQL problems (DBMS labs) keep the original's test databases: a variant
@@ -320,13 +322,51 @@ def sql_tests(
     outputs = [run.stdout for run in batch.runs]
     if not any(output.strip() for output in outputs):
         return [], "its query returns no rows on any of the test databases"
-    if all(
-        grading.same_output(output, test.expected_output)
-        for output, test in zip(outputs, original.tests, strict=True)
-    ):
-        return [], "its query returns exactly what the original's does, so it is the same question"
     tests = [(test.input, output) for test, output in zip(original.tests, outputs, strict=True)]
+    found = dict(tests)
+    for variant in problem.variants:
+        if variant.tests and all(
+            test.input in found and grading.same_output(found[test.input], test.expected_output)
+            for test in variant.tests
+        ):
+            same = f"its query returns exactly what V{variant.number}'s does"
+            return [], f"{same}, so it is the same question"
     return tests, None
+
+
+def same_task(
+    candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
+) -> str | None:
+    """Two statements can be worded quite differently and still ask for the same thing. So
+    the candidate's solution runs on every existing variant's test inputs, all in one batch,
+    and if it prints that variant's expected outputs on all of them, it is the same task."""
+    existing = [variant for variant in problem.variants if variant.tests]
+    inputs = [test.input for variant in existing for test in variant.tests]
+    if not inputs:
+        return None
+    batch = sandbox.run_tests(
+        language,
+        candidate.solution,
+        inputs,
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
+    )
+    if batch.compile_error:
+        return None  # it compiled a moment ago, so this is the sandbox's problem, not a copy
+    runs = iter(batch.runs)
+    for variant in existing:
+        results = [next(runs) for _ in variant.tests]
+        if all(
+            result.ok and grading.same_output(result.stdout, test.expected_output)
+            for result, test in zip(results, variant.tests, strict=True)
+        ):
+            return (
+                f"its solution gives the same answers as V{variant.number}'s on all of "
+                f"V{variant.number}'s tests, so it is the same task as V{variant.number} "
+                f"({variant.title or 'the original'})"
+            )
+    return None
 
 
 def run_solution(
@@ -499,7 +539,9 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
     for number in range(ATTEMPTS):
         started = time.monotonic()
         size = None
-        task = tasks[number % len(tasks)] if tasks else None
+        # Jobs for the same problem run one after another, so each starts on a different idea
+        start = len(problem.variants) - 1
+        task = tasks[(start + number) % len(tasks)] if tasks else None
         try:
             answer = llm.chat_json(system, prompt(problem, reason, task), schema)
             candidate = parse(answer, with_tests=not is_sql, with_check=is_program)
@@ -512,7 +554,9 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
                 tests, reason = run_solution(candidate, language, problem, sandbox)
                 candidate = replace(candidate, tests=tests)
                 if reason is None and is_program:
-                    reason = cross_check(candidate, language, problem, sandbox)
+                    reason = cross_check(candidate, language, problem, sandbox) or same_task(
+                        candidate, language, problem, sandbox
+                    )
         except ValueError as error:
             reason = str(error)
         attempt = VariantAttempt(
