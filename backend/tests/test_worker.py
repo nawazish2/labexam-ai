@@ -1,7 +1,7 @@
 from datetime import UTC, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import sessionmaker
 
 from app import jobs, worker
@@ -203,3 +203,29 @@ def test_no_usable_variant_fails_the_job_with_the_reason(sessions, sqlite_db, va
     assert job.error == (
         "No usable variant after 3 tries. The last was rejected: the answer wasn't a JSON object."
     )
+
+
+def deleting_task(fail: bool) -> worker.Task:
+    """A job whose exam is deleted while it runs: the task removes its own job row."""
+
+    def run(db, subject_id):
+        db.execute(delete(Job).where(Job.subject_id == subject_id))
+        db.commit()
+        if fail:
+            raise RuntimeError("its answer is gone")
+
+    def gave_up(db, subject_id, error):
+        raise AssertionError("nothing should be marked for a deleted job")
+
+    return worker.Task(run, gave_up, "bug")
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_a_job_deleted_while_it_runs_is_dropped_quietly(sessions, sqlite_db, queued, caplog, fail):
+    handlers = {JobKind.grade: deleting_task(fail)}
+
+    assert worker.run_next(sessions, handlers) is True
+
+    assert job_for(sqlite_db, queued) is None
+    assert not [r for r in caplog.records if r.levelname in ("ERROR", "WARNING")]
+    assert worker.run_next(sessions, handlers) is False

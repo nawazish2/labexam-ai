@@ -30,6 +30,7 @@ from threading import Lock
 from typing import Protocol
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.codetext import normalize
@@ -177,7 +178,13 @@ def detect(db: Session, submission_id: int, scorer: Scorer | None) -> None:
     found.score, found.threshold, found.model = round(value, 4), settings.threshold, settings.name
     found.scored_at = utcnow()
     submission.detection = found
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if db.get(Submission, submission_id) is not None:
+            raise
+        # The answer was deleted (with its exam) while the model scored it
 
 
 def backfill(db: Session) -> int:
