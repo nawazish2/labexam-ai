@@ -270,7 +270,8 @@ def drill_sandbox(docker: Docker, drill: Drill) -> None:
             return None
 
         hold("the sandbox is down", lost, DOWN_SECONDS)
-        step(f"the answer waited as {drill.view()['result']['status']!r} for {DOWN_SECONDS:.0f} s")
+        status = drill.view()["answers"][0]["result"]["status"]
+        step(f"the answer waited as {status!r} for {DOWN_SECONDS:.0f} s")
     finally:
         docker.start("sandbox")
     expect_graded(wait_for("the answer to be graded", drill.result, timeout=90), 2)
