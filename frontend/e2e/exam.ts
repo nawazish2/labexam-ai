@@ -63,7 +63,7 @@ async function startExam(teacher: BrowserContext, title: string): Promise<number
   }
   const exam = await api<{ id: number }>(teacher, 'post', '/exams', {
     title,
-    problem_id: problem.id,
+    questions: [{ problem_id: problem.id }],
     duration_minutes: 30,
     languages: ['python'],
     rows: 1,
