@@ -40,6 +40,7 @@ from app import viva
 from app.db import SessionLocal
 from app.exams import as_utc, seat_label
 from app.models import (
+    Answer,
     CopyCheck,
     CopyCheckStatus,
     Exam,
@@ -98,13 +99,14 @@ def closest_copies(db: Session, exam_ids: Sequence[int]) -> tuple[dict[int, Copy
     closest: dict[int, Copy] = {}
     rows = []
     for pair in pairs:
-        first, second = pair.first, pair.second
+        first, second = pair.first.session, pair.second.session
         for one, other in ((first, second), (second, first)):
             if one.id not in closest or pair.similarity > closest[one.id].match:
                 closest[one.id] = Copy(pair.similarity, other.student.roll_no or other.student.name)
         rows.append(
             {
                 "exam": first.exam_id,
+                "question": pair.first.question.label,
                 "first_roll_no": first.student.roll_no,
                 "second_roll_no": second.student.roll_no,
                 "similarity": round(pair.similarity, 3),
@@ -137,13 +139,15 @@ def session_rows(
     counted = hints(db, ids)
     rows = []
     for session in sorted(sessions, key=lambda s: (s.exam_id, s.seat_row, s.seat_col)):
-        exam, student, answer = session.exam, session.student, session.submission
+        exam, student = session.exam, session.student
+        graded = [answer.submission for answer in session.handed_in]
         roll = student.roll_no or ""
         scenario = scenarios.get((exam.id, roll.upper())) or scenarios.get(
             (None, roll.upper()), UNLABELLED
         )
         marks = viva.marks(session)
-        detection = answer.detection if answer else None
+        scores = [answer.detection for answer in graded if answer.detection is not None]
+        detection = max(scores, key=lambda score: score.score, default=None)
         copy = copies.get(session.id)
         events = counted[session.id]
         row = {
@@ -153,14 +157,18 @@ def session_rows(
             "roll_no": roll,
             "name": student.name,
             "scenario": scenario,
-            "version": session.variant.number,
-            "language": answer.language if answer else session.language or "",
+            # Q1's version, Q2's version, ...
+            "version": " ".join(f"V{answer.variant.number}" for answer in session.answers),
+            "language": " ".join(
+                dict.fromkeys(answer.language for answer in session.answers if answer.language)
+            ),
             "state": session.state.value,
             "auto_submitted": session.auto_submitted,
             "minutes_coding": minutes(session.started_at, session.submitted_at),
-            "tests_passed": answer.passed if answer else "",
-            "tests_total": answer.total if answer else "",
-            "answer_status": answer.status.value if answer else "",
+            # Over every question's hidden tests
+            "tests_passed": sum(answer.passed or 0 for answer in graded) if graded else "",
+            "tests_total": sum(answer.total or 0 for answer in graded) if graded else "",
+            "answer_status": " ".join(answer.status.value for answer in graded),
             "test_marks": number(marks.tests),
             "viva_marks": number(marks.viva),
             "total": number(marks.total),
@@ -184,7 +192,7 @@ def session_rows(
             and marks.viva is not None
             and marks.viva < exam.viva_marks / 2,
             "ai_score": number(detection.score) if detection else "",
-            "ai_flagged": detection.score >= detection.threshold if detection else "",
+            "ai_flagged": any(score.flagged for score in scores) if scores else "",
             "copy_match": number(copy.match) if copy else "",
             "copy_partner": copy.partner if copy else "",
             "copy_flagged": bool(copy and copy.match >= copy_at),
@@ -266,7 +274,8 @@ def export(
         query.options(
             selectinload(Exam.sessions).selectinload(ExamSession.viva),
             selectinload(Exam.sessions)
-            .selectinload(ExamSession.submission)
+            .selectinload(ExamSession.answers)
+            .selectinload(Answer.submission)
             .selectinload(Submission.detection),
         )
     ).all()
@@ -280,7 +289,7 @@ def export(
     write(
         out / "pairs.csv",
         pairs,
-        ["exam", "first_roll_no", "second_roll_no", "similarity", "max_similarity"],
+        ["exam", "question", "first_roll_no", "second_roll_no", "similarity", "max_similarity"],
     )
     write(out / "summary.csv", summary, ["scenario"])
     return summary

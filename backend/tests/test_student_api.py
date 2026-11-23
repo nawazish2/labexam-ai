@@ -37,7 +37,11 @@ def test_the_question_stays_hidden_until_the_exam_starts(simran, draft):
     view = simran.get(path).json()
     early = simran.post(f"{path}/start")
 
-    assert (view["exam_status"], view["state"], view["question"]) == ("draft", "not_started", None)
+    assert (view["exam_status"], view["state"], view["answers"][0]["question"]) == (
+        "draft",
+        "not_started",
+        None,
+    )
     assert view["seat"] == "A1"
     assert early.status_code == 409
     assert early.json()["detail"] == "The exam hasn't started yet."
@@ -48,7 +52,7 @@ def test_students_see_their_own_variant_with_sample_tests_only(sign_in, sqlite_d
     statements = set()
     for student in students:
         view = sign_in(student).get(f"/api/student/exams/{live['id']}")
-        question = view.json()["question"]
+        question = view.json()["answers"][0]["question"]
         statements.add(question["statement"])
         assert len(question["samples"]) == 1
         assert question["time_limit_ms"] == 2000
@@ -86,7 +90,7 @@ def test_starting_then_autosaving(simran, sqlite_db, students, live):
     )
     # After a refresh the page gets the code back
     view = simran.get(path).json()
-    assert (view["language"], view["code"]) == ("python", CODE)
+    assert (view["answers"][0]["language"], view["answers"][0]["code"]) == ("python", CODE)
     assert session_of(sqlite_db, students[0]).saved_at is not None
 
 
@@ -97,7 +101,7 @@ def test_only_the_exams_languages_are_allowed(simran, live):
     response = simran.put(f"{path}/code", json={"language": "java", "code": "class A {}"})
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "This exam allows only: cpp, python."
+    assert response.json()["detail"] == "Q1 can be answered only in: cpp, python."
 
 
 def test_time_up_hands_in_the_last_autosave(simran, sqlite_db, students, live):
@@ -114,7 +118,7 @@ def test_time_up_hands_in_the_last_autosave(simran, sqlite_db, students, live):
     assert late.json()["detail"] == "Time is up. Your last saved code was handed in."
     session = session_of(sqlite_db, students[0])
     assert (session.state, session.auto_submitted) == (SessionState.submitted, True)
-    assert session.submission.source == CODE
+    assert session.answers[0].submission.source == CODE
 
 
 def test_an_autosave_just_after_the_deadline_still_counts(simran, sqlite_db, students, live):
@@ -171,7 +175,7 @@ def test_practice_runs_use_the_sample_tests_only(sign_in, simran, sqlite_db, stu
     assert (run.json()["passed"], run.json()["total"]) == (0, 1)
     assert not any(hidden in run.text for hidden in hidden_inputs(sqlite_db))
     # Running also saves the code
-    assert session_of(sqlite_db, students[0]).code == CODE
+    assert session_of(sqlite_db, students[0]).answers[0].code == CODE
     # Nobody else can read the run
     other = sign_in(students[1])
     other.post(f"{path}/start")
@@ -188,10 +192,11 @@ def test_handing_in_queues_grading_on_the_hidden_tests(simran, sqlite_db, studen
     view = response.json()
     assert view["state"] == "submitted"
     assert view["auto_submitted"] is False
-    assert view["result"] == {"status": "queued", "passed": None, "total": None}
+    assert view["answers"][0]["result"] == {"status": "queued", "passed": None, "total": None}
     answer = sqlite_db.scalar(select(Submission).where(Submission.kind == SubmissionKind.answer))
     grade(sqlite_db, answer.id, FakeSandbox())
-    assert simran.get(path).json()["result"] == {"status": "graded", "passed": 2, "total": 2}
+    graded = simran.get(path).json()["answers"][0]["result"]
+    assert graded == {"status": "graded", "passed": 2, "total": 2}
     # There is no second try
     again = simran.post(f"{path}/submit", json={"language": "python", "code": "print(0)"})
     assert again.status_code == 409
@@ -205,4 +210,7 @@ def test_handing_in_nothing(simran, sqlite_db, live):
 
     view = simran.post(f"{path}/submit", json={"language": "python", "code": " \n"}).json()
 
-    assert (view["state"], view["result"]) == ("scored", None)  # nothing to ask a viva on
+    assert (view["state"], view["answers"][0]["result"]) == (
+        "scored",
+        None,
+    )  # nothing to ask a viva on

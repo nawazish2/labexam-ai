@@ -73,14 +73,17 @@ def test_a_signed_off_answer_must_be_reopened_before_regrading(
     session_path = f"/api/exams/{live['id']}/sessions/{scored.id}"
     assert as_teacher.post(f"{session_path}/finalise").status_code == 200
     marks = simran.get(f"{exam_path}/marks").json()
-    regrade_path = f"/api/submissions/{scored.submission_id}/regrade"
+    regrade_path = f"/api/submissions/{scored.answers[0].submission_id}/regrade"
 
     refused = as_teacher.post(regrade_path)
 
     assert refused.status_code == 409
     assert "Reopen" in refused.json()["detail"]
     assert simran.get(f"{exam_path}/marks").json() == marks
-    assert as_teacher.get(f"/api/submissions/{scored.submission_id}").json()["status"] == "graded"
+    assert (
+        as_teacher.get(f"/api/submissions/{scored.answers[0].submission_id}").json()["status"]
+        == "graded"
+    )
     assert (
         as_teacher.post(
             f"{session_path}/reopen", json={"reason": "Check the grading again"}

@@ -25,6 +25,7 @@ from app.grading import Checker, check_state, solution_checks, submit
 from app.models import (
     DataFile,
     Exam,
+    ExamQuestion,
     Problem,
     Submission,
     SubmissionKind,
@@ -280,7 +281,7 @@ def has_answers(db: Session, problem: Problem) -> bool:
 
 
 def in_exam(db: Session, problem: Problem, *, started: bool = False) -> bool:
-    query = exists().where(Exam.problem_id == problem.id)
+    query = exists().where(ExamQuestion.problem_id == problem.id, ExamQuestion.exam_id == Exam.id)
     if started:
         query = query.where(Exam.started_at.is_not(None))
     return db.scalar(select(query))
@@ -384,7 +385,9 @@ def list_problems(teacher: Teacher, db: Db) -> list[ProblemSummary]:
     checks = latest_checks(db, [v.id for problem in problems for v in problem.variants])
 
     exam_counts = dict(
-        db.execute(select(Exam.problem_id, func.count()).group_by(Exam.problem_id)).all()
+        db.execute(
+            select(ExamQuestion.problem_id, func.count()).group_by(ExamQuestion.problem_id)
+        ).all()
     )
 
     def passes(variant: Variant) -> bool:

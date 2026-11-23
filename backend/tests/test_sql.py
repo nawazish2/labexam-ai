@@ -214,7 +214,7 @@ def test_unusable_sql_variants_are_rejected(sqlite_db, sql_problem, query, reaso
 def sql_exam(problem_id: int, languages: list[str]) -> dict:
     return {
         "title": "DBMS Lab",
-        "problem_id": problem_id,
+        "questions": [{"problem_id": problem_id}],
         "duration_minutes": 60,
         "languages": languages,
     }

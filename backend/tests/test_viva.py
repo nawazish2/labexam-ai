@@ -38,7 +38,7 @@ def session(sqlite_db, live, simran, students):
 
 
 def graded(db, session) -> None:
-    grade(db, session.submission_id, FakeSandbox())
+    grade(db, session.answers[0].submission_id, FakeSandbox())
 
 
 def with_questions(db, session, llm=None, sandbox=None) -> None:
@@ -78,12 +78,14 @@ def test_a_predict_input_the_code_fails_on_becomes_a_sample_input(sqlite_db, ses
 
     predict = session.viva[2]
     assert predict.question == viva.PREDICT_TEXT
-    assert predict.input == session.variant.tests[0].input
+    assert predict.input == session.answers[0].variant.tests[0].input
     assert predict.expected == "x\n"
 
 
 def test_code_that_doesnt_run_gets_no_predict_question(sqlite_db, session):
-    session.variant.problem.viva_fallbacks = [{"question": "Why a loop?", "answer": "To read."}]
+    session.answers[0].variant.problem.viva_fallbacks = [
+        {"question": "Why a loop?", "answer": "To read."}
+    ]
 
     with_questions(sqlite_db, session, sandbox=FakeSandbox(compile_error=ran(stderr="oops")))
 
@@ -103,7 +105,7 @@ def test_unusable_questions_fail_the_job(sqlite_db, session, answer):
 
 
 def test_the_teachers_fallback_questions_and_a_predict_question(sqlite_db, session):
-    session.variant.problem.viva_fallbacks = [
+    session.answers[0].variant.problem.viva_fallbacks = [
         {"question": "Why int()?", "answer": "Input is text."},
         {"question": "What if b is negative?", "answer": "Still adds."},
         {"question": "Unused third", "answer": "x"},
@@ -286,21 +288,21 @@ def test_students_waiting_for_questions_come_first(sqlite_db):
 
 def test_the_predict_question_uses_an_input_kept_for_the_viva(sqlite_db, session):
     """Not the model's input, and never a sample the student has already seen."""
-    session.variant.viva_inputs = ["40 2\n", "100 1\n"]
+    session.answers[0].variant.viva_inputs = ["40 2\n", "100 1\n"]
     sqlite_db.commit()
-    samples = {test.input for test in session.variant.tests if test.sample}
+    samples = {test.input for test in session.answers[0].variant.tests if test.sample}
 
     with_questions(sqlite_db, session)
 
     predict = session.viva[2]
     assert predict.kind == VivaKind.predict
-    assert predict.input in session.variant.viva_inputs and predict.input not in samples
+    assert predict.input in session.answers[0].variant.viva_inputs and predict.input not in samples
     assert predict.question == viva.PREDICT_TEXT
     assert predict.expected == f"{sum(map(int, predict.input.split()))}\n"
 
 
 def test_the_fallback_predict_question_uses_a_viva_input_too(sqlite_db, session):
-    session.variant.viva_inputs = ["40 2\n"]
+    session.answers[0].variant.viva_inputs = ["40 2\n"]
     sqlite_db.commit()
 
     viva.questions_gave_up(sqlite_db, session.id, "Ollama is down", sandbox=FakeSandbox())

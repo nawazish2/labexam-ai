@@ -8,6 +8,7 @@ from app.grading import grade, submit
 from app.models import (
     CodeSnapshot,
     Exam,
+    ExamQuestion,
     ExamSession,
     Job,
     JobKind,
@@ -81,24 +82,18 @@ def test_only_variants_whose_solution_passes_go_to_students(sqlite_db, pool_prob
 def exam(sqlite_db, pool_problem, students):
     exam = Exam(
         title="DS Lab: Practical Exam 1",
-        problem=pool_problem,
+        questions=[ExamQuestion(position=0, problem=pool_problem, marks=10, variant_offset=0)],
         duration_minutes=90,
         languages=["cpp", "python"],
         rows=2,
         cols=2,
-        variant_offset=0,
     )
     pool = exams.variant_pool(sqlite_db, pool_problem)
     for n, student in enumerate(students):
         row, col = divmod(n, 2)
-        exam.sessions.append(
-            ExamSession(
-                student=student,
-                seat_row=row,
-                seat_col=col,
-                variant=exams.variant_for_seat(row, col, pool, 0),
-            )
-        )
+        session = ExamSession(student=student, seat_row=row, seat_col=col)
+        session.answers = exams.answers_for_seat(session, exam.questions, [pool])
+        exam.sessions.append(session)
     sqlite_db.add(exam)
     sqlite_db.commit()
     return exam
@@ -139,10 +134,10 @@ def test_code_can_be_saved_until_the_deadline_plus_a_little_grace(exam):
 
 
 def test_only_changed_code_is_kept_as_a_snapshot(sqlite_db, exam):
-    session = exam.sessions[0]
+    [answer] = exam.sessions[0].answers
     for code in ["a", "ab", "ab", "abc"]:
-        exams.save_code(sqlite_db, session, "python", code, utcnow())
-    exams.save_code(sqlite_db, session, "cpp", "abc", utcnow())
+        exams.save_code(sqlite_db, answer, "python", code, utcnow())
+    exams.save_code(sqlite_db, answer, "cpp", "abc", utcnow())
     sqlite_db.commit()
 
     snapshots = sqlite_db.scalars(select(CodeSnapshot).order_by(CodeSnapshot.id)).all()
@@ -152,7 +147,7 @@ def test_only_changed_code_is_kept_as_a_snapshot(sqlite_db, exam):
         ("python", "abc"),
         ("cpp", "abc"),
     ]
-    assert session.code == "abc"
+    assert answer.code == "abc"
 
 
 def test_the_deadline_hands_in_whoever_is_still_coding(sqlite_db, exam):
@@ -161,8 +156,8 @@ def test_the_deadline_hands_in_whoever_is_still_coding(sqlite_db, exam):
     coding, empty, absent, done = exam.sessions
     for session in (coding, empty, done):
         session.state = SessionState.coding
-    exams.save_code(sqlite_db, coding, "python", "print(1)", now)
-    exams.save_code(sqlite_db, empty, "python", "  \n", now)
+    exams.save_code(sqlite_db, coding.answers[0], "python", "print(1)", now)
+    exams.save_code(sqlite_db, empty.answers[0], "python", "  \n", now)
     exams.hand_in(sqlite_db, done, now)
     sqlite_db.commit()
     graded_before = sqlite_db.scalars(select(Job)).all()
@@ -170,10 +165,10 @@ def test_the_deadline_hands_in_whoever_is_still_coding(sqlite_db, exam):
     assert exams.submit_overdue(sqlite_db, now) == 2
 
     assert (coding.state, coding.auto_submitted) == (SessionState.submitted, True)
-    assert coding.submission.kind == SubmissionKind.answer
-    assert coding.submission.source == "print(1)"
+    assert coding.answers[0].submission.kind == SubmissionKind.answer
+    assert coding.answers[0].submission.source == "print(1)"
     # Nothing typed: handed in as no answer, so there is no viva either
-    assert (empty.state, empty.submission) == (SessionState.scored, None)
+    assert (empty.state, empty.answers[0].submission) == (SessionState.scored, None)
     # Never started: left for the teacher to see as absent
     assert absent.state == SessionState.not_started
     assert done.auto_submitted is False
