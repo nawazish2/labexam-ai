@@ -94,7 +94,7 @@ export function ExamsPage() {
               <tr>
                 <Th>Date</Th>
                 <Th>Exam</Th>
-                <Th>Problem</Th>
+                <Th>Questions</Th>
                 <Th className="text-right">Students</Th>
                 <Th>Status</Th>
                 <Th>Where it is</Th>
