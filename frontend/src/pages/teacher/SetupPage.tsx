@@ -160,7 +160,7 @@ export function SetupPage() {
         facts={
           locked
             ? 'The exam has started, so its setup is locked.'
-            : 'Students see it in their list now. The question stays hidden until you start.'
+            : `Students see it in their list now. ${exam.questions.length > 1 ? 'The questions stay' : 'The question stays'} hidden until you start.`
         }
       />
       <div className="flex flex-wrap items-start gap-10 pb-14">

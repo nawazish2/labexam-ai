@@ -283,7 +283,7 @@ function ComingUp({ drafts }: { drafts: ExamSummary[] }) {
           <tr>
             <Th>Made</Th>
             <Th>Exam</Th>
-            <Th>Problem</Th>
+            <Th>Questions</Th>
             <Th className="text-right">Seated</Th>
             <Th className="text-right">Variants</Th>
           </tr>
