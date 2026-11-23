@@ -175,7 +175,7 @@ def seat_everyone(api, problem_id: int, students) -> dict:
         "/api/exams",
         json={
             "title": "Exam",
-            "problem_id": problem_id,
+            "questions": [{"problem_id": problem_id}],
             "duration_minutes": 60,
             "languages": ["python"],
             "rows": 2,
@@ -194,7 +194,9 @@ def exam_sessions(api, exam: dict) -> list[dict]:
 def test_seated_variants_are_kept(as_teacher, sqlite_db, pool_problem, students):
     exam = seat_everyone(as_teacher, pool_problem.id, students)
     problem = {"id": pool_problem.id}
-    number = max(session["variant_number"] for session in exam_sessions(as_teacher, exam))
+    number = max(
+        session["answers"][0]["variant_number"] for session in exam_sessions(as_teacher, exam)
+    )
     seated = pool_problem.variants[number]
 
     response = as_teacher.delete(path(problem, f"/variants/{seated.id}"))
@@ -212,7 +214,9 @@ def test_an_exam_wont_start_with_a_variant_no_longer_approved(
 ):
     exam = seat_everyone(as_teacher, pool_problem.id, students)
     # Any seated variant but the original, which is always approved
-    number = max(session["variant_number"] for session in exam_sessions(as_teacher, exam))
+    number = max(
+        session["answers"][0]["variant_number"] for session in exam_sessions(as_teacher, exam)
+    )
     seated = pool_problem.variants[number]
     as_teacher.patch(
         path({"id": pool_problem.id}, f"/variants/{seated.id}"), json={"approved": False}
@@ -222,5 +226,5 @@ def test_an_exam_wont_start_with_a_variant_no_longer_approved(
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
-        f"V{number} is no longer approved. Approve it again, or seat the students again."
+        f"Q1 V{number} is no longer approved. Approve it again, or seat the students again."
     )

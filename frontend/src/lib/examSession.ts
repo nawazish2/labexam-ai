@@ -1,4 +1,5 @@
 // What the exam page does in the background while the student codes: the 10 second autosave
+// of each answer
 // (with a copy in this browser, so nothing typed is lost to a dropped Wi-Fi or a refresh) and
 // the integrity hints (pastes, leaving the window), which the teacher sees and which never
 // change marks.
@@ -7,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, apiPost } from '@/lib/api'
-import { examKey, type Language, saveCode, type StudentExam } from '@/lib/student'
+import { type CodeIn, examKey, type Language, type MyAnswer, saveCode } from '@/lib/student'
 
 export const AUTOSAVE_MS = 10_000
 
@@ -17,9 +18,9 @@ export type SaveState =
   | { kind: 'unsaved' }
   | { kind: 'offline'; since: Date }
 
-// The browser's copy of the answer. It never compares this laptop's clock with the server's:
+// The browser's copy of one answer. It never compares this laptop's clock with the server's:
 // `base` is the server's saved_at the copy was typed on top of, and `synced` says whether the
-// server has it. Keyed by student too, since students may share a browser.
+// server has it. Keyed by student and question too, since students may share a browser.
 interface Draft {
   language: Language
   code: string
@@ -27,28 +28,33 @@ interface Draft {
   synced: boolean
 }
 
-const draftKey = (userId: number, examId: number) => `labexam:${userId}:exam:${examId}:draft`
+const draftKey = (userId: number, examId: number, question: number) =>
+  // Q1 keeps the key it had before exams had several questions
+  `labexam:${userId}:exam:${examId}:draft${question === 0 ? '' : `:q${question}`}`
 
-function readDraft(userId: number, examId: number): Draft | null {
+function readDraft(userId: number, examId: number, question: number): Draft | null {
   try {
-    const raw = localStorage.getItem(draftKey(userId, examId))
+    const raw = localStorage.getItem(draftKey(userId, examId, question))
     return raw ? (JSON.parse(raw) as Draft) : null
   } catch {
     return null
   }
 }
 
-function writeDraft(userId: number, examId: number, draft: Draft) {
+function writeDraft(userId: number, examId: number, question: number, draft: Draft) {
   try {
-    localStorage.setItem(draftKey(userId, examId), JSON.stringify(draft))
+    localStorage.setItem(draftKey(userId, examId, question), JSON.stringify(draft))
   } catch {
     // A full or blocked storage only loses the local copy; the server still has the autosave
   }
 }
 
-export function forgetDraft(userId: number, examId: number) {
+/** Forgets the browser's copies of every answer, once the paper is handed in. */
+export function forgetDrafts(userId: number, examId: number, questions: number) {
   try {
-    localStorage.removeItem(draftKey(userId, examId))
+    for (let question = 0; question < questions; question++) {
+      localStorage.removeItem(draftKey(userId, examId, question))
+    }
   } catch {
     // Nothing to do
   }
@@ -60,18 +66,19 @@ export function forgetDraft(userId: number, examId: number) {
  * another laptop since.
  */
 export function startingAnswer(
-  exam: StudentExam,
+  examId: number,
+  answer: MyAnswer,
   userId: number,
   template: (language: Language) => string,
 ): { language: Language; code: string; unsaved: boolean } {
-  const language = exam.language ?? exam.languages[0]
-  const server = { language, code: exam.code ?? template(language) }
-  const draft = readDraft(userId, exam.exam_id)
+  const language = answer.language ?? answer.languages[0]
+  const server = { language, code: answer.code ?? template(language) }
+  const draft = readDraft(userId, examId, answer.position)
   if (
     draft &&
     !draft.synced &&
-    draft.base === exam.saved_at &&
-    exam.languages.includes(draft.language) &&
+    draft.base === answer.saved_at &&
+    answer.languages.includes(draft.language) &&
     (draft.code !== server.code || draft.language !== server.language)
   ) {
     return { language: draft.language, code: draft.code, unsaved: true }
@@ -79,9 +86,10 @@ export function startingAnswer(
   return { ...server, unsaved: false }
 }
 
-/** Saves the answer every 10 seconds while it changes, and once more on `flush()`. */
+/** Saves one answer every 10 seconds while it changes, and once more on `flush()`. */
 export function useAutosave(
   examId: number,
+  question: number,
   userId: number,
   start: { language: Language; code: string; unsaved: boolean },
   savedAt: string | null,
@@ -97,7 +105,7 @@ export function useAutosave(
 
   const save = useCallback(
     async <T extends { saved_at: string }>(
-      persist: (answer: { language: Language; code: string }) => Promise<T>,
+      persist: (answer: CodeIn) => Promise<T>,
     ): Promise<T> => {
       while (pending.current) {
         await pending.current.catch(() => {})
@@ -105,14 +113,14 @@ export function useAutosave(
       const sent = answer.current
       dirty.current = false
       setState({ kind: 'saving' })
-      const request = persist(sent)
+      const request = persist({ question, ...sent })
       pending.current = request
       try {
         const saved = await request
         base.current = saved.saved_at
         const synced = answer.current === sent
         dirty.current = !synced
-        writeDraft(userId, examId, {
+        writeDraft(userId, examId, question, {
           ...answer.current,
           base: saved.saved_at,
           synced,
@@ -134,9 +142,10 @@ export function useAutosave(
         pending.current = null
       }
     },
-    [examId, userId, queryClient],
+    [examId, question, userId, queryClient],
   )
 
+  /** Saves the answer if it changed and no save is under way. */
   const flush = useCallback(async () => {
     if (!dirty.current || pending.current) return
     try {
@@ -146,14 +155,28 @@ export function useAutosave(
     }
   }, [examId, save])
 
+  /** Waits for any save under way, then saves what is left. Returns whether the server has the latest typing. */
+  const settle = useCallback(async (): Promise<boolean> => {
+    while (pending.current) {
+      await pending.current.catch(() => {})
+    }
+    if (!dirty.current) return true
+    try {
+      await save((sent) => saveCode(examId, sent))
+    } catch {
+      // Keep the dirty answer for the next autosave; save() updates the status.
+    }
+    return !dirty.current
+  }, [examId, save])
+
   const change = useCallback(
     (language: Language, code: string) => {
       answer.current = { language, code }
       dirty.current = true
-      writeDraft(userId, examId, { language, code, base: base.current, synced: false })
+      writeDraft(userId, examId, question, { language, code, base: base.current, synced: false })
       setState((old) => (old.kind === 'offline' ? old : { kind: 'unsaved' }))
     },
-    [examId, userId],
+    [examId, question, userId],
   )
 
   useEffect(() => {
@@ -171,7 +194,7 @@ export function useAutosave(
     }
   }, [flush])
 
-  return { state, change, flush, save }
+  return { state, change, flush, settle, save }
 }
 
 type EventKind =

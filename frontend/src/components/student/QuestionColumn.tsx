@@ -8,17 +8,31 @@ import { sqlRows, sqlSchema } from '@/lib/sql'
 import { cn } from '@/lib/utils'
 import { comparedBy, fileSize, type Question } from '@/lib/student'
 
-export function QuestionColumn({ question, sql }: { question: Question; sql: boolean }) {
+export function QuestionColumn({
+  question,
+  sql,
+  number = 1,
+  marks,
+}: {
+  question: Question
+  sql: boolean
+  /** Which question of the paper: 1 for Q1 */
+  number?: number
+  /** What its hidden tests are worth, shown when the paper has several questions */
+  marks?: number
+}) {
   // Every sample database has the same tables, so the first one gives the schema
   const tables = sql && question.samples.length > 0 ? sqlSchema(question.samples[0].input) : []
   return (
     <section aria-label="Question" className="flex min-w-0 flex-[1_1_360px] flex-col gap-[22px] lg:max-w-[470px]">
       <div className="flex items-start gap-[18px]">
         <span aria-hidden="true" className="text-[84px] leading-[0.8] font-medium italic">
-          1
+          {number}
         </span>
         <div className="flex min-w-0 flex-col gap-2 pt-1">
-          <span className="paper-cap text-ink">Your variant</span>
+          <span className="paper-cap text-ink">
+            {marks === undefined ? 'Your variant' : `Your variant · ${marks} ${marks === 1 ? 'mark' : 'marks'}`}
+          </span>
           <h1 className="m-0 text-[32px] leading-[1.12] font-semibold tracking-[-0.015em] text-balance break-words">
             {question.title}
           </h1>

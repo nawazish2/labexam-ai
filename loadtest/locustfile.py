@@ -132,7 +132,7 @@ class Student(HttpUser):
         while time.time() - started < RESULT_TIMEOUT:
             self.wait(1)
             body = self.client.get(path, name=poll_name).json()
-            result = body.get("result", body)
+            result = body["answers"][0]["result"] if "answers" in body else body
             if result and result.get("status") not in ("queued", "grading"):
                 error = None
                 if (
@@ -212,8 +212,8 @@ class Teacher(HttpUser):
     @task
     def live_view(self):
         exam = self.client.get(f"/api/exams/{self.exam_id}", name="live view").json()
-        if all(s["state"] != "coding" and s["answer"] for s in exam["sessions"]) and all(
-            s["answer"]["status"] not in ("queued", "grading") for s in exam["sessions"]
-        ):
+        if all(
+            s["state"] != "coding" and s["answers"][0]["status"] for s in exam["sessions"]
+        ) and all(s["answers"][0]["status"] not in ("queued", "grading") for s in exam["sessions"]):
             # Everyone has handed in and been graded: the test is over
             self.environment.runner.quit()

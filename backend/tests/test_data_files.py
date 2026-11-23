@@ -222,7 +222,7 @@ def test_students_see_the_files_and_how_answers_are_compared(
     pool_problem.checker, pool_problem.tolerance = "close", 0.01
     sqlite_db.commit()
 
-    question = simran.get(exam_path).json()["question"]
+    question = simran.get(exam_path).json()["answers"][0]["question"]
 
     assert (question["checker"], question["tolerance"]) == ("close", 0.01)
     assert [(f["name"], f["lines"]) for f in question["files"]] == [("marks.csv", 8)]

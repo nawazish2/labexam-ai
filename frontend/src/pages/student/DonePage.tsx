@@ -7,7 +7,7 @@ import { Button, Card, CardHeader, DefinitionRows, NumberedList } from '@/compon
 import { StudentPage } from '@/components/student/Paper'
 import { HOME, useSignOut, useUser } from '@/lib/auth'
 import { clockTime, firstName, marks } from '@/lib/format'
-import { receiptNumber, type StudentExam, useViva } from '@/lib/student'
+import { questionLabel, receiptNumber, type StudentExam, testsText, useViva } from '@/lib/student'
 
 export function DonePage({ exam }: { exam: StudentExam }) {
   const user = useUser()
@@ -15,17 +15,19 @@ export function DonePage({ exam }: { exam: StudentExam }) {
   const hasViva = exam.viva_marks > 0
   const viva = useViva(exam.exam_id, hasViva, false).data
   const signedOff = exam.state === 'finalised' && exam.final_marks !== null
-  const result = exam.result
   const roll = user.roll_no ?? String(user.id)
 
   const answered = viva?.questions.filter((q) => q.answered_at).length ?? 0
   const finished = viva?.finished_at ?? exam.submitted_at
 
-  let tests = 'No code handed in'
-  if (result?.status === 'graded') tests = `${result.passed ?? 0} of ${result.total ?? 0} passed`
-  else if (result?.status === 'compile_error') tests = 'Didn’t compile'
-  else if (result?.status === 'failed') tests = 'Your teacher runs them again'
-  else if (result) tests = 'Still running'
+  // One row per question on a paper of several
+  const tests =
+    exam.answers.length === 1
+      ? [{ label: 'Hidden tests', value: testsText(exam.answers[0].result) }]
+      : exam.answers.map((answer) => ({
+          label: `${questionLabel(answer.position)} hidden tests`,
+          value: testsText(answer.result),
+        }))
 
   const rows = [
     { label: 'Paper', value: exam.title },
@@ -33,7 +35,7 @@ export function DonePage({ exam }: { exam: StudentExam }) {
     { label: 'Roll no.', value: <span className="paper-num">{roll}</span> },
     { label: 'Seat', value: exam.seat },
     ...(exam.submitted_at ? [{ label: 'Handed in', value: <span className="paper-num">{clockTime(exam.submitted_at)}</span> }] : []),
-    { label: 'Hidden tests', value: tests },
+    ...tests,
     ...(hasViva && viva
       ? [
           {

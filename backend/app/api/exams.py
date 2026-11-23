@@ -1,5 +1,6 @@
-"""Exams for the teacher: set one up on a problem, seat the students (each seat gets its own
-variant), start it, give extra time, end it, and follow every student's progress."""
+"""Exams for the teacher: set one up with one to four questions, seat the students (each seat
+gets its own version of every question), start it, give extra time, end it, and follow every
+student's progress."""
 
 from collections import Counter
 from datetime import datetime, timedelta
@@ -14,10 +15,12 @@ from app import copycheck, exams, viva
 from app.api.problems import Db, LanguageName, Title, get_problem
 from app.auth import Teacher
 from app.models import (
+    Answer,
     CodeSnapshot,
     CopyCheck,
     CopyCheckStatus,
     Exam,
+    ExamQuestion,
     ExamSession,
     IntegrityEvent,
     Problem,
@@ -33,21 +36,35 @@ from app.models import (
 router = APIRouter(prefix="/exams", tags=["exams"])
 
 
+class QuestionIn(BaseModel):
+    problem_id: int
+    # What this question's hidden tests are worth
+    marks: int = Field(10, ge=1, le=100)
+
+
 class ExamIn(BaseModel):
     title: Title
-    problem_id: int
+    # Q1, Q2, ... in order
+    questions: list[QuestionIn] = Field(min_length=1, max_length=exams.MAX_QUESTIONS)
     duration_minutes: int = Field(ge=5, le=360)
     languages: list[LanguageName] = Field(min_length=1, max_length=5)
     rows: int = Field(6, ge=1, le=26)
     cols: int = Field(8, ge=1, le=20)
-    # What the hidden tests and the viva are worth; 0 for the viva means no viva
-    test_marks: int = Field(10, ge=1, le=100)
+    # What the viva is worth; 0 means no viva
     viva_marks: int = Field(10, ge=0, le=100)
 
     @field_validator("languages")
     @classmethod
     def without_repeats(cls, languages: list[str]) -> list[str]:
         return list(dict.fromkeys(languages))
+
+    @field_validator("questions")
+    @classmethod
+    def different_problems(cls, questions: list[QuestionIn]) -> list[QuestionIn]:
+        ids = [question.problem_id for question in questions]
+        if len(set(ids)) < len(ids):
+            raise ValueError("each question must be a different problem")
+        return questions
 
 
 class SeatIn(BaseModel):
@@ -66,11 +83,30 @@ class Minutes(BaseModel):
 
 
 class AnswerOut(BaseModel):
-    submission_id: int
-    status: SubmissionStatus
+    """A student's answer to one question."""
+
+    id: int
+    # 0 for Q1
+    position: int
+    variant_id: int
+    variant_number: int
+    language: str | None
+    saved_at: datetime | None
+    # Empty until handed in, and for a question handed in without code
+    submission_id: int | None
+    status: SubmissionStatus | None
     # Hidden tests only
     passed: int | None
     total: int | None
+    # This question's test marks so far, out of its marks
+    marks: float | None
+    out_of: int
+    set_by_teacher: bool
+    # The AI-code detector's score, 0 to 1, and whether it reaches the model's threshold
+    ai_score: float | None
+    ai_flagged: bool | None
+    # The closest copy-check match among answers to the same question; see SessionOut
+    copy_match: float | None
 
 
 class MarksOut(BaseModel):
@@ -92,35 +128,44 @@ class SessionOut(BaseModel):
     seat: str
     row: int
     col: int
-    variant_id: int
-    variant_number: int
     state: SessionState
     deadline: datetime | None
     started_at: datetime | None
     saved_at: datetime | None
     submitted_at: datetime | None
     auto_submitted: bool
-    answer: AnswerOut | None
+    # One per question, in order
+    answers: list[AnswerOut]
     marks: MarksOut
     # Viva answers the model couldn't score, which the teacher must
     needs_review: int
     # Hints for the teacher; they never change marks
     focus_lost: int
     pastes: int
-    # The AI-code detector's score for the answer, 0 to 1, and whether it reaches the model's
-    # threshold; empty without an answer or a detector
+    # The AI-code detector's highest score over the answers, 0 to 1, and whether any answer
+    # reaches the model's threshold; empty without an answer or a detector
     ai_score: float | None
     ai_flagged: bool | None
-    # The closest copy-check match, 0 when no pair reaches 30 %; empty until the check has run
-    # and for an answer it couldn't compare
+    # The closest copy-check match over the answers, 0 when no pair reaches 30 %; empty until
+    # the check has run and when it couldn't compare any of them
     copy_match: float | None
+
+
+class ExamQuestionOut(BaseModel):
+    id: int
+    # 0 for Q1
+    position: int
+    problem_id: int
+    problem_title: str
+    marks: int
+    # What it may be answered in
+    languages: list[str]
 
 
 class ExamOut(BaseModel):
     id: int
     title: str
-    problem_id: int
-    problem_title: str
+    questions: list[ExamQuestionOut]
     duration_minutes: int
     languages: list[str]
     rows: int
@@ -139,7 +184,8 @@ class ExamOut(BaseModel):
 class ExamSummary(BaseModel):
     id: int
     title: str
-    problem_title: str
+    # The problems of Q1, Q2, ...
+    problem_titles: list[str]
     status: Literal["draft", "live", "ended"]
     students: int
     duration_minutes: int
@@ -152,7 +198,7 @@ class ExamSummary(BaseModel):
     states: dict[SessionState, int]
     # Students with viva answers the model couldn't score
     needs_review: int
-    # Versions handed out across the seats
+    # Versions handed out across the seats, all questions together
     variants: int
     # The class average of the signed-off marks
     average: float | None
@@ -172,11 +218,14 @@ class SnapshotOut(BaseModel):
     length: int
 
 
-class SessionDetail(SessionOut):
-    language: str | None
+class AnswerDetail(AnswerOut):
     code: str | None
-    events: list[EventOut]
     snapshots: list[SnapshotOut]
+
+
+class SessionDetail(SessionOut):
+    answers: list[AnswerDetail]
+    events: list[EventOut]
 
 
 def hint_counts(db: Session, session_ids: list[int]) -> Counter[tuple[int, str]]:
@@ -203,7 +252,7 @@ def marks_out(session: ExamSession) -> MarksOut:
 
 
 def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
-    """Each student's closest copy-check match by session, or None until the check is done."""
+    """Each answer's closest copy-check match by answer id, or None until the check is done."""
     check = db.scalar(
         select(CopyCheck).where(
             CopyCheck.exam_id == exam.id, CopyCheck.status == CopyCheckStatus.done
@@ -211,14 +260,16 @@ def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
     )
     if check is None:
         return None
-    # Only answers JPlag actually compared get a number; one it skipped, or the only answer in
-    # its language, was never compared and stays empty rather than reading as "no match"
-    by_language = Counter(session.submission.language for session in copycheck.answered(exam))
-    skipped = {item["session_id"] for item in check.skipped}
+    # Only answers JPlag actually compared get a number; one it skipped, or the only answer to
+    # its question in its language, was never compared and stays empty rather than reading as
+    # "no match"
+    answered = copycheck.answered(exam)
+    groups = Counter(copycheck.group(answer) for answer in answered)
+    skipped = {item["answer_id"] for item in check.skipped}
     closest: dict[int, float] = {
-        session.id: 0
-        for session in copycheck.answered(exam)
-        if by_language[session.submission.language] > 1 and session.id not in skipped
+        answer.id: 0
+        for answer in answered
+        if groups[copycheck.group(answer)] > 1 and answer.id not in skipped
     }
     pairs = db.execute(
         select(SimilarityPair.first_id, SimilarityPair.second_id, SimilarityPair.similarity).where(
@@ -226,9 +277,37 @@ def closest_matches(db: Session, exam: Exam) -> dict[int, float] | None:
         )
     )
     for first, second, similarity in pairs:
-        for session_id in (first, second):
-            closest[session_id] = max(closest.get(session_id, 0), similarity)
+        for answer_id in (first, second):
+            closest[answer_id] = max(closest.get(answer_id, 0), similarity)
     return closest
+
+
+def answer_fields(answer: Answer, closest: dict[int, float] | None) -> dict:
+    graded = answer.submission
+    detection = graded.detection if graded else None
+    return {
+        "id": answer.id,
+        "position": answer.question.position,
+        "variant_id": answer.variant_id,
+        "variant_number": answer.variant.number,
+        "language": answer.language,
+        "saved_at": answer.saved_at,
+        "submission_id": graded.id if graded else None,
+        "status": graded.status if graded else None,
+        "passed": graded.passed if graded else None,
+        "total": graded.total if graded else None,
+        "marks": viva.test_marks(answer),
+        "out_of": answer.question.marks,
+        "set_by_teacher": answer.test_override is not None,
+        "ai_score": detection.score if detection else None,
+        "ai_flagged": detection.flagged if detection else None,
+        "copy_match": None if closest is None else closest.get(answer.id),
+    }
+
+
+def highest(values: list[float | None]) -> float | None:
+    known = [value for value in values if value is not None]
+    return max(known) if known else None
 
 
 def session_fields(
@@ -236,8 +315,8 @@ def session_fields(
     hints: Counter[tuple[int, str]],
     closest: dict[int, float] | None,
 ) -> dict:
-    answer = session.submission
-    detection = answer.detection if answer else None
+    answers = [AnswerOut(**answer_fields(answer, closest)) for answer in session.answers]
+    flags = [answer.ai_flagged for answer in answers if answer.ai_flagged is not None]
     return {
         "id": session.id,
         "student_id": session.student_id,
@@ -246,30 +325,32 @@ def session_fields(
         "seat": exams.seat_label(session.seat_row, session.seat_col),
         "row": session.seat_row,
         "col": session.seat_col,
-        "variant_id": session.variant_id,
-        "variant_number": session.variant.number,
         "state": session.state,
         "deadline": session.deadline,
         "started_at": session.started_at,
         "saved_at": session.saved_at,
         "submitted_at": session.submitted_at,
         "auto_submitted": session.auto_submitted,
-        "answer": AnswerOut(
-            submission_id=answer.id,
-            status=answer.status,
-            passed=answer.passed,
-            total=answer.total,
-        )
-        if answer
-        else None,
+        "answers": answers,
         "marks": marks_out(session),
         "needs_review": sum(question.needs_review for question in session.viva),
         "focus_lost": hints[(session.id, "focus_lost")],
         "pastes": hints[(session.id, "paste")],
-        "ai_score": detection.score if detection else None,
-        "ai_flagged": detection.flagged if detection else None,
-        "copy_match": None if closest is None else closest.get(session.id),
+        "ai_score": highest([answer.ai_score for answer in answers]),
+        "ai_flagged": any(flags) if flags else None,
+        "copy_match": highest([answer.copy_match for answer in answers]),
     }
+
+
+def question_out(question: ExamQuestion) -> ExamQuestionOut:
+    return ExamQuestionOut(
+        id=question.id,
+        position=question.position,
+        problem_id=question.problem_id,
+        problem_title=question.problem.title,
+        marks=question.marks,
+        languages=exams.languages_for(question),
+    )
 
 
 def exam_out(db: Session, exam: Exam) -> ExamOut:
@@ -279,8 +360,7 @@ def exam_out(db: Session, exam: Exam) -> ExamOut:
     return ExamOut(
         id=exam.id,
         title=exam.title,
-        problem_id=exam.problem_id,
-        problem_title=exam.problem.title,
+        questions=[question_out(question) for question in exam.questions],
         duration_minutes=exam.duration_minutes,
         languages=exam.languages,
         rows=exam.rows,
@@ -323,15 +403,20 @@ def refuse(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
 
 
-def pool_for(db: Session, problem: Problem) -> list[Variant]:
-    pool = exams.variant_pool(db, problem)
+def pool_for(db: Session, question: ExamQuestion) -> list[Variant]:
+    pool = exams.variant_pool(db, question.problem)
     if not pool:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "No approved version of this problem has passed its solution check yet, so "
-            "there is nothing to give the students. Fix the problem's tests first.",
+            f"No approved version of {question.label} ({question.problem.title}) has passed "
+            "its solution check yet, so there is nothing to give the students. Fix the "
+            "problem's tests first.",
         )
     return pool
+
+
+def pools_for(db: Session, exam: Exam) -> list[list[Variant]]:
+    return [pool_for(db, question) for question in exam.questions]
 
 
 def check_grid(exam: Exam, rows: int, cols: int) -> None:
@@ -358,7 +443,7 @@ def list_exams(teacher: Teacher, db: Db) -> list[ExamSummary]:
         return ExamSummary(
             id=exam.id,
             title=exam.title,
-            problem_title=exam.problem.title,
+            problem_titles=[question.problem.title for question in exam.questions],
             status=exams.status(exam, now),
             students=len(exam.sessions),
             duration_minutes=exam.duration_minutes,
@@ -371,32 +456,67 @@ def list_exams(teacher: Teacher, db: Db) -> list[ExamSummary]:
             needs_review=sum(
                 any(question.needs_review for question in session.viva) for session in exam.sessions
             ),
-            variants=len({session.variant_id for session in exam.sessions}),
+            variants=len(
+                {answer.variant_id for session in exam.sessions for answer in session.answers}
+            ),
             average=round(sum(final) / len(final), 2) if final else None,
         )
 
     return [summary(exam) for exam in db.scalars(select(Exam).order_by(Exam.id.desc()))]
 
 
-def check_languages(problem: Problem, languages: list[str]) -> None:
-    """An SQL problem is answered in SQL alone, and SQL answers nothing else: its tests are
-    databases, not a program's input."""
-    if (problem.original.solution_language == "sql") != ("sql" in languages):
+def check_languages(problems: list[Problem], languages: list[str]) -> None:
+    """An SQL question is answered in SQL, and the others in the exam's other languages: SQL's
+    tests are databases, not a program's input. So SQL is offered exactly when there is an
+    SQL question, and another language exactly when there is another question."""
+    sql = [exams.is_sql(problem) for problem in problems]
+    if any(sql) != ("sql" in languages):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "An SQL problem is answered in SQL only, and SQL is only for SQL problems.",
+            "Offer SQL when a question is an SQL problem, and only then.",
         )
-    if "sql" in languages and len(languages) > 1:
+    if not all(sql) and not set(languages) - {"sql"}:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "An SQL exam can't offer other languages."
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Pick a programming language for the questions that aren't SQL.",
         )
+    if all(sql) and len(languages) > 1:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Every question is SQL, so the exam can't offer other languages.",
+        )
+
+
+def set_questions(db: Session, exam: Exam, body: ExamIn) -> bool:
+    """Gives the exam the questions asked for. Returns whether the problems changed (rather
+    than only their marks), in which case every seat needs new versions."""
+    problems = [get_problem(db, question.problem_id) for question in body.questions]
+    check_languages(problems, body.languages)
+    if [question.problem_id for question in exam.questions] == [p.id for p in problems]:
+        for question, wanted in zip(exam.questions, body.questions, strict=True):
+            question.marks = wanted.marks
+        return False
+    for session in exam.sessions:
+        session.answers.clear()
+    exam.questions.clear()
+    db.flush()  # so the new Q1 doesn't clash with the old one
+    exam.questions = [
+        ExamQuestion(
+            position=position,
+            problem=problem,
+            marks=wanted.marks,
+            variant_offset=exams.new_offset(),
+        )
+        for position, (problem, wanted) in enumerate(zip(problems, body.questions, strict=True))
+    ]
+    return True
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_exam(body: ExamIn, teacher: Teacher, db: Db) -> ExamOut:
     """A draft exam. Seat the students next, then start it."""
-    check_languages(get_problem(db, body.problem_id), body.languages)
-    exam = Exam(**body.model_dump(), variant_offset=exams.new_offset(), created_by=teacher.id)
+    exam = Exam(**body.model_dump(exclude={"questions"}), created_by=teacher.id)
+    set_questions(db, exam, body)
     db.add(exam)
     db.commit()
     db.refresh(exam)
@@ -411,19 +531,16 @@ def read_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
 
 @router.put("/{exam_id}")
 def update_exam(exam_id: int, body: ExamIn, teacher: Teacher, db: Db) -> ExamOut:
-    """Changes a draft. A new problem gives every seat a variant of that problem."""
+    """Changes a draft. New questions give every seat new versions."""
     exam = get_exam(db, exam_id)
     not_started(exam, "change it")
-    problem = get_problem(db, body.problem_id)
-    check_languages(problem, body.languages)
     check_grid(exam, body.rows, body.cols)
-    pool = pool_for(db, problem) if exam.sessions and problem is not exam.problem else None
-    for field, value in body.model_dump().items():
+    for field, value in body.model_dump(exclude={"questions"}).items():
         setattr(exam, field, value)
-    exam.problem = problem
-    if pool:
-        exams.assign_variants(exam, pool)
+    if set_questions(db, exam, body) and exam.sessions:
+        exams.assign_variants(exam, pools_for(db, exam))
     db.commit()
+    db.refresh(exam)
     return exam_out(db, exam)
 
 
@@ -484,19 +601,14 @@ def plan_seats(exam_id: int, body: SeatPlanIn, teacher: Teacher, db: Db) -> Exam
                 raise refuse(f"There are more students than seats ({exam.rows * exam.cols}).")
             seats[roll] = seat
 
-    pool = pool_for(db, exam.problem)
+    pools = pools_for(db, exam)
     exam.sessions.clear()
     db.flush()  # so a student seated again doesn't clash with their old row
     for roll in rolls:
         row, col = seats[roll]
-        exam.sessions.append(
-            ExamSession(
-                student=students[roll],
-                seat_row=row,
-                seat_col=col,
-                variant=exams.variant_for_seat(row, col, pool, exam.variant_offset),
-            )
-        )
+        session = ExamSession(student=students[roll], seat_row=row, seat_col=col)
+        session.answers = exams.answers_for_seat(session, exam.questions, pools)
+        exam.sessions.append(session)
     db.commit()
     db.refresh(exam)
     return exam_out(db, exam)
@@ -509,23 +621,29 @@ def start_exam(exam_id: int, teacher: Teacher, db: Db) -> ExamOut:
     not_started(exam, "start it again")
     if not exam.sessions:
         raise HTTPException(status.HTTP_409_CONFLICT, "Seat the students first.")
-    check_languages(exam.problem, exam.languages)
-    # The problem's tests or the teacher's approvals may have changed since the seating
-    pool = {variant.id for variant in exams.variant_pool(db, exam.problem)}
-    unusable = {s.variant for s in exam.sessions if s.variant_id not in pool}
-    for approved, problem in (
-        (False, "is no longer approved"),
-        (True, "no longer passes its own tests"),
-    ):
-        numbers = sorted(variant.number for variant in unusable if variant.approved == approved)
-        if numbers:
-            names = ", ".join(f"V{number}" for number in numbers)
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                f"The solution of {names} {problem}. Fix it, then seat the students again."
-                if approved
-                else f"{names} {problem}. Approve it again, or seat the students again.",
-            )
+    check_languages([question.problem for question in exam.questions], exam.languages)
+    # The problems' tests or the teacher's approvals may have changed since the seating
+    for question in exam.questions:
+        pool = {variant.id for variant in exams.variant_pool(db, question.problem)}
+        unusable = {
+            answer.variant
+            for session in exam.sessions
+            for answer in session.answers
+            if answer.question_id == question.id and answer.variant_id not in pool
+        }
+        for approved, problem in (
+            (False, "is no longer approved"),
+            (True, "no longer passes its own tests"),
+        ):
+            numbers = sorted(v.number for v in unusable if v.approved == approved)
+            if numbers:
+                names = ", ".join(f"{question.label} V{number}" for number in numbers)
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"The solution of {names} {problem}. Fix it, then seat the students again."
+                    if approved
+                    else f"{names} {problem}. Approve it again, or seat the students again.",
+                )
     exams.start(exam, utcnow())
     db.commit()
     return exam_out(db, exam)
@@ -558,7 +676,8 @@ def extend_exam(exam_id: int, body: Minutes, teacher: Teacher, db: Db) -> ExamOu
 
 @router.get("/{exam_id}/sessions/{session_id}")
 def read_session(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> SessionDetail:
-    """One student: their latest code, how it grew, and what the exam page noticed."""
+    """One student: their latest code for every question, how it grew, and what the exam
+    page noticed."""
     exam = get_exam(db, exam_id)
     session = get_session(exam, session_id)
     events = db.scalars(
@@ -567,19 +686,32 @@ def read_session(exam_id: int, session_id: int, teacher: Teacher, db: Db) -> Ses
         .order_by(IntegrityEvent.happened_at, IntegrityEvent.id)
     ).all()
     snapshots = db.execute(
-        select(CodeSnapshot.saved_at, CodeSnapshot.language, func.length(CodeSnapshot.code))
-        .where(CodeSnapshot.session_id == session.id)
+        select(
+            CodeSnapshot.answer_id,
+            CodeSnapshot.saved_at,
+            CodeSnapshot.language,
+            func.length(CodeSnapshot.code),
+        )
+        .where(CodeSnapshot.answer_id.in_([answer.id for answer in session.answers]))
         .order_by(CodeSnapshot.id)
     ).all()
+    closest = closest_matches(db, exam)
+    fields = session_fields(session, hint_counts(db, [session.id]), closest)
+    fields["answers"] = [
+        AnswerDetail(
+            **answer_fields(answer, closest),
+            code=answer.code,
+            snapshots=[
+                SnapshotOut(saved_at=saved_at, language=language, length=length)
+                for answer_id, saved_at, language, length in snapshots
+                if answer_id == answer.id
+            ],
+        )
+        for answer in session.answers
+    ]
     return SessionDetail(
-        **session_fields(session, hint_counts(db, [session.id]), closest_matches(db, exam)),
-        language=session.language,
-        code=session.code,
+        **fields,
         events=[EventOut.model_validate(event, from_attributes=True) for event in events],
-        snapshots=[
-            SnapshotOut(saved_at=saved_at, language=language, length=length)
-            for saved_at, language, length in snapshots
-        ],
     )
 
 

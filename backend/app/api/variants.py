@@ -26,6 +26,7 @@ from app.auth import Teacher
 from app.grading import submit
 from app.jobs import enqueue
 from app.models import (
+    Answer,
     Exam,
     ExamSession,
     Job,
@@ -135,7 +136,11 @@ def get_variant(problem: Problem, variant_id: int) -> Variant:
 
 
 def seated_in(db: Session, variant: Variant, *, started: bool = False) -> bool:
-    query = exists().where(ExamSession.variant_id == variant.id, ExamSession.exam_id == Exam.id)
+    query = exists().where(
+        Answer.variant_id == variant.id,
+        Answer.session_id == ExamSession.id,
+        ExamSession.exam_id == Exam.id,
+    )
     if started:
         query = query.where(Exam.started_at.is_not(None))
     return db.scalar(select(query))

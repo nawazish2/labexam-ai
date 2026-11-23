@@ -2,7 +2,17 @@ from sqlalchemy import func, select
 
 from app import exams, seed
 from app.auth import find_user
-from app.models import Exam, ExamSession, Job, Problem, Role, SessionState, User
+from app.models import (
+    Answer,
+    Exam,
+    ExamQuestion,
+    ExamSession,
+    Job,
+    Problem,
+    Role,
+    SessionState,
+    User,
+)
 from app.security import verify_password
 from tests.fakes import FakeSandbox
 
@@ -18,7 +28,7 @@ def test_load_seats_every_student_in_a_running_exam(sqlite_db):
     assert (exam.rows, exam.cols, exam.viva_marks) == (3, 6, 0)
     assert [s.state for s in exam.sessions] == [SessionState.not_started] * 14
     # Five variants, so neighbours on a bench and the bench behind never share one
-    by_seat = {(s.seat_row, s.seat_col): s.variant.number for s in exam.sessions}
+    by_seat = {(s.seat_row, s.seat_col): s.answers[0].variant.number for s in exam.sessions}
     assert by_seat[(0, 0)] != by_seat[(0, 1)] != by_seat[(1, 1)]
     assert len(set(by_seat.values())) == 5
     student = find_user(sqlite_db, "LT014")
@@ -59,15 +69,15 @@ def test_cleanup_preserves_real_exams_and_problems_with_load_test_titles(
     problem.title = seed.PROBLEM_TITLE
     exam = Exam(
         title=seed.EXAM_TITLE,
-        problem=problem,
+        questions=[ExamQuestion(position=0, problem=problem, marks=10, variant_offset=0)],
         created_by=teacher.id,
         duration_minutes=60,
         languages=["python"],
         rows=1,
         cols=1,
-        variant_offset=0,
     )
-    seat = ExamSession(student=students[0], variant=variant, seat_row=0, seat_col=0)
+    seat = ExamSession(student=students[0], seat_row=0, seat_col=0)
+    seat.answers = [Answer(question=exam.questions[0], variant=variant)]
     exam.sessions.append(seat)
     sqlite_db.add(exam)
     sqlite_db.commit()

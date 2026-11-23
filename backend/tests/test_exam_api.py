@@ -17,7 +17,7 @@ def when(text: str) -> datetime:
 def exam_body(problem_id: int, **changes) -> dict:
     return {
         "title": " DS Lab: Practical Exam 1 ",
-        "problem_id": problem_id,
+        "questions": [{"problem_id": problem_id}],
         "duration_minutes": 90,
         "languages": ["cpp", "python", "cpp"],
         "rows": 3,
@@ -45,7 +45,9 @@ def seated(api, exam: dict, students) -> dict:
 
 def test_creating_an_exam(exam, pool_problem):
     assert exam["title"] == "DS Lab: Practical Exam 1"
-    assert exam["problem_title"] == "A + B"
+    assert [(q["position"], q["problem_title"], q["marks"]) for q in exam["questions"]] == [
+        (0, "A + B", 10)
+    ]
     assert exam["languages"] == ["cpp", "python"]
     assert (exam["status"], exam["started_at"], exam["sessions"]) == ("draft", None, [])
 
@@ -76,7 +78,7 @@ def test_seating_fills_the_free_seats_row_by_row(as_teacher, exam, students):
     }
     assert {session["state"] for session in sessions.values()} == {"not_started"}
     # The four seats in A1, A2, B2 and A3 are neighbours of each other in some direction
-    assert len({session["variant_id"] for session in sessions.values()}) == 4
+    assert len({session["answers"][0]["variant_id"] for session in sessions.values()}) == 4
 
 
 def test_seating_again_replaces_the_plan(as_teacher, exam, students):
@@ -140,7 +142,7 @@ def test_seating_needs_a_checked_solution(as_teacher, sqlite_db, teacher, pool_p
     response = seat(as_teacher, exam, [{"roll_no": "2323501"}])
 
     assert response.status_code == 409
-    assert response.json()["detail"].startswith("No approved version of this problem has passed")
+    assert response.json()["detail"].startswith("No approved version of Q1 (A + B) has passed")
 
 
 def test_starting_gives_everyone_the_same_deadline(as_teacher, exam, students):
@@ -155,7 +157,9 @@ def test_starting_gives_everyone_the_same_deadline(as_teacher, exam, students):
     # Nothing about the exam can change once it has started
     path = f"/api/exams/{exam['id']}"
     assert as_teacher.post(f"{path}/start").status_code == 409
-    assert as_teacher.put(path, json=exam_body(exam["problem_id"])).status_code == 409
+    assert (
+        as_teacher.put(path, json=exam_body(exam["questions"][0]["problem_id"])).status_code == 409
+    )
     assert seat(as_teacher, exam, [{"roll_no": "2323501"}]).status_code == 409
     assert as_teacher.delete(path).status_code == 409
 
@@ -191,8 +195,10 @@ def test_editing_and_deleting_a_draft(as_teacher, exam, students):
     seated(as_teacher, exam, students)
     path = f"/api/exams/{exam['id']}"
 
-    smaller = as_teacher.put(path, json=exam_body(exam["problem_id"], cols=3))
-    edited = as_teacher.put(path, json=exam_body(exam["problem_id"], title="Retest", cols=5))
+    smaller = as_teacher.put(path, json=exam_body(exam["questions"][0]["problem_id"], cols=3))
+    edited = as_teacher.put(
+        path, json=exam_body(exam["questions"][0]["problem_id"], title="Retest", cols=5)
+    )
 
     assert smaller.status_code == 409  # the four students sit in A1 to A4
     assert (
@@ -250,7 +256,7 @@ def test_listing_exams(as_teacher, exam, students, sqlite_db):
     )
     assert summary["states"] == {"not_started": 4}
     assert (summary["needs_review"], summary["average"]) == (0, None)
-    assert summary["variants"] == len({s.variant_id for s in stored.sessions})
+    assert summary["variants"] == len({a.variant_id for s in stored.sessions for a in s.answers})
 
 
 def test_a_problem_in_an_exam_is_locked(as_teacher, exam, students, pool_problem):
@@ -286,7 +292,7 @@ def test_an_exam_wont_start_with_a_variant_that_stopped_passing(
     as_teacher, sqlite_db, teacher, exam, students, pool_problem
 ):
     plan = seated(as_teacher, exam, students)
-    number = plan["sessions"][0]["variant_number"]
+    number = plan["sessions"][0]["answers"][0]["variant_number"]
     broken = pool_problem.variants[number]
     broken.tests[1].expected_output = "wrong\n"
     check = submit(sqlite_db, broken, teacher, SubmissionKind.solution_check, "python", "x")
@@ -296,4 +302,4 @@ def test_an_exam_wont_start_with_a_variant_that_stopped_passing(
     response = as_teacher.post(f"/api/exams/{exam['id']}/start")
 
     assert response.status_code == 409
-    assert response.json()["detail"].startswith(f"The solution of V{number} no longer passes")
+    assert response.json()["detail"].startswith(f"The solution of Q1 V{number} no longer passes")

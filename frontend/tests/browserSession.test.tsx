@@ -113,7 +113,10 @@ test('a late transcript preserves a manually typed correction', async () => {
   }
   const key = ['student', 'exams', 1, 'viva']
   client.setQueryData(key, pending)
-  const exam = { exam_id: 1, title: 'Exam', seat: 'A1', state: 'viva', language: 'python', code: 'code' } as StudentExam
+  const exam = {
+    exam_id: 1, title: 'Exam', seat: 'A1', state: 'viva',
+    answers: [{ position: 0, marks: 10, languages: ['python'], question: null, language: 'python', code: 'code', saved_at: null, result: null }],
+  } as StudentExam
   await act(async () => root.render(
     <QueryClientProvider client={client}><VivaPage exam={exam} /></QueryClientProvider>,
   ))
@@ -132,10 +135,13 @@ test('a late transcript preserves a manually typed correction', async () => {
 })
 test('new login cancels old requests and never opens the previous student code', async () => {
   const key = ['student', 'exams', 8]
+  const answer = (code: string, savedAt: string) => ({
+    position: 0, marks: 10, languages: ['python'], question: null, language: 'python', code, saved_at: savedAt, result: null,
+  })
   const oldExam = {
-    exam_id: 8, title: 'Exam', seat: 'A1', state: 'coding', language: 'python', languages: ['python'],
-    code: 'student A secret code', saved_at: 'saved-A', now: new Date().toISOString(),
-    deadline: null, duration_minutes: 60, question: null,
+    exam_id: 8, title: 'Exam', seat: 'A1', state: 'coding', languages: ['python'],
+    answers: [answer('student A secret code', 'saved-A')], saved_at: 'saved-A', now: new Date().toISOString(),
+    deadline: null, duration_minutes: 60,
   } as StudentExam
   client.setQueryData(['me'], user(7))
   client.setQueryData(key, oldExam)
@@ -177,7 +183,7 @@ test('new login cancels old requests and never opens the previous student code',
   await act(async () => root.render(<QueryClientProvider client={client}><Exam /></QueryClientProvider>))
   expect(container.querySelector('[data-editor]')).toBeNull()
   await act(async () => {
-    resolveExam(Response.json({ ...oldExam, code: 'student B own code', saved_at: 'saved-B' }))
+    resolveExam(Response.json({ ...oldExam, answers: [answer('student B own code', 'saved-B')], saved_at: 'saved-B' }))
     await new Promise((resolve) => setTimeout(resolve, 20))
   })
   expect(container.querySelector('[data-editor]')?.textContent).toBe('student B own code')

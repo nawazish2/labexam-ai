@@ -90,7 +90,10 @@ def test_the_teacher_reviews_overrides_and_signs_off(
     changed = as_teacher.put(
         f"{path}/viva/{modify}", json={"score": 2, "reason": "Said it clearly when asked again"}
     ).json()
-    tests = as_teacher.put(f"{path}/tests", json={"marks": 8, "reason": "Hard-coded one case"})
+    tests = as_teacher.put(
+        f"{path}/tests",
+        json={"answer_id": scored.answers[0].id, "marks": 8, "reason": "Hard-coded one case"},
+    )
     signed = as_teacher.post(f"{path}/finalise", json={"reason": "Checked"}).json()
 
     assert changed["questions"][1]["scored_by"] == "teacher"
@@ -104,7 +107,12 @@ def test_the_teacher_reviews_overrides_and_signs_off(
     ]
     assert simran.get(f"{exam_path}/viva").json()["final_marks"] == 18
     # Signed off: nothing changes until it is reopened, which is logged too
-    assert as_teacher.put(f"{path}/tests", json={"marks": 9, "reason": "again"}).status_code == 409
+    assert (
+        as_teacher.put(
+            f"{path}/tests", json={"answer_id": scored.answers[0].id, "marks": 9, "reason": "again"}
+        ).status_code
+        == 409
+    )
     reopened = as_teacher.post(f"{path}/reopen", json={"reason": "Student appealed"}).json()
     assert (reopened["state"], reopened["marks"]["final"]) == ("scored", None)
     assert reopened["changes"][-1]["what"] == "reopened"
@@ -141,8 +149,13 @@ def test_the_teacher_can_end_an_unfinished_viva(as_teacher, live, answering):
 def test_test_marks_must_fit_the_exam(as_teacher, live, scored):
     path = review_path(live, scored)
 
-    too_many = as_teacher.put(f"{path}/tests", json={"marks": 11, "reason": "Bonus"})
-    cleared = as_teacher.put(f"{path}/tests", json={"marks": None, "reason": "Back to the sandbox"})
+    too_many = as_teacher.put(
+        f"{path}/tests", json={"answer_id": scored.answers[0].id, "marks": 11, "reason": "Bonus"}
+    )
+    cleared = as_teacher.put(
+        f"{path}/tests",
+        json={"answer_id": scored.answers[0].id, "marks": None, "reason": "Back to the sandbox"},
+    )
 
     assert too_many.status_code == 422
     assert cleared.json()["marks"]["tests"] == 10
@@ -162,10 +175,9 @@ def test_the_marks_split_is_set_per_exam(as_teacher, pool_problem):
         "/api/exams",
         json={
             "title": "Exam",
-            "problem_id": pool_problem.id,
+            "questions": [{"problem_id": pool_problem.id, "marks": 20}],
             "duration_minutes": 60,
             "languages": ["python"],
-            "test_marks": 20,
             "viva_marks": 0,
         },
     ).json()
@@ -189,12 +201,17 @@ def test_the_student_sees_marks_and_feedback_only_once_signed_off(
 
     body = response.json()
     assert (body["total"], body["out_of"], body["signed_off_by"]) == (18.33, 20, "A. Sharma")
-    assert body["tests"] == {
+    [question] = body["tests"]["questions"]
+    assert (body["tests"]["marks"], body["tests"]["out_of"]) == (10, 10)
+    assert question == {
+        "position": 0,
+        "title": "A + B",
+        "language": "python",
         "marks": 10,
         "out_of": 10,
-        "passed": body["tests"]["total"],
-        "total": body["tests"]["total"],
-        "verdicts": ["passed"] * body["tests"]["total"],
+        "passed": question["total"],
+        "total": question["total"],
+        "verdicts": ["passed"] * question["total"],
         "set_by_teacher": False,
     }
     assert body["viva"]["marks"] == 8.33

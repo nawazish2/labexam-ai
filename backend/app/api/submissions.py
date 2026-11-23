@@ -15,6 +15,7 @@ from app.api.problems import MAX_TEXT, Db, LanguageName
 from app.auth import Teacher
 from app.grading import submit
 from app.models import (
+    Answer,
     ExamSession,
     JobKind,
     SessionState,
@@ -127,7 +128,10 @@ def regrade(submission_id: int, teacher: Teacher, db: Db) -> SubmissionOut:
     """Grades the submission again, for when the sandbox failed or a test was fixed."""
     submission = get_submission(db, submission_id)
     session = db.scalar(
-        select(ExamSession).where(ExamSession.submission_id == submission_id).with_for_update()
+        select(ExamSession)
+        .join(Answer, Answer.session_id == ExamSession.id)
+        .where(Answer.submission_id == submission_id)
+        .with_for_update()
     )
     if session is not None and session.state == SessionState.finalised:
         raise HTTPException(

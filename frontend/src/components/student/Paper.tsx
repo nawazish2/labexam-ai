@@ -39,9 +39,11 @@ export function StudentPage({ children }: { children: ReactNode }) {
   )
 }
 
-/** "Code" or "SQL": what the masthead calls this paper */
+/** "Code", "SQL" or "Code and SQL": what the masthead calls this paper */
 function paperKind(exam: StudentExam): string {
-  return exam.languages.length === 1 && exam.languages[0] === 'sql' ? 'SQL' : 'Code'
+  const sql = exam.answers.map((answer) => answer.languages.includes('sql'))
+  if (sql.length > 0 && sql.every(Boolean)) return 'SQL'
+  return sql.some(Boolean) ? 'Code and SQL' : 'Code'
 }
 
 /** A screen inside an exam: masthead (time and hand-in when given), then the candidate strip. */
