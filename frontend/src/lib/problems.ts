@@ -8,8 +8,10 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api'
 import type { Checker, DataFile, Language } from '@/lib/student'
 import { type Check, type ProblemSummary, problemsKey } from '@/lib/teacher'
 
-/** Versions an exam wants, so neighbouring seats differ */
+/** Versions to aim for: more make it harder to copy from further along the row */
 export const POOL_TARGET = 15
+/** The fewest that keep all eight neighbours of a seat apart (app/exams.py, variant_step) */
+export const POOL_MIN = 5
 
 /** The lab's languages, in the order the switch shows them */
 export const SOLUTION_LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c', 'sql']

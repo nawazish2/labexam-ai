@@ -346,7 +346,13 @@ export function versions(seat: Seat): string {
 /** What the exam asks: its one problem, or "3 questions: Stacks, Queues, Graphs" */
 export function paperText(titles: string[]): string {
   if (titles.length === 1) return titles[0]
-  return `${titles.length} questions: ${titles.join(', ')}`
+  return `${titles.length} questions: ${withoutSubject(titles).join(', ')}`
+}
+
+/** "DSA: Sorting", "DSA: Graphs" read as "Sorting", "Graphs" when every title has the same subject */
+function withoutSubject(titles: string[]): string[] {
+  const subject = titles[0].match(/^[^:]{1,12}: /)?.[0]
+  return subject && titles.every((title) => title.startsWith(subject)) ? titles.map((t) => t.slice(subject.length)) : titles
 }
 
 /** "Q1", "Q2", ... */

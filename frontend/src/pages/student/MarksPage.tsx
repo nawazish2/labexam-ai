@@ -195,7 +195,10 @@ function Breakdown({ data }: { data: MyMarks }) {
           </tr>
           <tr>
             <Td className="font-semibold whitespace-normal">Teacher’s final mark</Td>
-            <Td className="py-2 whitespace-normal">{data.signed_off_by ? `Confirmed by ${data.signed_off_by}` : 'Confirmed by your teacher'}</Td>
+            <Td className="py-2 whitespace-normal">
+              {data.remark && <span className="red-pen block text-[26px] leading-tight">{data.remark}</span>}
+              {data.signed_off_by ? `Confirmed by ${data.signed_off_by}` : 'Confirmed by your teacher'}
+            </Td>
             <Td className="text-right">
               <RedPen size={30}>
                 {marks(data.total)} / {data.out_of}

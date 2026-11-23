@@ -9,7 +9,7 @@ import { Button, Chip, ChipGroup, StatePanel, Table, Td, TextField, Th } from '@
 import { TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
 import { dayOrToday } from '@/lib/format'
-import { POOL_TARGET, type ProblemState, problemState } from '@/lib/problems'
+import { POOL_MIN, type ProblemState, problemState } from '@/lib/problems'
 import { LANGUAGE_NAMES } from '@/lib/student'
 import { type ProblemSummary, useProblems } from '@/lib/teacher'
 
@@ -46,8 +46,8 @@ export function ProblemsPage() {
           <span className="paper-cap">Problem bank</span>
           <h1 className="m-0 text-[46px] leading-[1.08] font-medium tracking-[-0.025em]">Problems</h1>
           <p className="m-0 max-w-[680px] text-[19px] leading-normal text-muted">
-            Each problem gets {POOL_TARGET - 5} to {POOL_TARGET} variants, so students next to each other never share
-            one. Only variants you approve, and that pass their own tests, are handed out.
+            {POOL_MIN} variants are enough to keep every student’s eight neighbours on different ones; more make it
+            harder to copy from further away. Only variants you approve, and that pass their own tests, are handed out.
           </p>
         </div>
         {all.length > 0 && write}
@@ -156,7 +156,8 @@ function Row({ problem }: { problem: ProblemSummary }) {
         {problem.hidden_tests}
       </Td>
       <Td mono className="text-right">
-        {problem.pool} <span className="text-muted">/ {POOL_TARGET}</span>
+        {problem.pool}
+        {problem.pool < POOL_MIN && <span className="block font-serif text-base text-ink-2">needs {POOL_MIN}</span>}
         {problem.waiting > 0 && <span className="block font-serif text-base text-ink-2">{problem.waiting} to review</span>}
       </Td>
       <Td className="text-ink-2">
