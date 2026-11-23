@@ -24,7 +24,7 @@ import { ExamHeading, TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
 import { useExamContext } from '@/lib/examContext'
 import { clockTime, dayMonth, marks } from '@/lib/format'
-import { bySeat, type Exam, LOOKS, needsWhat, type Seat, seatLook, useSignOffAll, version } from '@/lib/teacher'
+import { bySeat, type Exam, LOOKS, paperText, needsWhat, type Seat, seatLook, useSignOffAll, versions } from '@/lib/teacher'
 
 const PAGE_SIZE = 12
 
@@ -103,7 +103,7 @@ export function ResultsPage() {
         facts={[
           phase === 'live' ? 'Running now' : exam.ends_at && `Ended ${dayMonth(exam.ends_at)} ${clockTime(exam.ends_at)}`,
           `${seats.length} students`,
-          exam.problem_title,
+          paperText(exam.questions.map((q) => q.problem_title)),
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -267,10 +267,10 @@ function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
         </Link>
       </Td>
       <Td mono>
-        {seat.seat} · {version(seat.variant_number)}
+        {seat.seat} · {versions(seat)}
       </Td>
       <Td mono className="text-right">
-        {seat.answer ? num(seat.marks.tests) : '–'}
+        {seat.answers.some((a) => a.status !== null) ? num(seat.marks.tests) : '–'}
       </Td>
       {exam.viva_marks > 0 && (
         <Td mono className="text-right">
@@ -301,7 +301,7 @@ function downloadCsv(exam: Exam) {
       seat.seat,
       seat.roll_no ?? '',
       seat.name,
-      version(seat.variant_number),
+      versions(seat),
       seat.marks.tests ?? '',
       seat.marks.viva ?? '',
       seat.marks.final ?? seat.marks.total ?? '',

@@ -12,7 +12,11 @@ import { canRecord, MAX_SECONDS, useRecorder } from '@/lib/recorder'
 import {
   FILE_NAMES,
   LANGUAGE_NAMES,
+  type MyAnswer,
+  questionLabel,
   type StudentExam,
+  testsRunning as anyTestsRunning,
+  testsText,
   useViva,
   useVivaActions,
   type Viva,
@@ -84,8 +88,9 @@ function HandedIn({
   left: number | null
   onStart: () => void
 }) {
-  const result = exam.result
-  const testsRunning = result !== null && (result.status === 'queued' || result.status === 'grading')
+  const several = exam.answers.length > 1
+  const handedCode = exam.answers.some((a) => a.result !== null)
+  const testsRunning = anyTestsRunning(exam)
   const ready = viva?.state === 'answering'
   const count = viva?.questions.length || 3
 
@@ -102,12 +107,18 @@ function HandedIn({
             {exam.title} · Seat {exam.seat}
           </span>
           <h1 id="handed-h" className="m-0 text-[40px] leading-[1.1] font-medium tracking-[-0.025em] text-balance sm:text-[46px]">
-            {exam.auto_submitted ? 'Time ran out, so your answer was handed in for you' : 'Handed in'}
+            {exam.auto_submitted
+              ? `Time ran out, so your ${several ? 'answers were' : 'answer was'} handed in for you`
+              : 'Handed in'}
             {exam.submitted_at ? ` at ${clockTime(exam.submitted_at)}.` : '.'}
           </h1>
           <p className="m-0 text-xl leading-normal text-ink-2">
-            Your answer is locked and can’t be changed.{' '}
-            {testsRunning ? 'The hidden tests are running on it now.' : result ? 'The hidden tests have run on it.' : ''}
+            {several ? 'Your answers are locked and can’t be changed.' : 'Your answer is locked and can’t be changed.'}{' '}
+            {testsRunning
+              ? `The hidden tests are running on ${several ? 'them' : 'it'} now.`
+              : handedCode
+                ? `The hidden tests have run on ${several ? 'them' : 'it'}.`
+                : ''}
           </p>
 
           {error && (
@@ -120,7 +131,7 @@ function HandedIn({
             <CardHeader title="Next: your spoken viva" />
             <div className="flex flex-col gap-4 px-5 py-5">
               <p className="m-0 text-lg leading-normal">
-                {count} short questions about the code you wrote. {canRecord ? 'Answer out loud, or type.' : 'Type your answers.'}{' '}
+                {count} short questions about the code you wrote{several ? ', spread over your answers' : ''}. {canRecord ? 'Answer out loud, or type.' : 'Type your answers.'}{' '}
                 You can’t go back to a question once you move on.
               </p>
               <p className="m-0 flex items-center gap-3 text-[17px] text-ink-2" aria-live="polite">
@@ -138,11 +149,20 @@ function HandedIn({
         </section>
 
         <aside aria-label="Hidden tests" className="flex max-w-[480px] min-w-0 flex-[1_1_360px] flex-col gap-6">
-          <HiddenTests exam={exam} />
-          {exam.code && exam.language && (
-            <p className="m-0 font-mono text-13 text-muted">
-              {FILE_NAMES[exam.language]} · {LANGUAGE_NAMES[exam.language]} · {lineCount(exam.code)} lines
-            </p>
+          {several ? (
+            <HiddenTestsByQuestion answers={exam.answers} />
+          ) : (
+            <HiddenTests answer={exam.answers[0]} />
+          )}
+          {exam.answers.map(
+            (answer) =>
+              answer.code &&
+              answer.language && (
+                <p key={answer.position} className="m-0 font-mono text-13 text-muted">
+                  {several ? `${questionLabel(answer.position)} · ` : ''}
+                  {FILE_NAMES[answer.language]} · {LANGUAGE_NAMES[answer.language]} · {lineCount(answer.code)} lines
+                </p>
+              ),
           )}
         </aside>
       </main>
@@ -154,9 +174,42 @@ function lineCount(code: string): number {
   return code.trimEnd().split('\n').length
 }
 
+/** Each question's hidden tests as a count, never the inputs. */
+function HiddenTestsByQuestion({ answers }: { answers: MyAnswer[] }) {
+  const running = answers.some((a) => a.result !== null && (a.result.status === 'queued' || a.result.status === 'grading'))
+  return (
+    <Card>
+      <CardHeader title="Hidden tests" />
+      <div className="flex flex-col gap-3 px-5 py-5" aria-live="polite">
+        <dl className="m-0 flex flex-col">
+          {answers.map((answer) => (
+            <div
+              key={answer.position}
+              className="flex items-baseline gap-3 border-b border-rule-soft py-2.5 first:pt-0 last:border-b-0"
+            >
+              <dt className="font-mono text-[15px] font-semibold">{questionLabel(answer.position)}</dt>
+              <dd className="m-0 min-w-0 flex-1 truncate text-[17px] text-ink-2" title={answer.question?.title}>
+                {answer.question?.title}
+              </dd>
+              <dd className="m-0 text-[17px] font-medium tabular-nums">{testsText(answer.result)}</dd>
+            </div>
+          ))}
+        </dl>
+        {running && (
+          <p className="m-0 flex items-center gap-3 text-base">
+            <Spinner />
+            Running in the sandbox…
+          </p>
+        )}
+        <p className="m-0 text-base text-muted">Inputs stay hidden. Your teacher sees the full results when marking.</p>
+      </div>
+    </Card>
+  )
+}
+
 /** Hidden tests as a count: passed of total, never the inputs. */
-function HiddenTests({ exam }: { exam: StudentExam }) {
-  const result = exam.result
+function HiddenTests({ answer }: { answer: MyAnswer }) {
+  const result = answer.result
   let body: React.ReactNode
   if (!result) {
     body = <p className="m-0 text-lg">No code was handed in, so there was nothing to run.</p>
@@ -209,19 +262,32 @@ function Questions({ exam, viva, over }: { exam: StudentExam; viva: Viva; over: 
     return first === -1 ? total - 1 : first
   })
   const question = viva.questions[index]
-  const language = exam.language ?? 'python'
+  // The answer this question is about; with one question, the only one
+  const about = exam.answers.find((a) => a.position === question?.about) ?? exam.answers[0]
+  const language = about.language ?? 'python'
+  const several = exam.answers.length > 1
   // A student who chose to type stays on typing for the next question
   const [typing, setTyping] = useState(false)
 
   return (
     <main className="flex flex-1 flex-wrap items-start gap-x-12 gap-y-10 pt-9 pb-14">
       <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-3">
+        {several && (
+          <p className="m-0 paper-cap text-ink">
+            This question is about your answer to {questionLabel(about.position)}
+            {about.question ? ` · ${about.question.title}` : ''}
+          </p>
+        )}
         <AnswerSheet
           fileName={FILE_NAMES[language]}
           meta="as handed in · read-only"
           status={exam.submitted_at ? `handed in ${clockTime(exam.submitted_at)}` : undefined}
         >
-          <HighlightedCode code={exam.code ?? ''} label="Your code as handed in" />
+          <HighlightedCode
+            key={about.position}
+            code={about.code ?? ''}
+            label={`Your code as handed in${several ? ` for ${questionLabel(about.position)}` : ''}`}
+          />
         </AnswerSheet>
       </div>
       {question && (
