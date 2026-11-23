@@ -8,7 +8,7 @@ import { Button, Chip, ChipGroup, StatePanel, Table, Td, TextField, Th } from '@
 import { TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
 import { clockTime, count as counted, countdown, dayMonth, marks } from '@/lib/format'
-import { type ExamSummary, type Phase, summaryPhase, useExams } from '@/lib/teacher'
+import { type ExamSummary, type Phase, paperText, summaryPhase, useExams } from '@/lib/teacher'
 
 type Filter = 'all' | Phase
 
@@ -37,7 +37,7 @@ export function ExamsPage() {
   const shown = all.filter(
     (item) =>
       (filter === 'all' || item.phase === filter) &&
-      (!needle || item.exam.title.toLowerCase().includes(needle) || item.exam.problem_title.toLowerCase().includes(needle)),
+      (!needle || item.exam.title.toLowerCase().includes(needle) || item.exam.problem_titles.some((t) => t.toLowerCase().includes(needle))),
   )
   const schedule = (
     <Button asChild>
@@ -149,8 +149,8 @@ function ExamRow({ exam, phase }: { exam: ExamSummary; phase: Phase }) {
         </Link>
       </Td>
       <Td className="text-ink-2">
-        <span className="block max-w-[200px] truncate" title={exam.problem_title}>
-          {exam.problem_title}
+        <span className="block max-w-[200px] truncate" title={exam.problem_titles.join(', ')}>
+          {paperText(exam.problem_titles)}
         </span>
       </Td>
       <Td mono className="text-right">

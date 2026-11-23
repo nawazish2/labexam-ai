@@ -10,11 +10,29 @@ import { apiDelete, apiGet, apiPost, apiPut, socketUrl } from '@/lib/api'
 import { setSession } from '@/lib/auth'
 import type { ExamStatus, Language, SessionState, SubmissionStatus, Verdict, VivaKind } from '@/lib/student'
 
+/** A student's answer to one question of the exam */
 export interface Answer {
-  submission_id: number
-  status: SubmissionStatus
+  id: number
+  /** 0 for Q1 */
+  position: number
+  variant_id: number
+  variant_number: number
+  language: Language | null
+  saved_at: string | null
+  /** Null until handed in, and for a question handed in without code */
+  submission_id: number | null
+  status: SubmissionStatus | null
+  /** Hidden tests only */
   passed: number | null
   total: number | null
+  /** This question's test marks so far, out of `out_of` */
+  marks: number | null
+  out_of: number
+  set_by_teacher: boolean
+  ai_score: number | null
+  ai_flagged: boolean | null
+  /** The closest copy-check match among answers to the same question */
+  copy_match: number | null
 }
 
 export interface Marks {
@@ -33,31 +51,41 @@ export interface Seat {
   seat: string
   row: number
   col: number
-  variant_id: number
-  variant_number: number
   state: SessionState
   deadline: string | null
   started_at: string | null
   saved_at: string | null
   submitted_at: string | null
   auto_submitted: boolean
-  answer: Answer | null
+  /** One per question, in order */
+  answers: Answer[]
   marks: Marks
   needs_review: number
   focus_lost: number
   pastes: number
-  /** The AI-code detector's score, 0 to 1, and whether it reaches the model's threshold */
+  /** The AI-code detector's highest score over the answers, 0 to 1, and whether any reaches its threshold */
   ai_score: number | null
   ai_flagged: boolean | null
-  /** The closest copy-check match, 0 to 1; null until the check has run */
+  /** The closest copy-check match over the answers, 0 to 1; null until the check has run */
   copy_match: number | null
+}
+
+/** One question of an exam */
+export interface ExamQuestion {
+  id: number
+  /** 0 for Q1 */
+  position: number
+  problem_id: number
+  problem_title: string
+  marks: number
+  /** What it may be answered in */
+  languages: Language[]
 }
 
 export interface Exam {
   id: number
   title: string
-  problem_id: number
-  problem_title: string
+  questions: ExamQuestion[]
   duration_minutes: number
   languages: Language[]
   rows: number
@@ -75,7 +103,8 @@ export interface Exam {
 export interface ExamSummary {
   id: number
   title: string
-  problem_title: string
+  /** The problems of Q1, Q2, ... */
+  problem_titles: string[]
   status: ExamStatus
   students: number
   duration_minutes: number
@@ -92,14 +121,17 @@ export interface ExamSummary {
 
 export interface ExamIn {
   title: string
-  problem_id: number
+  /** Q1, Q2, ... in order: one to four, each a different problem */
+  questions: { problem_id: number; marks: number }[]
   duration_minutes: number
   languages: Language[]
   rows: number
   cols: number
-  test_marks: number
   viva_marks: number
 }
+
+/** The most questions an exam can have, as in app/exams.py */
+export const MAX_QUESTIONS = 4
 
 export interface HintEvent {
   kind: string
@@ -109,16 +141,21 @@ export interface HintEvent {
   received_at: string
 }
 
-export interface SessionDetail extends Seat {
-  language: Language | null
+export interface AnswerDetail extends Answer {
   code: string | null
-  events: HintEvent[]
   snapshots: { saved_at: string; language: string; length: number }[]
+}
+
+export interface SessionDetail extends Seat {
+  answers: AnswerDetail[]
+  events: HintEvent[]
 }
 
 export interface ReviewQuestion {
   id: number
   position: number
+  /** Which exam question's answer it is about: 0 for Q1 */
+  about: number | null
   kind: VivaKind
   question: string
   input: string | null
@@ -140,10 +177,11 @@ export interface Review {
   finished_at: string | null
   questions: ReviewQuestion[]
   marks: Marks
-  test_override: number | null
   changes: {
     what: string
     question_id: number | null
+    /** For "tests": which exam question, 0 for Q1 */
+    position: number | null
     old: number | null
     new: number | null
     reason: string
@@ -262,10 +300,8 @@ export function seatLook(seat: Seat): SeatLook {
     case 'coding':
       return 'coding'
     case 'submitted':
-      if (seat.answer?.status === 'failed') return 'needs_you'
-      return seat.answer && seat.answer.status !== 'queued' && seat.answer.status !== 'grading'
-        ? 'viva'
-        : 'tests'
+      if (answersAre(seat, 'failed')) return 'needs_you'
+      return seat.answers.some((a) => a.status !== null) && !answersAre(seat, 'running') ? 'viva' : 'tests'
     case 'viva':
       return 'viva'
     case 'scored':
@@ -285,9 +321,40 @@ export const LOOKS: Record<SeatLook, { name: string; tone: Tone }> = {
   signed_off: { name: 'Signed off', tone: 'green' },
 }
 
+/** Whether any of the seat's answers is still being graded, or failed to be */
+export function answersAre(seat: Seat, what: 'running' | 'failed'): boolean {
+  return seat.answers.some((a) =>
+    what === 'failed' ? a.status === 'failed' : a.status === 'queued' || a.status === 'grading',
+  )
+}
+
+/** Hidden tests passed over every answer, or null when nothing has been graded yet */
+export function testsPassed(seat: Seat): { passed: number; total: number } | null {
+  const graded = seat.answers.filter((a) => a.status === 'graded' || a.status === 'compile_error')
+  if (graded.length === 0) return null
+  return {
+    passed: graded.reduce((sum, a) => sum + (a.passed ?? 0), 0),
+    total: graded.reduce((sum, a) => sum + (a.total ?? 0), 0),
+  }
+}
+
+/** "V03" on a one-question exam; "V03 · V01 · V07" for Q1, Q2 and Q3 */
+export function versions(seat: Seat): string {
+  return seat.answers.map((a) => version(a.variant_number)).join(' · ')
+}
+
+/** What the exam asks: its one problem, or "3 questions: Stacks, Queues, Graphs" */
+export function paperText(titles: string[]): string {
+  if (titles.length === 1) return titles[0]
+  return `${titles.length} questions: ${titles.join(', ')}`
+}
+
+/** "Q1", "Q2", ... */
+export const questionLabel = (position: number) => `Q${position + 1}`
+
 /** Why a seat needs the teacher, in a few words. */
 export function needsWhat(seat: Seat): string {
-  if (seat.answer?.status === 'failed') return 'Grading failed'
+  if (answersAre(seat, 'failed')) return 'Grading failed'
   if (seat.needs_review === 1) return '1 viva answer to score'
   if (seat.needs_review > 1) return `${seat.needs_review} viva answers to score`
   return 'Test marks to set'
@@ -416,7 +483,7 @@ export function useFollowSeat(examId: number, seat: Seat) {
     seat.state,
     seat.saved_at,
     seat.submitted_at,
-    seat.answer?.status,
+    seat.answers.map((a) => [a.status, a.saved_at, a.marks]),
     seat.needs_review,
     seat.marks,
     seat.pastes,
@@ -449,7 +516,7 @@ export function useReviewActions(examId: number, sessionId: number) {
       onSuccess,
     }),
     tests: useMutation({
-      mutationFn: (body: { marks: number | null; reason: string }) =>
+      mutationFn: (body: { answer_id: number; marks: number | null; reason: string }) =>
         apiPut<Review>(`${path}/tests`, body),
       onSuccess,
     }),
@@ -519,9 +586,13 @@ function happened(before: Seat, after: Seat): Omit<Activity, 'id' | 'at'> | null
         return null
     }
   }
-  const graded = after.answer?.status === 'graded' && before.answer?.status !== 'graded'
+  const several = after.answers.length > 1
+  const graded = after.answers.find(
+    (a, i) => a.status === 'graded' && before.answers[i]?.status !== 'graded',
+  )
   if (graded) {
-    return { ...who, text: `passed ${after.answer!.passed} of ${after.answer!.total} hidden tests`, tone: 'green' }
+    const on = several ? ` on ${questionLabel(graded.position)}` : ''
+    return { ...who, text: `passed ${graded.passed} of ${graded.total} hidden tests${on}`, tone: 'green' }
   }
   if (after.pastes > before.pastes) return { ...who, text: 'pasted text (a hint, not a mark)', tone: 'grey' }
   if (after.focus_lost > before.focus_lost) return { ...who, text: 'left the exam window (a hint)', tone: 'grey' }
@@ -653,6 +724,7 @@ export function version(number: number) {
 
 /** One answer of a pair the copy check found alike */
 export interface CopySide {
+  answer_id: number
   session_id: number
   name: string
   roll_no: string | null
@@ -665,6 +737,9 @@ export interface CopySide {
 
 export interface CopyPair {
   id: number
+  /** The question both answers are to: 0 for Q1 */
+  position: number
+  question_title: string
   /** JPlag's average similarity, 0 to 1 */
   similarity: number
   max_similarity: number
@@ -681,7 +756,7 @@ export interface CopyCheck {
   /** `waiting` until the exam ends and everyone has handed in */
   status: 'waiting' | 'pending' | 'running' | 'done' | 'failed'
   answers: number
-  skipped: { session_id: number; name: string; seat: string; reason: string }[]
+  skipped: { answer_id: number; session_id: number; position: number; name: string; seat: string; reason: string }[]
   error: string | null
   queued_at: string | null
   finished_at: string | null

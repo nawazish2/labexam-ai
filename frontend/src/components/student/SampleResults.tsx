@@ -1,6 +1,8 @@
 // "Sample test results" under the answer sheet. Sample runs never count towards marks, and
 // they never include a hidden test (the API leaves those out too).
 
+import { useId } from 'react'
+
 import { Cross, TestRow, Tick } from '@/components/paper'
 import { RowsTable } from '@/components/student/SqlRows'
 import { sqlRows } from '@/lib/sql'
@@ -22,13 +24,14 @@ export function SampleResults({
   /** An SQL answer: its output is rows, shown as tables */
   sql?: boolean
 }) {
+  const heading = useId()
   const running = run !== null && (run.status === 'queued' || run.status === 'grading')
   const compiler = run?.compile_output || run?.error || null
 
   return (
-    <section aria-labelledby="samples-h" className="flex flex-col gap-4">
+    <section aria-labelledby={heading} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-ink pb-2.5">
-        <h2 id="samples-h" className="m-0 text-2xl font-semibold">
+        <h2 id={heading} className="m-0 text-2xl font-semibold">
           {sql ? 'Result on sample data' : 'Sample test results'}
         </h2>
         <span className={running ? 'paper-cap paper-pulse' : 'paper-cap'} aria-live="polite">

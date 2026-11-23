@@ -27,15 +27,18 @@ import { useExamContext } from '@/lib/examContext'
 import { clockTime, countdown, marks } from '@/lib/format'
 import { useSecondsLeft } from '@/lib/student'
 import {
+  answersAre,
   bySeat,
   COPY_HINT,
   examActions,
   needsWhat,
+  paperText,
   percent,
   type Seat,
   seatLook,
+  testsPassed,
   useExamAction,
-  version,
+  versions,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
@@ -93,7 +96,7 @@ export function LivePage() {
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
   const current = Math.min(page, pages - 1)
   const count = (key: Filter) => seats.filter((seat) => inFilter(seat, key)).length
-  const variants = new Set(seats.map((seat) => seat.variant_id)).size
+  const variants = new Set(seats.flatMap((seat) => seat.answers.map((a) => a.variant_id))).size
 
   function pick(next: Filter) {
     setFilter(next)
@@ -105,7 +108,7 @@ export function LivePage() {
       <ExamHeading
         label={phase === 'live' ? 'Invigilator’s desk · live' : 'Invigilator’s desk'}
         facts={[
-          exam.problem_title,
+          paperText(exam.questions.map((q) => q.problem_title)),
           `${seats.length} students`,
           `${variants} ${variants === 1 ? 'variant' : 'variants'}`,
           exam.started_at && `started ${clockTime(exam.started_at)}`,
@@ -255,7 +258,8 @@ function Register({ seats }: { seats: Seat[] }) {
         <tbody>
           {seats.map((seat) => {
             const look = seatLook(seat)
-            const answer = seat.answer
+            const tests = testsPassed(seat)
+            const running = answersAre(seat, 'running')
             return (
               <tr key={seat.id}>
                 <Td mono>{seat.seat}</Td>
@@ -265,16 +269,10 @@ function Register({ seats }: { seats: Seat[] }) {
                   </span>
                 </Td>
                 <Td mono>{seat.roll_no ?? '—'}</Td>
-                <Td mono>{version(seat.variant_number)}</Td>
+                <Td mono>{versions(seat)}</Td>
                 <Td className={cn(look === 'needs_you' && 'font-semibold')}>{status(seat)}</Td>
                 <Td mono>
-                  {answer?.status === 'graded'
-                    ? `${answer.passed} / ${answer.total}`
-                    : answer?.status === 'compile_error'
-                      ? `0 / ${answer.total ?? '?'}`
-                      : answer
-                        ? 'running'
-                        : '—'}
+                  {running ? 'running' : tests ? `${tests.passed} / ${tests.total}` : '—'}
                 </Td>
                 <Td mono>
                   {seat.marks.viva !== null && (seat.state === 'scored' || seat.state === 'finalised')

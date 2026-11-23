@@ -1,6 +1,7 @@
-// Set up an exam (docs/design/screens/ExamSetup.dc.html): its name, problem, time, languages,
-// marks and room, then the seating plan. Each seat gets a variant none of its neighbours have.
-// Nothing is shown to students until the teacher presses Start.
+// Set up an exam (docs/design/screens/ExamSetup.dc.html): its name, time, one to four questions
+// with their marks, languages and room, then the seating plan. For every question, each seat
+// gets a variant none of its neighbours have. Nothing is shown to students until the teacher
+// presses Start.
 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -17,6 +18,9 @@ import {
   type Exam,
   examActions,
   type ExamIn,
+  MAX_QUESTIONS,
+  type ProblemSummary,
+  questionLabel,
   rowLetter,
   type Seat,
   useCreateExam,
@@ -25,31 +29,31 @@ import {
   useProblems,
   useStudents,
   version,
+  versions,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
 const LANGUAGES: Language[] = ['cpp', 'java', 'python', 'c']
+const CODE_LANGUAGES: Language[] = ['cpp', 'java', 'python']
 
 const BLANK: ExamIn = {
   title: '',
-  problem_id: 0,
+  questions: [{ problem_id: 0, marks: 10 }],
   duration_minutes: 90,
-  languages: ['cpp', 'java', 'python'],
+  languages: CODE_LANGUAGES,
   rows: 6,
   cols: 8,
-  test_marks: 10,
   viva_marks: 10,
 }
 
 function fromExam(exam: Exam): ExamIn {
   return {
     title: exam.title,
-    problem_id: exam.problem_id,
+    questions: exam.questions.map((q) => ({ problem_id: q.problem_id, marks: q.marks })),
     duration_minutes: exam.duration_minutes,
     languages: exam.languages,
     rows: exam.rows,
     cols: exam.cols,
-    test_marks: exam.test_marks,
     viva_marks: exam.viva_marks,
   }
 }
@@ -58,11 +62,33 @@ function same(a: ExamIn, b: ExamIn) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+const testMarks = (form: ExamIn) => form.questions.reduce((sum, q) => sum + (q.marks || 0), 0)
+
 function problemIn(form: ExamIn): string | null {
   if (!form.title.trim()) return 'Give the exam a name.'
-  if (!form.problem_id) return 'Pick a problem.'
+  if (form.questions.some((q) => !q.problem_id)) {
+    return form.questions.length === 1 ? 'Pick a problem.' : 'Pick a problem for every question.'
+  }
+  if (new Set(form.questions.map((q) => q.problem_id)).size < form.questions.length) {
+    return 'Each question needs a different problem.'
+  }
+  if (form.questions.some((q) => !(q.marks >= 1))) return 'Give every question at least 1 mark.'
   if (!form.languages.length) return 'Allow at least one language.'
   return null
+}
+
+/**
+ * The languages that go with the questions: SQL exactly when a question is an SQL problem (it is
+ * answered in SQL alone), and the teacher's programming languages when any question isn't.
+ */
+function fitLanguages(form: ExamIn, problems: ProblemSummary[] | undefined): ExamIn {
+  const sql = form.questions.map((q) => problems?.find((p) => p.id === q.problem_id)?.language === 'sql')
+  const picked = sql.filter((_, i) => form.questions[i].problem_id)
+  const anySql = picked.some(Boolean)
+  const anyCode = picked.length === 0 || picked.some((isSql) => !isSql)
+  let code: Language[] = form.languages.filter((l) => l !== 'sql')
+  if (anyCode && code.length === 0) code = CODE_LANGUAGES
+  return { ...form, languages: [...(anyCode ? code : []), ...(anySql ? (['sql'] as Language[]) : [])] }
 }
 
 /** A new exam: the form alone; the seating plan comes once it exists. */
@@ -124,7 +150,8 @@ export function SetupPage() {
   const locked = phase !== 'draft'
   const dirty = !same(form, saved)
   const missing = problemIn(form) ?? (exam.sessions.length ? null : 'Seat the students first.')
-  const variants = new Set(exam.sessions.map((seat) => seat.variant_id)).size
+  const variants = new Set(exam.sessions.flatMap((seat) => seat.answers.map((a) => a.variant_id))).size
+  const several = exam.questions.length > 1
 
   return (
     <TeacherPage>
@@ -180,7 +207,7 @@ export function SetupPage() {
         open={starting}
         onOpenChange={(open) => !start.isPending && setStarting(open)}
         title="Start the exam now?"
-        description={`The clock starts for all ${exam.sessions.length} students, each sees their own variant (${variants} in this room), and the setup locks.${dirty ? ' Your changes are saved first.' : ''}`}
+        description={`The clock starts for all ${exam.sessions.length} students, each sees their own ${several ? `variant of each of the ${exam.questions.length} questions` : 'variant'} (${variants} in this room), and the setup locks.${dirty ? ' Your changes are saved first.' : ''}`}
         actions={
           <>
             <DialogClose asChild>
@@ -237,12 +264,13 @@ export function SetupPage() {
 /** The summary card beside the form: the exam in a few lines, and its buttons. */
 function Summary({ form, seated, variants, children }: { form: ExamIn; seated?: number; variants?: number; children: React.ReactNode }) {
   const problems = useProblems()
-  const problem = problems.data?.find((item) => item.id === form.problem_id)
+  const titles = form.questions.map((q) => problems.data?.find((item) => item.id === q.problem_id)?.title ?? 'Not picked')
+  const tests = testMarks(form)
   const rows: [string, string][] = [
-    ['Problem', problem ? problem.title : 'Not picked'],
+    titles.length === 1 ? ['Problem', titles[0]] : ['Questions', titles.map((t, i) => `${questionLabel(i)} ${t}`).join(' · ')],
     ['Time', `${form.duration_minutes || 0} minutes`],
     ['Languages', form.languages.map((language) => LANGUAGE_NAMES[language].split(' ')[0]).join(', ') || 'None'],
-    ['Marks', form.viva_marks > 0 ? `${form.test_marks} tests + ${form.viva_marks} viva` : `${form.test_marks} tests, no viva`],
+    ['Marks', form.viva_marks > 0 ? `${tests} tests + ${form.viva_marks} viva` : `${tests} tests, no viva`],
     ['Room', `${form.rows} × ${form.cols} seats`],
   ]
   if (seated !== undefined) rows.push(['Seated', seated ? `${count(seated, 'student')} · ${count(variants ?? 0, 'variant')}` : 'Nobody yet'])
@@ -267,9 +295,13 @@ function Summary({ form, seated, variants, children }: { form: ExamIn; seated?: 
 function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: (form: ExamIn) => void; locked?: boolean }) {
   const problems = useProblems()
   const set = <K extends keyof ExamIn>(key: K, value: ExamIn[K]) => onChange({ ...form, [key]: value })
-  const chosen = problems.data?.find((problem) => problem.id === form.problem_id)
+  const setQuestions = (questions: ExamIn['questions']) => onChange(fitLanguages({ ...form, questions }, problems.data))
   const viva = form.viva_marks > 0
   const number = (value: number) => (Number.isNaN(value) ? '' : value)
+  const several = form.questions.length > 1
+  const sqlOnly = form.languages.length === 1 && form.languages[0] === 'sql'
+  const hasSql = form.languages.includes('sql')
+  const tests = testMarks(form)
   return (
     <>
       <Section number={1} title="The exam">
@@ -282,37 +314,6 @@ function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: 
           placeholder="DS Lab · Practical exam 1"
           onChange={(event) => set('title', event.target.value)}
         />
-        <SelectField
-          label="Problem"
-          hint="Only variants you approved that pass their own tests are handed out."
-          value={form.problem_id || ''}
-          disabled={locked}
-          error={chosen && chosen.pool === 0 ? 'No variant of this problem is ready yet: approve some first.' : undefined}
-          onChange={(event) => {
-            const id = Number(event.target.value)
-            // An SQL problem is answered in SQL alone, and SQL answers nothing else
-            const sql = problems.data?.find((problem) => problem.id === id)?.language === 'sql'
-            onChange({
-              ...form,
-              problem_id: id,
-              languages: sql ? ['sql'] : form.languages.includes('sql') ? BLANK.languages : form.languages,
-            })
-          }}
-        >
-          <option value="" disabled>
-            {problems.isPending ? 'Loading problems…' : 'Pick a problem'}
-          </option>
-          {problems.data?.map((problem) => (
-            <option key={problem.id} value={problem.id}>
-              {problem.title} · {problem.pool} {problem.pool === 1 ? 'variant' : 'variants'} ready
-            </option>
-          ))}
-        </SelectField>
-        {problems.data?.length === 0 && (
-          <p className="-mt-2 m-0 text-base text-muted">
-            There are no problems yet. <Link to={`${HOME.teacher}/problems/new`}>Write one</Link> first.
-          </p>
-        )}
         <TextField
           label="Time, minutes"
           type="number"
@@ -324,50 +325,148 @@ function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: 
           onChange={(event) => set('duration_minutes', event.target.valueAsNumber)}
           wrapperClassName="max-w-[220px]"
         />
+      </Section>
+
+      <Section
+        number={2}
+        title="Questions"
+        aside={
+          !locked &&
+          form.questions.length < MAX_QUESTIONS && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                // A new question is worth as much as the last one, so the marks stay equal
+                setQuestions([...form.questions, { problem_id: 0, marks: form.questions.at(-1)?.marks || 10 }])
+              }
+            >
+              Add a question
+            </Button>
+          )
+        }
+      >
+        <p className="m-0 text-lg text-ink-2">
+          Up to {MAX_QUESTIONS} questions, like a real practical paper. Each has its own variants: students sitting next to
+          each other get different variants of every question. Only variants you approved that pass their own tests are
+          handed out.
+        </p>
+        <ol className="m-0 flex list-none flex-col gap-4 p-0">
+          {form.questions.map((question, index) => {
+            const chosen = problems.data?.find((problem) => problem.id === question.problem_id)
+            const taken = new Set(form.questions.filter((_, i) => i !== index).map((q) => q.problem_id))
+            const change = (next: Partial<ExamIn['questions'][number]>) =>
+              setQuestions(form.questions.map((q, i) => (i === index ? { ...q, ...next } : q)))
+            return (
+              <li key={index} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-rule pb-4 last:border-b-0">
+                <span aria-hidden="true" className="w-9 pt-9 font-mono text-[17px] font-semibold">
+                  {questionLabel(index)}
+                </span>
+                <SelectField
+                  label={several ? `${questionLabel(index)} problem` : 'Problem'}
+                  value={question.problem_id || ''}
+                  disabled={locked}
+                  error={chosen && chosen.pool === 0 ? 'No variant of this problem is ready yet: approve some first.' : undefined}
+                  wrapperClassName="min-w-0 flex-[1_1_300px]"
+                  onChange={(event) => change({ problem_id: Number(event.target.value) })}
+                >
+                  <option value="" disabled>
+                    {problems.isPending ? 'Loading problems…' : 'Pick a problem'}
+                  </option>
+                  {problems.data?.map((problem) => (
+                    <option key={problem.id} value={problem.id} disabled={taken.has(problem.id)}>
+                      {problem.title}
+                      {problem.language === 'sql' ? ' (SQL)' : ''} · {problem.pool} {problem.pool === 1 ? 'variant' : 'variants'} ready
+                    </option>
+                  ))}
+                </SelectField>
+                <TextField
+                  label="Marks"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100}
+                  value={number(question.marks)}
+                  disabled={locked}
+                  onChange={(event) => change({ marks: event.target.valueAsNumber })}
+                  wrapperClassName="w-[120px]"
+                />
+                {several && !locked && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    className="mt-8"
+                    aria-label={`Remove ${questionLabel(index)}`}
+                    onClick={() => setQuestions(form.questions.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        {problems.data?.length === 0 && (
+          <p className="-mt-2 m-0 text-base text-muted">
+            There are no problems yet. <Link to={`${HOME.teacher}/problems/new`}>Write one</Link> first.
+          </p>
+        )}
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
           <legend className="mb-2 p-0 font-mono text-13 font-semibold tracking-[0.04em]">Languages</legend>
-          {chosen?.language === 'sql' ? (
-            <p className="m-0 text-lg text-ink-2">SQL only: an SQL problem is answered in SQL.</p>
+          {sqlOnly ? (
+            <p className="m-0 text-lg text-ink-2">SQL only: every question is an SQL problem, answered in SQL.</p>
           ) : (
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {LANGUAGES.map((language) => {
-                const on = form.languages.includes(language)
-                return (
-                  <Checkbox
-                    key={language}
-                    label={LANGUAGE_NAMES[language].split(' ')[0]}
-                    checked={on}
-                    disabled={locked}
-                    onChange={() =>
-                      set('languages', on ? form.languages.filter((l) => l !== language) : LANGUAGES.filter((l) => l === language || form.languages.includes(l)))
-                    }
-                  />
-                )
-              })}
-            </div>
+            <>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                {LANGUAGES.map((language) => {
+                  const on = form.languages.includes(language)
+                  return (
+                    <Checkbox
+                      key={language}
+                      label={LANGUAGE_NAMES[language].split(' ')[0]}
+                      checked={on}
+                      disabled={locked}
+                      onChange={() =>
+                        set(
+                          'languages',
+                          on
+                            ? form.languages.filter((l) => l !== language)
+                            : [
+                                ...LANGUAGES.filter((l) => l === language || form.languages.includes(l)),
+                                ...(hasSql ? (['sql'] as Language[]) : []),
+                              ],
+                        )
+                      }
+                    />
+                  )
+                })}
+              </div>
+              {hasSql && (
+                <p className="m-0 text-base text-muted">The SQL questions are answered in SQL; these languages are for the others.</p>
+              )}
+            </>
           )}
         </fieldset>
       </Section>
 
-      <Section number={2} title="Marks and room">
+      <Section number={3} title="Marks and room">
         <div className="flex flex-col gap-3">
           <Checkbox
-            label="Spoken viva after hand-in: 3 questions on the student’s own code"
+            label={`Spoken viva after hand-in: 3 questions on the student’s own code${several ? ', spread over their answers' : ''}`}
             checked={viva}
             disabled={locked}
             onChange={() => set('viva_marks', viva ? 0 : 10)}
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              label="Hidden tests marks"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={100}
-              value={number(form.test_marks)}
-              disabled={locked}
-              onChange={(event) => set('test_marks', event.target.valueAsNumber)}
-            />
+            <div className="flex flex-col gap-1.5">
+              <span className="font-mono text-13 font-semibold tracking-[0.04em]">Hidden tests marks</span>
+              <span className="paper-num flex min-h-11 items-center text-[19px]">
+                {tests}
+                {several && (
+                  <span className="ml-2 text-base text-muted">({form.questions.map((q) => q.marks || 0).join(' + ')})</span>
+                )}
+              </span>
+            </div>
             <TextField
               label="Viva marks"
               type="number"
@@ -417,17 +516,20 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
   const chosen = exam.sessions.find((seat) => seat.id === selected) ?? null
   const near = (seat: Seat) =>
     chosen !== null && seat.id !== chosen.id && Math.abs(seat.row - chosen.row) <= 1 && Math.abs(seat.col - chosen.col) <= 1
-  const clash = chosen && exam.sessions.some((seat) => near(seat) && seat.variant_id === chosen.variant_id)
+  // Two seats share a variant when they got the same one for any question
+  const shares = (a: Seat, b: Seat) => a.answers.some((answer, i) => answer.variant_id === b.answers[i]?.variant_id)
+  const clash = chosen && exam.sessions.some((seat) => near(seat) && shares(seat, chosen))
   // Every seat checked against every neighbour, so the line under the plan is a real check
   const anyClash = exam.sessions.some((a) =>
-    exam.sessions.some((b) => a.id !== b.id && Math.abs(a.row - b.row) <= 1 && Math.abs(a.col - b.col) <= 1 && a.variant_id === b.variant_id),
+    exam.sessions.some((b) => a.id !== b.id && Math.abs(a.row - b.row) <= 1 && Math.abs(a.col - b.col) <= 1 && shares(a, b)),
   )
+  const several = exam.questions.length > 1
   const aisle = aisleAfter(exam.cols)
   const columns = [`repeat(${aisle}, minmax(78px, 1fr))`, aisle < exam.cols ? `20px repeat(${exam.cols - aisle}, minmax(78px, 1fr))` : ''].join(' ')
 
   return (
     <Section
-      number={3}
+      number={4}
       title="Seating plan"
       aside={
         !locked && (
@@ -438,8 +540,10 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
       }
     >
       <p className="m-0 text-lg text-ink-2">
-        {exam.sessions.length} of {exam.rows * exam.cols} seats filled. Each seat gets a variant; no two seats side by side,
-        or front and back, share one.
+        {exam.sessions.length} of {exam.rows * exam.cols} seats filled.{' '}
+        {several
+          ? 'Each seat gets a variant of every question; no two seats side by side, or front and back, share one.'
+          : 'Each seat gets a variant; no two seats side by side, or front and back, share one.'}
       </p>
       {dirty && <p className="m-0 font-semibold">Save your changes before changing the seats.</p>}
       <p className="paper-cap m-0 border-b border-rule pb-2.5 text-center">Front · teacher’s desk</p>
@@ -455,7 +559,7 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
                   type="button"
                   onClick={() => setSelected(seat.id === selected ? null : seat.id)}
                   aria-pressed={seat.id === selected}
-                  aria-label={`${label}, ${seat.name}, ${version(seat.variant_number)}`}
+                  aria-label={`${label}, ${seat.name}, ${versions(seat)}`}
                   className={cn(
                     'paper-focus flex min-h-12 cursor-pointer flex-col items-center justify-center border-[1.5px] border-ink bg-sheet-input px-2 py-1.5 font-mono leading-tight',
                     near(seat) && 'border-dashed bg-sheet',
@@ -463,7 +567,13 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
                   )}
                 >
                   <span className={cn('text-[11px]', seat.id === selected ? 'text-sheet/80' : 'text-muted')}>{label}</span>
-                  <span className="text-sm font-semibold">{version(seat.variant_number)}</span>
+                  {several ? (
+                    <span className="text-[11px] font-semibold whitespace-nowrap">
+                      {seat.answers.map((a) => `V${a.variant_number}`).join(' ')}
+                    </span>
+                  ) : (
+                    <span className="text-sm font-semibold">{versions(seat)}</span>
+                  )}
                 </button>
               ) : (
                 <span key={label} className="flex min-h-12 items-center justify-center border border-dashed border-rule font-mono text-[11px] text-faint">
@@ -478,12 +588,14 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
       <p className="m-0 flex items-start gap-2.5 text-[17px]">
         {chosen ? (
           clash ? (
-            <span className="font-semibold">
-              {chosen.seat} shares {version(chosen.variant_number)} with a neighbour. Seat the students again.
-            </span>
+            <span className="font-semibold">{chosen.seat} shares a variant with a neighbour. Seat the students again.</span>
           ) : (
             <span>
-              {chosen.name} at {chosen.seat} gets {version(chosen.variant_number)}; the dashed neighbours all get other variants.
+              {chosen.name} at {chosen.seat} gets{' '}
+              {several
+                ? chosen.answers.map((a) => `${version(a.variant_number)} of ${questionLabel(a.position)}`).join(', ')
+                : versions(chosen)}
+              ; the dashed neighbours all get other {several ? 'variants of each question' : 'variants'}.
             </span>
           )
         ) : exam.sessions.length === 0 ? (
@@ -493,7 +605,10 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
         ) : (
           <>
             <Tick label={null} className="mt-1 size-4" />
-            <span>Checked: no neighbouring seats share a variant. Select a seat to see who sits there.</span>
+            <span>
+              Checked: no neighbouring seats share a variant{several ? ' of any question' : ''}. Select a seat to see who
+              sits there.
+            </span>
           </>
         )}
       </p>

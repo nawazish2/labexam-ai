@@ -10,7 +10,16 @@ import { StudentPage } from '@/components/student/Paper'
 import { ApiError } from '@/lib/api'
 import { HOME, useUser } from '@/lib/auth'
 import { dayMonth, marks } from '@/lib/format'
-import { type MyMarks, receiptNumber, useMyExams, useMyMarks, VERDICTS, VIVA_KINDS } from '@/lib/student'
+import {
+  type MyMarks,
+  type QuestionMarks,
+  questionLabel,
+  receiptNumber,
+  useMyExams,
+  useMyMarks,
+  VERDICTS,
+  VIVA_KINDS,
+} from '@/lib/student'
 import { cn } from '@/lib/utils'
 
 /** The marks used to live under the exam's own URL; old links land here */
@@ -105,24 +114,26 @@ function ExamMarks({ examId }: { examId: number }) {
   )
 }
 
+/** How one question's hidden tests went: passed of total, the odd miss, a teacher's change */
+function testsDetail(q: QuestionMarks): string {
+  if (q.total === null) return 'No code was handed in'
+  const missed = q.verdicts.map((verdict, i) => ({ verdict, n: i + 1 })).filter(({ verdict }) => verdict !== 'passed')
+  return [
+    `${q.passed ?? 0} of ${q.total} passed`,
+    ...(missed.length > 0 && missed.length <= 2
+      ? missed.map(({ n, verdict }) => `test ${n}: ${VERDICTS[verdict].toLowerCase()}`)
+      : []),
+    ...(q.set_by_teacher ? ['set by your teacher after reading your code'] : []),
+  ].join(' · ')
+}
+
 function Breakdown({ data }: { data: MyMarks }) {
   const user = useUser()
   const { tests, viva } = data
   const suggested = tests.marks + (viva?.marks ?? 0)
   const day = data.started_at ?? data.finalised_at
-  const missed = tests.verdicts
-    .map((verdict, i) => ({ verdict, n: i + 1 }))
-    .filter(({ verdict }) => verdict !== 'passed')
   const answered = viva?.questions.filter((q) => q.answer).length ?? 0
-
-  const testsDetail =
-    tests.total === null
-      ? 'No code was handed in'
-      : [
-          `${tests.passed ?? 0} of ${tests.total} passed`,
-          ...(missed.length > 0 && missed.length <= 2 ? missed.map(({ n, verdict }) => `test ${n}: ${VERDICTS[verdict].toLowerCase()}`) : []),
-          ...(tests.set_by_teacher ? ['set by your teacher after reading your code'] : []),
-        ].join(' · ')
+  const several = tests.questions.length > 1
 
   return (
     <>
@@ -132,7 +143,9 @@ function Breakdown({ data }: { data: MyMarks }) {
             {dayMonth(day)} · Seat {data.seat} · receipt {receiptNumber(day, user.roll_no ?? String(user.id))}
           </span>
           <h2 className="m-0 text-[32px] leading-[1.12] font-semibold text-balance">{data.title}</h2>
-          <span className="text-lg text-ink-2">{data.question_title}</span>
+          <span className="text-lg text-ink-2">
+            {tests.questions.map((q) => (several ? `${questionLabel(q.position)} ${q.title}` : q.title)).join(' · ')}
+          </span>
         </div>
         <div className="flex flex-col items-end gap-1">
           <span className="paper-cap">Final mark</span>
@@ -151,13 +164,17 @@ function Breakdown({ data }: { data: MyMarks }) {
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <Td className="whitespace-normal">Hidden tests</Td>
-            <Td className="py-2 whitespace-normal">{testsDetail}</Td>
-            <Td mono className="text-right whitespace-nowrap">
-              {marks(tests.marks)} / {tests.out_of}
-            </Td>
-          </tr>
+          {tests.questions.map((q) => (
+            <tr key={q.position}>
+              <Td className="whitespace-normal">
+                {several ? `${questionLabel(q.position)} hidden tests` : 'Hidden tests'}
+              </Td>
+              <Td className="py-2 whitespace-normal">{testsDetail(q)}</Td>
+              <Td mono className="text-right whitespace-nowrap">
+                {marks(q.marks)} / {q.out_of}
+              </Td>
+            </tr>
+          ))}
           {viva && (
             <tr>
               <Td className="whitespace-normal">Spoken viva</Td>
@@ -203,6 +220,7 @@ function Breakdown({ data }: { data: MyMarks }) {
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="paper-cap">
                     Question {q.position + 1} · {VIVA_KINDS[q.kind]}
+                    {several && q.about !== null ? ` · on ${questionLabel(q.about)}` : ''}
                   </span>
                   <span className="paper-num flex-none text-base font-semibold">
                     {marks(q.score)} / {q.out_of}

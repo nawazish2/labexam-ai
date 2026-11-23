@@ -85,19 +85,56 @@ export function fileSize(bytes: number): string {
   return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
 }
 
+/** One question of the student's paper and their answer to it */
+export interface MyAnswer {
+  /** 0 for Q1 */
+  position: number
+  marks: number
+  /** What this question may be answered in */
+  languages: Language[]
+  /** Empty until the exam starts */
+  question: Question | null
+  language: Language | null
+  code: string | null
+  saved_at: string | null
+  result: Result | null
+}
+
 export interface StudentExam extends MyExam {
   duration_minutes: number
   languages: Language[]
   test_marks: number
   viva_marks: number
   now: string
-  question: Question | null
-  language: Language | null
-  code: string | null
+  /** Q1, Q2, ... in order */
+  answers: MyAnswer[]
   saved_at: string | null
   submitted_at: string | null
   auto_submitted: boolean
-  result: Result | null
+}
+
+/** What the code is for, when it is sent: the question and the answer on screen */
+export interface CodeIn {
+  question: number
+  language: Language
+  code: string
+}
+
+/** "Q1", "Q2", ... */
+export const questionLabel = (position: number) => `Q${position + 1}`
+
+/** How one answer's hidden tests went, in a few words */
+export function testsText(result: Result | null): string {
+  if (!result) return 'No code handed in'
+  if (result.status === 'graded') return `${result.passed ?? 0} of ${result.total ?? 0} passed`
+  if (result.status === 'compile_error') return 'Didn’t compile'
+  if (result.status === 'failed') return 'Your teacher runs them again'
+  return 'Still running'
+}
+
+/** Whether any answer's hidden tests are still running */
+export function testsRunning(exam: StudentExam): boolean {
+  return exam.answers.some((a) => a.result !== null && (a.result.status === 'queued' || a.result.status === 'grading'))
 }
 
 export interface Saved {
@@ -135,11 +172,14 @@ export interface Clock {
   now: string
   submitted_at: string | null
   auto_submitted: boolean
-  result: Result | null
+  /** How each answer's hidden tests went, in question order; null for one with no code */
+  results: (Result | null)[]
 }
 
 export interface VivaQuestion {
   id: number
+  /** Which exam question's answer it is about: 0 for Q1 */
+  about: number | null
   kind: VivaKind
   question: string
   input: string | null
@@ -168,8 +208,6 @@ export interface MyMarks {
   exam_id: number
   title: string
   seat: string
-  question_title: string
-  language: Language | null
   started_at: string | null
   finalised_at: string
   signed_off_by: string | null
@@ -178,16 +216,14 @@ export interface MyMarks {
   tests: {
     marks: number
     out_of: number
-    passed: number | null
-    total: number | null
-    verdicts: Verdict[]
-    set_by_teacher: boolean
+    questions: QuestionMarks[]
   }
   viva: {
     marks: number
     out_of: number
     questions: {
       position: number
+      about: number | null
       kind: VivaKind
       question: string
       answer: string | null
@@ -196,6 +232,19 @@ export interface MyMarks {
       feedback: string | null
     }[]
   } | null
+}
+
+/** One question's hidden-test marks on the student's "Your marks" page */
+export interface QuestionMarks {
+  position: number
+  title: string
+  language: Language | null
+  marks: number
+  out_of: number
+  passed: number | null
+  total: number | null
+  verdicts: Verdict[]
+  set_by_teacher: boolean
 }
 
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -273,8 +322,7 @@ export function useStartExam(examId: number) {
 export function useHandIn(examId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (answer: { language: Language; code: string }) =>
-      apiPost<StudentExam>(`/student/exams/${examId}/submit`, answer),
+    mutationFn: (answer: CodeIn) => apiPost<StudentExam>(`/student/exams/${examId}/submit`, answer),
     onSuccess: (exam) => {
       queryClient.setQueryData(examKey(examId), exam)
       queryClient.invalidateQueries({ queryKey: examsKey, exact: true })
@@ -282,7 +330,7 @@ export function useHandIn(examId: number) {
   })
 }
 
-export function saveCode(examId: number, answer: { language: Language; code: string }) {
+export function saveCode(examId: number, answer: CodeIn) {
   return apiPut<Saved>(`/student/exams/${examId}/code`, answer)
 }
 
@@ -386,7 +434,7 @@ export function useClock(examId: number, serverNow?: string) {
         // The exam started, the server handed in, an answer was graded: reload the exam. The
         // first message after connecting reloads it too, in case something changed between
         // loading the page and the socket opening (the teacher pressed Start in that gap).
-        const shape = JSON.stringify([data.state, data.started_at, data.result, data.exam_status])
+        const shape = JSON.stringify([data.state, data.started_at, data.results, data.exam_status])
         if (last.current !== shape) {
           queryClient.invalidateQueries({ queryKey: examKey(examId), exact: true })
         }
