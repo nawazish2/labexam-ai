@@ -1,4 +1,8 @@
-"""Exams: which variant each seat gets, the exam clock, and handing in answers.
+"""Exams: which version of each question every seat gets, the exam clock, and handing in.
+
+An exam has one to four questions, like a real practical paper. Each question has its own
+pool of versions and its own random offset, so for every question the students around a
+seat get versions different from that seat's.
 
 The server's clock is the only one that counts. Starting an exam gives every seated student
 the same deadline, which the teacher can extend for everyone or for one student. Code saved
@@ -17,8 +21,10 @@ from sqlalchemy.orm import Session
 
 from app import grading, jobs, viva
 from app.models import (
+    Answer,
     CodeSnapshot,
     Exam,
+    ExamQuestion,
     ExamSession,
     JobKind,
     Problem,
@@ -27,6 +33,9 @@ from app.models import (
     Variant,
     utcnow,
 )
+
+# The most questions an exam can have
+MAX_QUESTIONS = 4
 
 # Room for the last autosave, sent just before the deadline, to arrive
 GRACE = timedelta(seconds=15)
@@ -91,11 +100,36 @@ def variant_pool(db: Session, problem: Problem) -> list[Variant]:
     ]
 
 
-def assign_variants(exam: Exam, pool: list[Variant]) -> None:
-    for session in exam.sessions:
-        session.variant = variant_for_seat(
-            session.seat_row, session.seat_col, pool, exam.variant_offset
+def is_sql(problem: Problem) -> bool:
+    return problem.original.solution_language == "sql"
+
+
+def languages_for(question: ExamQuestion) -> list[str]:
+    """What a question may be answered in: SQL for an SQL question, else the exam's others."""
+    if is_sql(question.problem):
+        return ["sql"]
+    return [language for language in question.exam.languages if language != "sql"]
+
+
+def answers_for_seat(
+    session: ExamSession, questions: list[ExamQuestion], pools: list[list[Variant]]
+) -> list[Answer]:
+    """A fresh answer to every question, each on the version this seat gets."""
+    return [
+        Answer(
+            question=question,
+            variant=variant_for_seat(
+                session.seat_row, session.seat_col, pool, question.variant_offset
+            ),
         )
+        for question, pool in zip(questions, pools, strict=True)
+    ]
+
+
+def assign_variants(exam: Exam, pools: list[list[Variant]]) -> None:
+    """Gives every seated student a new answer sheet for the exam's questions."""
+    for session in exam.sessions:
+        session.answers = answers_for_seat(session, exam.questions, pools)
 
 
 def status(exam: Exam, now: datetime) -> Literal["draft", "live", "ended"]:
@@ -142,28 +176,31 @@ def still_open(session: ExamSession, now: datetime) -> bool:
     )
 
 
-def save_code(db: Session, session: ExamSession, language: str, code: str, now: datetime) -> None:
-    """An autosave. Each change is kept as a snapshot for the teacher's review."""
-    if (language, code) != (session.language, session.code):
-        session.language, session.code = language, code
-        db.add(CodeSnapshot(session_id=session.id, language=language, code=code, saved_at=now))
-    session.saved_at = now
+def save_code(db: Session, answer: Answer, language: str, code: str, now: datetime) -> None:
+    """An autosave of one answer. Each change is kept as a snapshot for the teacher's review."""
+    if (language, code) != (answer.language, answer.code):
+        answer.language, answer.code = language, code
+        db.add(CodeSnapshot(answer_id=answer.id, language=language, code=code, saved_at=now))
+    answer.saved_at = now
+    answer.session.saved_at = now
 
 
 def hand_in(db: Session, session: ExamSession, now: datetime, *, auto: bool = False) -> None:
-    """Hands in the saved code as the student's answer and queues it for grading. Empty code
-    is handed in as no answer."""
-    if session.language and session.code and session.code.strip():
-        session.submission = grading.submit(
-            db,
-            session.variant,
-            session.student,
-            SubmissionKind.answer,
-            session.language,
-            session.code,
-        )
-        # A hint for the teacher, scored if the AI-code detector is installed (app/detector.py)
-        jobs.enqueue(db, JobKind.detect, session.submission.id)
+    """Hands in every answer's saved code and queues each for grading on its hidden tests.
+    An answer with no code is handed in as no answer."""
+    for answer in session.answers:
+        if answer.language and answer.code and answer.code.strip():
+            answer.submission = grading.submit(
+                db,
+                answer.variant,
+                session.student,
+                SubmissionKind.answer,
+                answer.language,
+                answer.code,
+            )
+            # A hint for the teacher, scored if the AI-code detector is installed
+            # (app/detector.py)
+            jobs.enqueue(db, JobKind.detect, answer.submission.id)
     session.state = SessionState.submitted
     session.submitted_at = now
     session.auto_submitted = auto

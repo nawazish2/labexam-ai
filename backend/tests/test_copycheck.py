@@ -57,10 +57,10 @@ def past_the_grace(db, exam: Exam) -> None:
     db.commit()
 
 
-def session_ids(exam: Exam) -> list[str]:
-    """Each student's session id as JPlag's answer name, in roll-number order."""
+def answer_ids(exam: Exam) -> list[str]:
+    """Each student's answer id as JPlag's answer name, in roll-number order."""
     by_roll = sorted(exam.sessions, key=lambda session: session.student.roll_no)
-    return [str(session.id) for session in by_roll]
+    return [str(session.answers[0].id) for session in by_roll]
 
 
 class FakeJplag:
@@ -117,21 +117,21 @@ def test_an_exam_waits_out_the_grace_and_students_still_coding(
 
 
 def test_answers_are_compared_language_by_language(sqlite_db, finished, monkeypatch):
-    fake = FakeJplag(skipped={session_ids(finished)[2]: "Too short to compare"})
+    fake = FakeJplag(skipped={answer_ids(finished)[2]: "Too short to compare"})
     monkeypatch.setattr(copycheck, "jplag", fake)
     check = copycheck.queue(sqlite_db, finished)
     sqlite_db.commit()
 
     copycheck.run(sqlite_db, check.id)
 
-    ids = session_ids(finished)
+    ids = answer_ids(finished)
     # The one C++ answer has nothing to be compared with
     assert [(language, sorted(sources)) for language, sources in fake.calls] == [
         ("python", sorted(ids[:3]))
     ]
     assert fake.calls[0][1][ids[1]] == COPY
     assert (check.status, check.answers, check.error) == (CopyCheckStatus.done, 4, None)
-    assert check.skipped == [{"session_id": int(ids[2]), "reason": "Too short to compare"}]
+    assert check.skipped == [{"answer_id": int(ids[2]), "reason": "Too short to compare"}]
     [pair] = check.pairs
     assert {str(pair.first_id), str(pair.second_id)} == {ids[0], ids[1]}
     assert (pair.similarity, pair.matches) == (0.93, [[1, 2, 1, 2]])
@@ -373,7 +373,7 @@ def test_jplag_reads_every_lab_language(language, first, second):
 def test_answers_the_check_didnt_compare_have_no_match(
     as_teacher, sqlite_db, finished, monkeypatch
 ):
-    third = next(s for s in finished.sessions if s.submission.source == OTHER)
+    third = next(s for s in finished.sessions if s.answers[0].submission.source == OTHER)
     fake = FakeJplag(skipped={str(third.id): copycheck.SKIP_REASONS["TOO_SMALL"]})
     monkeypatch.setattr(copycheck, "jplag", fake)
     copycheck.queue_finished(sqlite_db)

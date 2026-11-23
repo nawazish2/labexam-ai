@@ -276,37 +276,67 @@ class Job(Base):
 
 
 class Exam(Base):
-    """A timed lab exam on one problem. Each seated student gets the variant their seat picks
-    (see app/exams.py), so neighbours never share one."""
+    """A timed lab exam of one to four questions, like a real practical paper. Each seated
+    student gets, for every question, the version their seat picks (see app/exams.py), so
+    neighbours never share one."""
 
     __tablename__ = "exams"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
-    # An exam keeps its problem: the problem can't be deleted while an exam uses it
-    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="RESTRICT"))
     duration_minutes: Mapped[int] = mapped_column(Integer)
+    # The languages students may answer in. An SQL question is answered in SQL; the others
+    # in any of the rest
     languages: Mapped[list[str]] = mapped_column(JSON)
     # The lab's seat grid: rows are lettered from A at the front, seats numbered from 1
     rows: Mapped[int] = mapped_column(Integer)
     cols: Mapped[int] = mapped_column(Integer)
-    # Shifts which variant the first seat gets, chosen at random per exam
-    variant_offset: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Set when the teacher starts the exam; the server's clock is the only one that counts
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # What the hidden tests and the viva are worth; a viva worth 0 marks means no viva
-    test_marks: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    # What the viva is worth; 0 means no viva. Each question has its own test marks
     viva_marks: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
 
-    problem: Mapped[Problem] = relationship()
+    questions: Mapped[list["ExamQuestion"]] = relationship(
+        back_populates="exam", cascade="all, delete-orphan", order_by="ExamQuestion.position"
+    )
     sessions: Mapped[list["ExamSession"]] = relationship(
         back_populates="exam",
         cascade="all, delete-orphan",
         order_by="[ExamSession.seat_row, ExamSession.seat_col]",
     )
+
+    @property
+    def test_marks(self) -> int:
+        """What the hidden tests of all the questions are worth together."""
+        return sum(question.marks for question in self.questions)
+
+
+class ExamQuestion(Base):
+    """One question of an exam: a problem, what its hidden tests are worth, and where its
+    versions start along the seats."""
+
+    __tablename__ = "exam_questions"
+    __table_args__ = (UniqueConstraint("exam_id", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
+    # 0 for Q1, 1 for Q2, and so on
+    position: Mapped[int] = mapped_column(Integer)
+    # An exam keeps its problems: a problem can't be deleted while an exam uses it
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="RESTRICT"))
+    marks: Mapped[int] = mapped_column(Integer, default=10)
+    # Shifts which version the first seat gets, chosen at random per question
+    variant_offset: Mapped[int] = mapped_column(Integer)
+
+    exam: Mapped[Exam] = relationship(back_populates="questions")
+    problem: Mapped[Problem] = relationship()
+
+    @property
+    def label(self) -> str:
+        return f"Q{self.position + 1}"
 
 
 class SessionState(enum.StrEnum):
@@ -319,9 +349,9 @@ class SessionState(enum.StrEnum):
 
 
 class ExamSession(Base):
-    """One student in one exam: their seat and variant, where they are in the exam, their
-    deadline, and the code they last saved. Kept in the database so a refresh, a crashed
-    laptop or a server restart picks up exactly where the student was."""
+    """One student in one exam: their seat, where they are in the exam, their deadline and
+    their answers. Kept in the database so a refresh, a crashed laptop or a server restart
+    picks up exactly where the student was."""
 
     __tablename__ = "exam_sessions"
     __table_args__ = (
@@ -334,7 +364,6 @@ class ExamSession(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     seat_row: Mapped[int] = mapped_column(Integer)
     seat_col: Mapped[int] = mapped_column(Integer)
-    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id", ondelete="RESTRICT"))
     state: Mapped[SessionState] = mapped_column(
         Enum(SessionState, name="session_state"), default=SessionState.not_started
     )
@@ -344,29 +373,58 @@ class ExamSession(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Submitted by the server at the deadline rather than by the student
     auto_submitted: Mapped[bool] = mapped_column(Boolean, default=False)
-    language: Mapped[str | None] = mapped_column(String(10))
-    code: Mapped[str | None] = mapped_column(Text)
+    # The last autosave of any answer
     saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The graded answer; empty if the student submitted no code
-    submission_id: Mapped[int | None] = mapped_column(
-        ForeignKey("submissions.id", ondelete="SET NULL")
-    )
     # When the viva questions were ready, and when the student finished answering
     viva_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     viva_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Hidden-test marks the teacher set instead of the sandbox's, out of the exam's test_marks
-    test_override: Mapped[float | None] = mapped_column(Float)
     # Set when the teacher signs off
     final_marks: Mapped[float | None] = mapped_column(Float)
     finalised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     exam: Mapped[Exam] = relationship(back_populates="sessions")
     student: Mapped[User] = relationship()
-    variant: Mapped[Variant] = relationship()
-    submission: Mapped[Submission | None] = relationship()
+    # One per question, made in question order when the student is seated
+    answers: Mapped[list["Answer"]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="Answer.id"
+    )
     viva: Mapped[list["VivaQuestion"]] = relationship(
         back_populates="session", cascade="all, delete-orphan", order_by="VivaQuestion.position"
     )
+
+    @property
+    def handed_in(self) -> list["Answer"]:
+        """The answers with code handed in, in question order."""
+        return [answer for answer in self.answers if answer.submission is not None]
+
+
+class Answer(Base):
+    """A student's answer to one question: the version their seat got, the code they last
+    saved, and, once handed in, the graded submission."""
+
+    __tablename__ = "answers"
+    __table_args__ = (UniqueConstraint("session_id", "question_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
+    )
+    question_id: Mapped[int] = mapped_column(ForeignKey("exam_questions.id", ondelete="CASCADE"))
+    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id", ondelete="RESTRICT"))
+    language: Mapped[str | None] = mapped_column(String(10))
+    code: Mapped[str | None] = mapped_column(Text)
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The graded answer; empty if the student handed in no code for this question
+    submission_id: Mapped[int | None] = mapped_column(
+        ForeignKey("submissions.id", ondelete="SET NULL")
+    )
+    # Hidden-test marks the teacher set instead of the sandbox's, out of the question's marks
+    test_override: Mapped[float | None] = mapped_column(Float)
+
+    session: Mapped[ExamSession] = relationship(back_populates="answers")
+    question: Mapped[ExamQuestion] = relationship()
+    variant: Mapped[Variant] = relationship()
+    submission: Mapped[Submission | None] = relationship()
 
 
 class CodeSnapshot(Base):
@@ -375,9 +433,7 @@ class CodeSnapshot(Base):
     __tablename__ = "code_snapshots"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    session_id: Mapped[int] = mapped_column(
-        ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
-    )
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"), index=True)
     language: Mapped[str] = mapped_column(String(10))
     code: Mapped[str] = mapped_column(Text)
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -450,6 +506,8 @@ class VivaQuestion(Base):
         ForeignKey("exam_sessions.id", ondelete="CASCADE"), index=True
     )
     position: Mapped[int] = mapped_column(Integer)
+    # Which of the student's answers it is about; the three questions are spread over them
+    about_id: Mapped[int | None] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"))
     kind: Mapped[VivaKind] = mapped_column(Enum(VivaKind, name="viva_kind"))
     question: Mapped[str] = mapped_column(Text)
     # For predict questions, the input the student's code is run on
@@ -474,6 +532,7 @@ class VivaQuestion(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
 
     session: Mapped[ExamSession] = relationship(back_populates="viva")
+    about: Mapped[Answer | None] = relationship()
 
 
 class ScoreChange(Base):
@@ -490,6 +549,8 @@ class ScoreChange(Base):
     question_id: Mapped[int | None] = mapped_column(
         ForeignKey("viva_questions.id", ondelete="SET NULL")
     )
+    # For "tests": which answer's test marks
+    answer_id: Mapped[int | None] = mapped_column(ForeignKey("answers.id", ondelete="SET NULL"))
     old: Mapped[float | None] = mapped_column(Float)
     new: Mapped[float | None] = mapped_column(Float)
     reason: Mapped[str] = mapped_column(Text)
@@ -505,8 +566,8 @@ class CopyCheckStatus(enum.StrEnum):
 
 
 class CopyCheck(Base):
-    """JPlag's comparison of every pair of answers handed in for an exam (see app/copycheck.py).
-    One per exam: running it again replaces the pairs."""
+    """JPlag's comparison of every pair of answers handed in to the same question of an exam
+    (see app/copycheck.py). One per exam: running it again replaces the pairs."""
 
     __tablename__ = "copy_checks"
 
@@ -517,7 +578,7 @@ class CopyCheck(Base):
     status: Mapped[CopyCheckStatus] = mapped_column(
         Enum(CopyCheckStatus, name="copy_check_status"), default=CopyCheckStatus.pending
     )
-    # How many answers were compared, and those that couldn't be: [{"session_id", "reason"}]
+    # How many answers were compared, and those that couldn't be: [{"answer_id", "reason"}]
     answers: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[list[dict]] = mapped_column(JSON, default=list)
     error: Mapped[str | None] = mapped_column(Text)
@@ -532,7 +593,8 @@ class CopyCheck(Base):
 
 
 class SimilarityPair(Base):
-    """Two answers JPlag found alike. A hint for the teacher to read; it never changes marks."""
+    """Two answers to the same question that JPlag found alike. A hint for the teacher to
+    read; it never changes marks."""
 
     __tablename__ = "similarity_pairs"
 
@@ -540,8 +602,8 @@ class SimilarityPair(Base):
     check_id: Mapped[int] = mapped_column(
         ForeignKey("copy_checks.id", ondelete="CASCADE"), index=True
     )
-    first_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"))
-    second_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"))
+    first_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"))
+    second_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"))
     # JPlag's average similarity (the share of both answers that matches), 0 to 1, and the
     # larger of the two one-sided shares, which is high when a short answer sits in a long one
     similarity: Mapped[float] = mapped_column(Float)
@@ -551,8 +613,8 @@ class SimilarityPair(Base):
     matches: Mapped[list[list[int]]] = mapped_column(JSON, default=list)
 
     check: Mapped[CopyCheck] = relationship(back_populates="pairs")
-    first: Mapped[ExamSession] = relationship(foreign_keys=[first_id])
-    second: Mapped[ExamSession] = relationship(foreign_keys=[second_id])
+    first: Mapped[Answer] = relationship(foreign_keys=[first_id])
+    second: Mapped[Answer] = relationship(foreign_keys=[second_id])
 
 
 class DetectorScore(Base):

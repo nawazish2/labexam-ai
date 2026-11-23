@@ -32,6 +32,7 @@ import {
   useCopyCheck,
   useRunCopyCheck,
   version,
+  paperText,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
@@ -49,7 +50,7 @@ export function CopyCheckPage() {
     <TeacherPage>
       <ExamHeading
         label="Similarity review"
-        facts={`${exam.sessions.length} students · ${exam.problem_title} · checked with JPlag`}
+        facts={`${exam.sessions.length} students · ${paperText(exam.questions.map((q) => q.problem_title))} · checked with JPlag`}
         actions={
           (status === 'done' || status === 'failed') && (
             <Button variant="secondary" disabled={busy} onClick={() => run.mutate()}>

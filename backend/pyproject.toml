@@ -35,6 +35,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# The papers' solution programs and test data, kept as a teacher would type them
+"app/practicals/{dsa,oop,dbms,networks,se}.py" = ["E501"]
+
 [tool.ruff.lint.isort]
 known-third-party = ["alembic"]
 

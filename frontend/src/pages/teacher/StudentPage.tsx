@@ -25,11 +25,14 @@ import { useExamContext } from '@/lib/examContext'
 import { clockTime, marks } from '@/lib/format'
 import { FILE_NAMES, LANGUAGE_NAMES, VERDICTS, VIVA_KINDS } from '@/lib/student'
 import {
+  type Answer,
+  type AnswerDetail,
   bySeat,
   COPY_HINT,
   needsWhat,
   percent,
   type Review,
+  questionLabel,
   type ReviewQuestion,
   type Seat,
   seatLook,
@@ -39,7 +42,7 @@ import {
   useReviewActions,
   useSessionDetail,
   useSubmission,
-  version,
+  versions,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
@@ -79,9 +82,13 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
   useFollowSeat(exam.id, seat)
   const hasViva = exam.viva_marks > 0
   const [tab, setTab] = useState<Tab>('work')
+  // Which question's code and tests the Work tab shows: 0 for Q1
+  const [shown, setShown] = useState(0)
   const results = `${HOME.teacher}/exams/${exam.id}/results`
   const look = seatLook(seat)
-  const language = detail.data?.language
+  const several = seat.answers.length > 1
+  const languages = [...new Set(seat.answers.flatMap((a) => (a.language ? [LANGUAGE_NAMES[a.language]] : [])))]
+  const answer = seat.answers[shown]
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'work', label: 'Work and tests' },
@@ -93,7 +100,7 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
     <TeacherPage>
       <ExamHeading
         label="One student"
-        facts={`${seat.name} · ${seat.roll_no ?? 'no roll no.'} · Seat ${seat.seat} · ${version(seat.variant_number)}${language ? ` · ${LANGUAGE_NAMES[language]}` : ''}`}
+        facts={`${seat.name} · ${seat.roll_no ?? 'no roll no.'} · Seat ${seat.seat} · ${versions(seat)}${languages.length ? ` · ${languages.join(', ')}` : ''}`}
         actions={
           <>
             <StepLink to={previous && `${results}/${previous.id}`} label="Previous" />
@@ -129,8 +136,17 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
           </div>
           {tab === 'work' && (
             <>
-              <CodeSheet detail={detail.data} loading={detail.isPending} />
-              <HiddenTests submissionId={seat.answer?.submission_id} />
+              {several && <QuestionPicker answers={seat.answers} shown={shown} onShow={setShown} />}
+              <CodeSheet
+                detail={detail.data}
+                answer={detail.data?.answers.find((a) => a.id === answer?.id)}
+                loading={detail.isPending}
+              />
+              <HiddenTests
+                key={answer?.id}
+                submissionId={answer?.submission_id ?? undefined}
+                title={several ? `Hidden tests · ${questionLabel(shown)}` : 'Hidden tests'}
+              />
             </>
           )}
           {tab === 'viva' &&
@@ -177,27 +193,61 @@ function StepLink({ to, label }: { to?: string; label: string }) {
   )
 }
 
-function CodeSheet({ detail, loading }: { detail?: SessionDetail; loading: boolean }) {
+/** Q1, Q2, ... above the code, with what each question's hidden tests gave */
+function QuestionPicker({ answers, shown, onShow }: { answers: Answer[]; shown: number; onShow: (index: number) => void }) {
+  const { exam } = useExamContext()
+  return (
+    <div role="tablist" aria-label="Question" className="flex flex-wrap">
+      {answers.map((answer, index) => {
+        const title = exam.questions[answer.position]?.problem_title
+        return (
+          <button
+            key={answer.id}
+            type="button"
+            role="tab"
+            aria-selected={shown === index}
+            onClick={() => onShow(index)}
+            title={title}
+            className={cn(
+              'paper-focus -ml-[1.5px] flex min-h-11 cursor-pointer flex-col items-start border-[1.5px] border-ink px-4 py-1.5 text-left first:ml-0',
+              shown === index ? 'bg-ink text-sheet' : 'bg-sheet text-ink hover:bg-paper',
+            )}
+          >
+            <span className="font-mono text-sm font-semibold">{questionLabel(answer.position)}</span>
+            <span className={cn('paper-num text-13', shown === index ? 'text-sheet' : 'text-muted')}>
+              {answer.marks === null ? (answer.status ? 'tests running' : 'not handed in') : `${marks(answer.marks)} / ${answer.out_of}`}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function CodeSheet({ detail, answer, loading }: { detail?: SessionDetail; answer?: AnswerDetail; loading: boolean }) {
+  const { exam } = useExamContext()
   if (loading) return <StatePanel kind="loading" title="Loading the code…" className="py-16" />
-  if (!detail?.code || !detail.language) return <StatePanel kind="empty" title="No code saved yet." className="py-16" />
+  if (!detail || !answer?.code || !answer.language)
+    return <StatePanel kind="empty" title="No code saved yet." className="py-16" />
+  const title = exam.questions.length > 1 ? exam.questions[answer.position]?.problem_title : undefined
   return (
     <AnswerSheet
-      fileName={FILE_NAMES[detail.language]}
-      meta={LANGUAGE_NAMES[detail.language]}
+      fileName={FILE_NAMES[answer.language]}
+      meta={[title && `${questionLabel(answer.position)} · ${title}`, LANGUAGE_NAMES[answer.language]].filter(Boolean).join(' · ')}
       status={
         detail.submitted_at
           ? `handed in ${clockTime(detail.submitted_at)}${detail.auto_submitted ? ' · time ran out' : ''}`
-          : detail.saved_at
-            ? `last saved ${clockTime(detail.saved_at)}`
+          : answer.saved_at
+            ? `last saved ${clockTime(answer.saved_at)}`
             : undefined
       }
     >
-      <HighlightedCode code={detail.code} label={`${detail.name}’s code`} />
+      <HighlightedCode code={answer.code} label={`${detail.name}’s code`} />
     </AnswerSheet>
   )
 }
 
-function HiddenTests({ submissionId }: { submissionId?: number }) {
+function HiddenTests({ submissionId, title }: { submissionId?: number; title: string }) {
   const submission = useSubmission(submissionId)
   let body: React.ReactNode
   if (submissionId === undefined) body = <p className="m-0 px-5 py-4 text-lg text-muted">Not handed in yet.</p>
@@ -250,7 +300,7 @@ function HiddenTests({ submissionId }: { submissionId?: number }) {
   return (
     <Card>
       <CardHeader
-        title="Hidden tests"
+        title={title}
         aside={data?.status === 'graded' && <span className="paper-num text-base font-semibold">{data.passed} of {data.total} passed</span>}
       />
       {body}
@@ -322,6 +372,7 @@ function QuestionCard({ question, review }: { question: ReviewQuestion; review: 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-5 py-3">
         <span className="paper-cap">
           Question {question.position + 1} · {VIVA_KINDS[question.kind]}
+          {exam.questions.length > 1 && question.about !== null && ` · on ${questionLabel(question.about)}`}
         </span>
         {question.needs_review ? (
           <span className="red-pen text-[22px] leading-none">needs your score</span>
@@ -418,6 +469,8 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
   const { exam } = useExamContext()
   const actions = useReviewActions(exam.id, seat.id)
   const [dialog, setDialog] = useState<'sign' | 'reopen' | 'end' | 'tests' | null>(null)
+  // The answer whose test marks the teacher is changing
+  const [changing, setChanging] = useState<Answer | null>(null)
   const m = review.marks
   const points = review.questions.reduce((sum, q) => sum + (q.score ?? 0), 0)
   const unscored = review.questions.filter((q) => q.needs_review || q.score === null)
@@ -425,27 +478,51 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
   const signedOff = review.state === 'finalised'
   const canSign = review.state === 'scored' && m.total !== null
   const close = () => setDialog(null)
+  const canChange = !signedOff && review.state !== 'coding' && review.state !== 'not_started'
+  const several = seat.answers.length > 1
+  const testRow = (answer: Answer) => ({
+    label: `${several ? `${questionLabel(answer.position)} hidden tests` : 'Hidden tests'}${answer.set_by_teacher ? ' · set by you' : ''}`,
+    value: (
+      <span className="flex items-baseline justify-end gap-3">
+        {canChange && (
+          <Button
+            variant="text"
+            size="sm"
+            className="min-h-0"
+            aria-label={several ? `Change ${questionLabel(answer.position)} test marks` : 'Change test marks'}
+            onClick={() => {
+              setChanging(answer)
+              setDialog('tests')
+            }}
+          >
+            Change
+          </Button>
+        )}
+        <span className="paper-num">
+          {num(answer.marks)} / {answer.out_of}
+        </span>
+      </span>
+    ),
+  })
 
   return (
     <Card lift="hero">
       <CardHeader title="Mark" rule="double" aside={<span className="paper-cap">{signedOff ? 'confirmed' : 'suggested'}</span>} />
       <DefinitionRows
         rows={[
-          {
-            label: review.test_override !== null ? 'Hidden tests · set by you' : 'Hidden tests',
-            value: (
-              <span className="flex items-baseline justify-end gap-3">
-                {!signedOff && review.state !== 'coding' && review.state !== 'not_started' && (
-                  <Button variant="text" size="sm" className="min-h-0" onClick={() => setDialog('tests')}>
-                    Change
-                  </Button>
-                )}
-                <span className="paper-num">
-                  {num(m.tests)} / {exam.test_marks}
-                </span>
-              </span>
-            ),
-          },
+          ...seat.answers.map(testRow),
+          ...(several
+            ? [
+                {
+                  label: 'All hidden tests',
+                  value: (
+                    <span className="paper-num">
+                      {num(m.tests)} / {exam.test_marks}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           ...(exam.viva_marks > 0
             ? [
                 {
@@ -533,7 +610,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
         error={actions.endViva.error?.message}
         onConfirm={() => actions.endViva.mutate(undefined, { onSuccess: close })}
       />
-      <TestMarksDialog open={dialog === 'tests'} onClose={close} seat={seat} />
+      {changing && <TestMarksDialog key={changing.id} open={dialog === 'tests'} onClose={close} seat={seat} answer={changing} />}
     </Card>
   )
 }
@@ -609,7 +686,7 @@ function ReasonDialog({
   )
 }
 
-function TestMarksDialog({ open, onClose, seat }: { open: boolean; onClose: () => void; seat: Seat }) {
+function TestMarksDialog({ open, onClose, seat, answer }: { open: boolean; onClose: () => void; seat: Seat; answer: Answer }) {
   const { exam } = useExamContext()
   const actions = useReviewActions(exam.id, seat.id)
   const [value, setValue] = useState('')
@@ -620,24 +697,27 @@ function TestMarksDialog({ open, onClose, seat }: { open: boolean; onClose: () =
         onClose()
         setValue('')
       }}
-      title="Set the hidden-test marks"
-      description={`Replaces what the sandbox gave${seat.answer?.passed != null ? ` (${seat.answer.passed} of ${seat.answer.total} tests)` : ''}. Leave the number empty to go back to the sandbox’s marks.`}
-      confirm={value === '' ? 'Use the sandbox’s marks' : `Set ${value} / ${exam.test_marks}`}
+      title={seat.answers.length > 1 ? `Set the ${questionLabel(answer.position)} hidden-test marks` : 'Set the hidden-test marks'}
+      description={`Replaces what the sandbox gave${answer.passed != null ? ` (${answer.passed} of ${answer.total} tests)` : ''}. Leave the number empty to go back to the sandbox’s marks.`}
+      confirm={value === '' ? 'Use the sandbox’s marks' : `Set ${value} / ${answer.out_of}`}
       placeholder="Read the code: the logic is right, one edge case is off"
       pending={actions.tests.isPending}
       error={actions.tests.error?.message}
       onConfirm={(reason) =>
-        actions.tests.mutate({ marks: value === '' ? null : Number(value), reason }, { onSuccess: onClose })
+        actions.tests.mutate(
+          { answer_id: answer.id, marks: value === '' ? null : Number(value), reason },
+          { onSuccess: onClose },
+        )
       }
     >
       <TextField
-        label={`Marks out of ${exam.test_marks}`}
+        label={`Marks out of ${answer.out_of}`}
         type="number"
         min={0}
-        max={exam.test_marks}
+        max={answer.out_of}
         step={0.5}
         value={value}
-        placeholder={`0 to ${exam.test_marks}`}
+        placeholder={`0 to ${answer.out_of}`}
         onChange={(event) => setValue(event.target.value)}
       />
     </ReasonDialog>
@@ -660,6 +740,8 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
   const pastes = detail.events.filter((event) => event.kind === 'paste')
   const chars = pastes.reduce((sum, event) => sum + (event.chars ?? 0), 0)
   const copy = seat.copy_match !== null && seat.copy_match >= COPY_HINT
+  const autosaves = detail.answers.reduce((sum, a) => sum + a.snapshots.length, 0)
+  const several = detail.answers.length > 1
 
   type Item = { at: string; text: string; strong?: boolean }
   const questionNumber = (id: number | null) => (review?.questions.findIndex((q) => q.id === id) ?? -1) + 1 || '?'
@@ -680,7 +762,7 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
           ? `confirmed ${marks(change.new ?? 0)}`
           : change.what === 'reopened'
             ? 'reopened the marks'
-            : `${change.what === 'tests' ? 'test marks' : `viva question ${questionNumber(change.question_id)}`} ${change.old === null ? '–' : marks(change.old)} → ${change.new === null ? 'the sandbox’s' : marks(change.new)}`
+            : `${change.what === 'tests' ? `${several && change.position !== null ? `${questionLabel(change.position)} ` : ''}test marks` : `viva question ${questionNumber(change.question_id)}`} ${change.old === null ? '–' : marks(change.old)} → ${change.new === null ? 'the sandbox’s' : marks(change.new)}`
       } (“${change.reason}”)`,
       strong: true,
     })),
@@ -696,7 +778,7 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
               label: 'Copy check',
               value:
                 seat.copy_match === null ? (
-                  exam.status === 'ended' && seat.answer ? 'not compared' : 'after the exam'
+                  exam.status === 'ended' && seat.answers.some((a) => a.status) ? 'not compared' : 'after the exam'
                 ) : copy ? (
                   <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-[22px]">
                     closest match {percent(seat.copy_match)}
@@ -709,7 +791,7 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
               label: 'AI-code detector',
               value:
                 seat.ai_score === null ? (
-                  seat.answer ? 'no score' : 'no answer'
+                  seat.answers.some((a) => a.status) ? 'no score' : 'no answer'
                 ) : seat.ai_flagged ? (
                   <span className="red-pen text-[22px]">{percent(seat.ai_score)} · above its line</span>
                 ) : (
@@ -729,7 +811,7 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
           title="Activity log"
           aside={
             <span className="paper-cap">
-              {detail.snapshots.length} {detail.snapshots.length === 1 ? 'autosave' : 'autosaves'}
+              {autosaves} {autosaves === 1 ? 'autosave' : 'autosaves'}
             </span>
           }
         />

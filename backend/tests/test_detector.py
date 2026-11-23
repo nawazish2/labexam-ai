@@ -134,10 +134,10 @@ def test_the_detector_is_off_without_its_files(tmp_path, monkeypatch):
 def handed_in(sqlite_db, live, students, code: str) -> Submission:
     exam = sqlite_db.get(Exam, live["id"])
     session = exam.sessions[0]
-    exams.save_code(sqlite_db, session, "python", code, utcnow())
+    exams.save_code(sqlite_db, session.answers[0], "python", code, utcnow())
     exams.hand_in(sqlite_db, session, utcnow())
     sqlite_db.commit()
-    return session.submission
+    return session.answers[0].submission
 
 
 def test_handing_in_queues_the_detector(sqlite_db, live, students):

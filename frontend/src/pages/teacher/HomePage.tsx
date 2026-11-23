@@ -11,7 +11,7 @@ import { TeacherPage } from '@/components/teacher/Paper'
 import { apiGet, type Health } from '@/lib/api'
 import { HOME, useUser } from '@/lib/auth'
 import { clockTime, countdown, dayMonth, firstName, greeting, longDate } from '@/lib/format'
-import { type ExamSummary, summaryPhase, useExams, useProblems, useStudents } from '@/lib/teacher'
+import { type ExamSummary, paperText, summaryPhase, useExams, useProblems, useStudents } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
 export function HomePage() {
@@ -283,7 +283,7 @@ function ComingUp({ drafts }: { drafts: ExamSummary[] }) {
           <tr>
             <Th>Made</Th>
             <Th>Exam</Th>
-            <Th>Problem</Th>
+            <Th>Questions</Th>
             <Th className="text-right">Seated</Th>
             <Th className="text-right">Variants</Th>
           </tr>
@@ -305,8 +305,8 @@ function ComingUp({ drafts }: { drafts: ExamSummary[] }) {
                   </Link>
                 </Td>
                 <Td className="text-ink-2">
-                  <span className="block max-w-[220px] truncate" title={exam.problem_title}>
-                    {exam.problem_title}
+                  <span className="block max-w-[220px] truncate" title={exam.problem_titles.join(', ')}>
+                    {paperText(exam.problem_titles)}
                   </span>
                 </Td>
                 <Td mono className="text-right">

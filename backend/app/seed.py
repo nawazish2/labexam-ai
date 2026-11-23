@@ -22,6 +22,7 @@ from app.api.students import new_password
 from app.db import SessionLocal
 from app.models import (
     Exam,
+    ExamQuestion,
     ExamSession,
     Job,
     JobKind,
@@ -149,26 +150,22 @@ def load(db: Session, students: int, sandbox: SandboxClient) -> tuple[Exam, str]
     rows = -(-students // COLS)
     exam = Exam(
         title=EXAM_TITLE,
-        problem=problem,
+        questions=[
+            ExamQuestion(position=0, problem=problem, marks=10, variant_offset=exams.new_offset())
+        ],
         duration_minutes=60,
         languages=["python", "cpp", "java"],
         rows=rows,
         cols=COLS,
-        variant_offset=exams.new_offset(),
         created_by=teacher.id,
         # The questions come from Ollama, so this is left out unless --viva asks for it
         viva_marks=0,
     )
     for index, user in enumerate(users):
         row, col = divmod(index, COLS)
-        exam.sessions.append(
-            ExamSession(
-                student=user,
-                seat_row=row,
-                seat_col=col,
-                variant=exams.variant_for_seat(row, col, pool, exam.variant_offset),
-            )
-        )
+        session = ExamSession(student=user, seat_row=row, seat_col=col)
+        session.answers = exams.answers_for_seat(session, exam.questions, [pool])
+        exam.sessions.append(session)
     db.add(exam)
     exams.start(exam, utcnow())
     db.commit()

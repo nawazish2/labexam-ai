@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 
 import { startingAnswer, useAutosave } from '../src/lib/examSession'
-import type { MyExam, StudentExam } from '../src/lib/student'
+import type { MyAnswer, MyExam } from '../src/lib/student'
 import { MyExamsPage } from '../src/pages/student/MyExamsPage'
 
 const browser = new Window({ url: 'http://localhost' })
@@ -23,15 +23,16 @@ const originalFetch = globalThis.fetch
 const calls: { body: { code: string }; resolve: (response: Response) => void }[] = []
 
 function Harness() {
-  const current = useAutosave(1, 7, initial, 'base')
+  const current = useAutosave(1, 0, 7, initial, 'base')
   useLayoutEffect(() => { autosave = current })
   return null
 }
 
 function recover(savedAt: string, code: string) {
-  return startingAnswer({
-    exam_id: 1, language: 'python', languages: ['python'], saved_at: savedAt, code,
-  } as StudentExam, 7, () => '')
+  const answer: MyAnswer = {
+    position: 0, marks: 10, languages: ['python'], question: null, language: 'python', code, saved_at: savedAt, result: null,
+  }
+  return startingAnswer(1, answer, 7, () => '')
 }
 
 beforeEach(async () => {
@@ -57,7 +58,7 @@ afterEach(async () => {
 })
 
 test('refresh recovers typing made during an autosave', async () => {
-  let saving!: Promise<void>
+  let saving!: Promise<unknown>
   await act(async () => {
     autosave.change('python', 'sent')
     saving = autosave.flush()
@@ -72,7 +73,7 @@ test('refresh recovers typing made during an autosave', async () => {
 })
 
 test('a successful save without newer typing marks the local copy synced', async () => {
-  let saving!: Promise<void>
+  let saving!: Promise<unknown>
   await act(async () => { autosave.change('python', 'sent'); saving = autosave.flush() })
   await act(async () => { calls[0].resolve(Response.json({ saved_at: 'saved' })); await saving })
   expect(recover('saved', 'sent').unsaved).toBe(false)
@@ -95,7 +96,7 @@ test('sample-run acknowledgement preserves subsequent typing across refresh', as
 })
 
 test('sample run waits for autosave and uses the latest answer', async () => {
-  let saving!: Promise<void>
+  let saving!: Promise<unknown>
   let run!: Promise<{ saved_at: string }>
   let sent: string | undefined
   await act(async () => {
@@ -118,7 +119,7 @@ test('a failed run leaves the answer available for a later autosave', async () =
     await autosave.save(async () => { throw new Error('offline') }).catch(() => {})
   })
   expect(recover('base', 'original').code).toBe('unsaved')
-  let saving!: Promise<void>
+  let saving!: Promise<unknown>
   await act(async () => { saving = autosave.flush() })
   expect(calls[0].body.code).toBe('unsaved')
   await act(async () => { calls[0].resolve(Response.json({ saved_at: 'retried' })); await saving })

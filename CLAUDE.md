@@ -61,9 +61,10 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 
 ## Design facts that aren't obvious from the code
 
-- One problem per exam. The teacher writes a base problem and solution; the LLM makes variants with solutions and hidden tests, which are auto-checked; the teacher approves a pool of 10 to 15. Seat variant = `(3*row + col + offset) mod pool`, so neighbours differ.
+- An exam has 1 to 4 questions (a problem each, own marks, default 10 each), like a real practical paper; one Hand in for the whole paper. The teacher writes a base problem and solution; the LLM makes variants with solutions and hidden tests, which are auto-checked; the teacher approves a pool. Each question has its own seat offset: variant = `(3*row + col + offset) mod pool`, so neighbours differ on every question. The viva stays 3 questions, spread over the answers. Copy check compares answers per question.
+- `python -m app.practicals load` loads five ready-made papers (DSA, OOP, DBMS, CN, SE), 3 questions × 5 hand-written versions each (`backend/app/practicals/`).
 - 15 s grace after the deadline; the worker sweeps every 5 s. Viva: 3 questions scored 0 to 2, scaled to the viva marks.
-- A SQL problem makes a SQL-only exam. Student marks return 409 until the teacher signs off.
+- SQL and code questions can mix in one exam (SQL questions are answered in SQL only). Student marks return 409 until the teacher signs off.
 - UI: a light Apple/Stripe look with one token set, no dark mode. Teacher nav has 4 items; page states match the backend enums.
 
 ## Timeline and open work (as of 7 Nov 2026)

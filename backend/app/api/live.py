@@ -55,7 +55,8 @@ class ClockOut(BaseModel):
     now: datetime
     submitted_at: datetime | None
     auto_submitted: bool
-    result: student_api.ResultOut | None
+    # How each answer's hidden tests went, in question order; empty for one with no code
+    results: list[student_api.ResultOut | None]
 
 
 class Closed(Exception):
@@ -88,7 +89,6 @@ def student_clock(db: Session, websocket: WebSocket, exam_id: int) -> dict:
         raise Closed(4404, "You aren't seated in this exam.")
     now = utcnow()
     student_api.catch_up(db, session, now)
-    answer = session.submission
     return ClockOut(
         exam_status=exams.status(session.exam, now),
         state=session.state,
@@ -97,9 +97,7 @@ def student_clock(db: Session, websocket: WebSocket, exam_id: int) -> dict:
         now=now,
         submitted_at=session.submitted_at,
         auto_submitted=session.auto_submitted,
-        result=student_api.ResultOut(status=answer.status, passed=answer.passed, total=answer.total)
-        if answer
-        else None,
+        results=[student_api.result_out(answer) for answer in session.answers],
     ).model_dump(mode="json")
 
 
