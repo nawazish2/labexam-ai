@@ -136,7 +136,7 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
             "/api/exams",
             json={
                 "title": "Exam check",
-                "problem_id": problem["id"],
+                "questions": [{"problem_id": problem["id"]}],
                 "duration_minutes": 30,
                 "languages": ["python", "cpp"],
                 "rows": 1,
@@ -155,7 +155,8 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
 
     path = f"/api/student/exams/{exam['id']}"
     view = ok(first.get(path))
-    if not view["question"] or len(view["question"]["samples"]) != 1:
+    question = view["answers"][0]["question"]
+    if not question or len(question["samples"]) != 1:
         raise CheckFailed(f"The student should see the question with one sample test: {view}")
     if "10 20" in first.get(path).text:
         raise CheckFailed("A hidden test reached the student.")
@@ -194,10 +195,11 @@ def run(teacher: httpx.Client, first: httpx.Client, second: httpx.Client, rolls:
         timeout=wait + 15,
     )
     second_view = wait_for(
-        "the second answer to be graded", lambda: graded(ok(second.get(path))["result"])
+        "the second answer to be graded",
+        lambda: graded(ok(second.get(path))["answers"][0]["result"]),
     )
     first_view = wait_for(
-        "the first answer to be graded", lambda: graded(ok(first.get(path))["result"])
+        "the first answer to be graded", lambda: graded(ok(first.get(path))["answers"][0]["result"])
     )
     if first_view != {"status": "graded", "passed": 2, "total": 2}:
         raise CheckFailed(f"The right answer should pass both hidden tests: {first_view}")

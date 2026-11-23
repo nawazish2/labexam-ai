@@ -181,7 +181,7 @@ class Drill:
                 "/api/exams",
                 json={
                     "title": f"Drill: {name}",
-                    "problem_id": problem["id"],
+                    "questions": [{"problem_id": problem["id"]}],
                     "duration_minutes": 30,
                     "languages": ["python"],
                     "rows": 1,
@@ -208,7 +208,7 @@ class Drill:
         return ok(self.teacher.get(self.exam))["sessions"]
 
     def result(self, n: int = 0) -> dict | None:
-        return graded(self.view(n)["result"])
+        return graded(self.view(n)["answers"][0]["result"])
 
     def clean_up(self) -> None:
         with SessionLocal() as db:
@@ -239,7 +239,7 @@ def drill_restart(docker: Docker, drill: Drill) -> None:
     wait_healthy()
     # The same browser, with its login cookie from before the restart
     after = drill.view()
-    if after["code"] != RIGHT or after["deadline"] != before["deadline"]:
+    if after["answers"][0]["code"] != RIGHT or after["deadline"] != before["deadline"]:
         raise CheckFailed(f"The code or the clock changed across the restart: {after}")
     step("after the restart the student is still signed in, with the same code and deadline")
     sign_in(drill.rolls[0], drill.password)
@@ -264,7 +264,7 @@ def drill_sandbox(docker: Docker, drill: Drill) -> None:
         )
 
         def lost() -> str | None:
-            result = drill.view()["result"]
+            result = drill.view()["answers"][0]["result"]
             if result is None or result["status"] not in PENDING:
                 return f"the answer shows {result} instead of waiting"
             return None

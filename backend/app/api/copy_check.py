@@ -13,12 +13,13 @@ from app import copycheck, exams
 from app.api.exams import MarksOut, get_exam, marks_out
 from app.api.problems import Db
 from app.auth import Teacher
-from app.models import CopyCheck, CopyCheckStatus, Exam, ExamSession
+from app.models import Answer, CopyCheck, CopyCheckStatus, Exam
 
 router = APIRouter(prefix="/exams", tags=["copy check"])
 
 
 class AnswerSide(BaseModel):
+    answer_id: int
     session_id: int
     name: str
     roll_no: str | None
@@ -31,6 +32,9 @@ class AnswerSide(BaseModel):
 
 class PairOut(BaseModel):
     id: int
+    # Which question both answers are to: 0 for Q1
+    position: int
+    question_title: str
     # JPlag's average similarity, 0 to 1, and the larger one-sided share
     similarity: float
     max_similarity: float
@@ -45,7 +49,9 @@ class PairOut(BaseModel):
 
 
 class SkippedOut(BaseModel):
+    answer_id: int
     session_id: int
+    position: int
     name: str
     seat: str
     reason: str
@@ -63,15 +69,17 @@ class CopyCheckOut(BaseModel):
     pairs: list[PairOut]
 
 
-def side(session: ExamSession) -> AnswerSide:
+def side(answer: Answer) -> AnswerSide:
+    session = answer.session
     return AnswerSide(
+        answer_id=answer.id,
         session_id=session.id,
         name=session.student.name,
         roll_no=session.student.roll_no,
         seat=exams.seat_label(session.seat_row, session.seat_col),
-        variant_number=session.variant.number,
-        language=session.submission.language,
-        code=session.submission.source,
+        variant_number=answer.variant.number,
+        language=answer.submission.language,
+        code=answer.submission.source,
         marks=marks_out(session),
     )
 
@@ -91,7 +99,7 @@ def check_out(exam: Exam, check: CopyCheck | None) -> CopyCheckOut:
             finished_at=None,
             pairs=[],
         )
-    sessions = {session.id: session for session in exam.sessions}
+    answers = {answer.id: answer for session in exam.sessions for answer in session.answers}
     pairs = []
     if check.status == CopyCheckStatus.done:
         for pair in check.pairs:
@@ -99,27 +107,29 @@ def check_out(exam: Exam, check: CopyCheck | None) -> CopyCheckOut:
             pairs.append(
                 PairOut(
                     id=pair.id,
+                    position=first.question.position,
+                    question_title=first.question.problem.title,
                     similarity=pair.similarity,
                     max_similarity=pair.max_similarity,
                     first=side(first),
                     second=side(second),
                     matches=pair.matches,
                     same_variant=first.variant_id == second.variant_id,
-                    neighbours=abs(first.seat_row - second.seat_row) <= 1
-                    and abs(first.seat_col - second.seat_col) <= 1,
+                    neighbours=abs(first.session.seat_row - second.session.seat_row) <= 1
+                    and abs(first.session.seat_col - second.session.seat_col) <= 1,
                 )
             )
     skipped = [
         SkippedOut(
-            session_id=item["session_id"],
-            name=sessions[item["session_id"]].student.name,
-            seat=exams.seat_label(
-                sessions[item["session_id"]].seat_row, sessions[item["session_id"]].seat_col
-            ),
+            answer_id=answer.id,
+            session_id=answer.session_id,
+            position=answer.question.position,
+            name=answer.session.student.name,
+            seat=exams.seat_label(answer.session.seat_row, answer.session.seat_col),
             reason=item["reason"],
         )
         for item in check.skipped
-        if item["session_id"] in sessions
+        if (answer := answers.get(item["answer_id"])) is not None
     ]
     return CopyCheckOut(
         status=check.status.value,

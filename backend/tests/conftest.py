@@ -145,7 +145,7 @@ def draft(as_teacher, pool_problem, students) -> dict:
         "/api/exams",
         json={
             "title": "DS Lab: Practical Exam 1",
-            "problem_id": pool_problem.id,
+            "questions": [{"problem_id": pool_problem.id}],
             "duration_minutes": 90,
             "languages": ["cpp", "python"],
             "rows": 2,
@@ -198,7 +198,7 @@ def handed_in(sqlite_db, live, simran, exam_path, students):
     [session] = [
         s for s in sqlite_db.get(Exam, live["id"]).sessions if s.student_id == students[0].id
     ]
-    grade(sqlite_db, session.submission_id, FakeSandbox())
+    grade(sqlite_db, session.answers[0].submission_id, FakeSandbox())
     return session
 
 

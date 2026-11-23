@@ -1,5 +1,6 @@
-"""The exam for the student: their own question (shown only once the exam starts), starting,
-autosave, integrity events, practice runs on the sample tests, and handing in.
+"""The exam for the student: their own version of each question (shown only once the exam
+starts), starting, autosave per question, integrity events, practice runs on the sample
+tests, and handing in every answer at once.
 
 Hidden tests never leave the server: nothing here returns their inputs or expected outputs."""
 
@@ -16,6 +17,7 @@ from app.api.problems import MAX_TEXT, Db, FileOut, LanguageName, file_out
 from app.auth import Student
 from app.grading import Checker
 from app.models import (
+    Answer,
     ExamSession,
     IntegrityEvent,
     ScoreChange,
@@ -73,6 +75,22 @@ class MyExam(BaseModel):
     out_of: int
 
 
+class MyAnswerOut(BaseModel):
+    """One question of the student's paper and their answer to it."""
+
+    # 0 for Q1
+    position: int
+    marks: int
+    # What this question may be answered in
+    languages: list[str]
+    # Empty until the exam starts
+    question: QuestionOut | None
+    language: str | None
+    code: str | None
+    saved_at: datetime | None
+    result: ResultOut | None
+
+
 class StudentExamOut(MyExam):
     duration_minutes: int
     languages: list[str]
@@ -80,17 +98,16 @@ class StudentExamOut(MyExam):
     viva_marks: int
     # The server's clock: time left is deadline minus now, whatever the laptop's clock says
     now: datetime
-    # Empty until the exam starts
-    question: QuestionOut | None
-    language: str | None
-    code: str | None
+    # Q1, Q2, ... in order
+    answers: list[MyAnswerOut]
     saved_at: datetime | None
     submitted_at: datetime | None
     auto_submitted: bool
-    result: ResultOut | None
 
 
 class CodeIn(BaseModel):
+    # Which question: 0 for Q1
+    question: int = Field(0, ge=0)
     language: LanguageName
     code: str = Field(max_length=MAX_TEXT)
 
@@ -136,7 +153,10 @@ class SavedRunOut(RunOut):
     saved_at: datetime
 
 
-class TestMarksOut(BaseModel):
+class QuestionMarksOut(BaseModel):
+    position: int
+    title: str
+    language: str | None
     marks: float
     out_of: int
     # Hidden tests passed; how each one went, in order, without its input or output
@@ -147,8 +167,16 @@ class TestMarksOut(BaseModel):
     set_by_teacher: bool
 
 
+class TestMarksOut(BaseModel):
+    marks: float
+    out_of: int
+    questions: list[QuestionMarksOut]
+
+
 class VivaMarkOut(BaseModel):
     position: int
+    # Which exam question's answer it was about: 0 for Q1
+    about: int | None
     kind: VivaKind
     question: str
     answer: str | None
@@ -169,8 +197,6 @@ class MyMarksOut(BaseModel):
     exam_id: int
     title: str
     seat: str
-    question_title: str
-    language: str | None
     started_at: datetime | None
     finalised_at: datetime
     signed_off_by: str | None
@@ -227,25 +253,35 @@ def my_exam(session: ExamSession, now: datetime) -> dict:
     }
 
 
+def result_out(answer: Answer) -> ResultOut | None:
+    graded = answer.submission
+    if graded is None:
+        return None
+    return ResultOut(status=graded.status, passed=graded.passed, total=graded.total)
+
+
+def question_out(answer: Answer) -> QuestionOut:
+    variant = answer.variant
+    problem = variant.problem
+    return QuestionOut(
+        title=variant.title or problem.title,
+        statement=variant.statement,
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+        samples=[
+            SampleOut(input=test.input, expected_output=test.expected_output)
+            for test in variant.tests
+            if test.sample
+        ],
+        checker=problem.checker,
+        tolerance=problem.tolerance,
+        files=[file_out(file.name, file.content) for file in problem.files],
+    )
+
+
 def exam_view(session: ExamSession, now: datetime) -> StudentExamOut:
-    exam, variant = session.exam, session.variant
-    question = None
-    if exam.started_at is not None:
-        question = QuestionOut(
-            title=variant.title or variant.problem.title,
-            statement=variant.statement,
-            time_limit_ms=variant.problem.time_limit_ms,
-            memory_limit_mb=variant.problem.memory_limit_mb,
-            samples=[
-                SampleOut(input=test.input, expected_output=test.expected_output)
-                for test in variant.tests
-                if test.sample
-            ],
-            checker=variant.problem.checker,
-            tolerance=variant.problem.tolerance,
-            files=[file_out(file.name, file.content) for file in variant.problem.files],
-        )
-    answer = session.submission
+    exam = session.exam
+    started = exam.started_at is not None
     return StudentExamOut(
         **my_exam(session, now),
         duration_minutes=exam.duration_minutes,
@@ -253,15 +289,22 @@ def exam_view(session: ExamSession, now: datetime) -> StudentExamOut:
         test_marks=exam.test_marks,
         viva_marks=exam.viva_marks,
         now=now,
-        question=question,
-        language=session.language,
-        code=session.code,
+        answers=[
+            MyAnswerOut(
+                position=answer.question.position,
+                marks=answer.question.marks,
+                languages=exams.languages_for(answer.question),
+                question=question_out(answer) if started else None,
+                language=answer.language,
+                code=answer.code,
+                saved_at=answer.saved_at,
+                result=result_out(answer),
+            )
+            for answer in session.answers
+        ],
         saved_at=session.saved_at,
         submitted_at=session.submitted_at,
         auto_submitted=session.auto_submitted,
-        result=ResultOut(status=answer.status, passed=answer.passed, total=answer.total)
-        if answer
-        else None,
     )
 
 
@@ -290,12 +333,18 @@ def run_out(run: Submission) -> RunOut:
     )
 
 
-def check_language(session: ExamSession, language: str) -> None:
-    if language not in session.exam.languages:
-        allowed = ", ".join(session.exam.languages)
+def my_answer(session: ExamSession, body: CodeIn) -> Answer:
+    """The answer the code is for, once its language is one the question allows."""
+    answer = next((a for a in session.answers if a.question.position == body.question), None)
+    if answer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This exam has no such question.")
+    allowed = exams.languages_for(answer.question)
+    if body.language not in allowed:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, f"This exam allows only: {allowed}."
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"{answer.question.label} can be answered only in: {', '.join(allowed)}.",
         )
+    return answer
 
 
 @router.get("")
@@ -339,8 +388,8 @@ def save_code(exam_id: int, body: CodeIn, student: Student, db: Db) -> Saved:
     now = utcnow()
     session = my_session(db, exam_id, student, lock=True)
     must_be_coding(db, session, now)
-    check_language(session, body.language)
-    exams.save_code(db, session, body.language, body.code, now)
+    answer = my_answer(session, body)
+    exams.save_code(db, answer, body.language, body.code, now)
     db.commit()
     return Saved(saved_at=now, deadline=session.deadline, now=now)
 
@@ -371,14 +420,14 @@ def run_samples(exam_id: int, body: CodeIn, student: Student, db: Db) -> SavedRu
     now = utcnow()
     session = my_session(db, exam_id, student, lock=True)
     must_be_coding(db, session, now)
-    check_language(session, body.language)
+    answer = my_answer(session, body)
     if not body.code.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Write some code first.")
     busy = db.scalar(
         select(
             exists().where(
                 Submission.user_id == student.id,
-                Submission.variant_id == session.variant_id,
+                Submission.variant_id.in_([answer.variant_id for answer in session.answers]),
                 Submission.kind == SubmissionKind.sample_run,
                 Submission.status.in_([SubmissionStatus.queued, SubmissionStatus.grading]),
             )
@@ -389,9 +438,9 @@ def run_samples(exam_id: int, body: CodeIn, student: Student, db: Db) -> SavedRu
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Your last run is still going. Try again when it finishes.",
         )
-    exams.save_code(db, session, body.language, body.code, now)
+    exams.save_code(db, answer, body.language, body.code, now)
     run = grading.submit(
-        db, session.variant, student, SubmissionKind.sample_run, body.language, body.code
+        db, answer.variant, student, SubmissionKind.sample_run, body.language, body.code
     )
     db.commit()
     db.refresh(run)
@@ -405,7 +454,7 @@ def read_run(exam_id: int, run_id: int, student: Student, db: Db) -> RunOut:
     if (
         run is None
         or run.user_id != student.id
-        or run.variant_id != session.variant_id
+        or run.variant_id not in {answer.variant_id for answer in session.answers}
         or run.kind != SubmissionKind.sample_run
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such run.")
@@ -414,12 +463,13 @@ def read_run(exam_id: int, run_id: int, student: Student, db: Db) -> RunOut:
 
 @router.post("/{exam_id}/submit")
 def hand_in(exam_id: int, body: CodeIn, student: Student, db: Db) -> StudentExamOut:
-    """Hands in the code for grading on the hidden tests. There is no second try."""
+    """Saves the code on screen, then hands in every answer for grading on the hidden tests.
+    There is no second try."""
     now = utcnow()
     session = my_session(db, exam_id, student, lock=True)
     must_be_coding(db, session, now)
-    check_language(session, body.language)
-    exams.save_code(db, session, body.language, body.code, now)
+    answer = my_answer(session, body)
+    exams.save_code(db, answer, body.language, body.code, now)
     exams.hand_in(db, session, now)
     db.commit()
     return exam_view(session, now)
@@ -432,7 +482,7 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
     session = my_session(db, exam_id, student)
     if session.state != SessionState.finalised or session.final_marks is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Your marks aren't signed off yet.")
-    exam, answer = session.exam, session.submission
+    exam = session.exam
     marks = viva.marks(session)
     signed_off_by = db.scalar(
         select(User.name)
@@ -441,21 +491,31 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
         .order_by(ScoreChange.id.desc())
         .limit(1)
     )
-    verdicts = (
-        [
-            result.verdict
-            for result in sorted(answer.results, key=lambda result: result.test_case.position)
-            if not result.test_case.sample
-        ]
-        if answer
-        else []
-    )
+
+    def question_marks(answer: Answer) -> QuestionMarksOut:
+        graded = answer.submission
+        return QuestionMarksOut(
+            position=answer.question.position,
+            title=answer.variant.title or answer.variant.problem.title,
+            language=graded.language if graded else answer.language,
+            marks=viva.test_marks(answer) or 0,
+            out_of=answer.question.marks,
+            passed=graded.passed if graded else None,
+            total=graded.total if graded else None,
+            verdicts=[
+                result.verdict
+                for result in sorted(graded.results, key=lambda result: result.test_case.position)
+                if not result.test_case.sample
+            ]
+            if graded
+            else [],
+            set_by_teacher=answer.test_override is not None,
+        )
+
     return MyMarksOut(
         exam_id=exam.id,
         title=exam.title,
         seat=exams.seat_label(session.seat_row, session.seat_col),
-        question_title=session.variant.title or session.variant.problem.title,
-        language=session.language,
         started_at=exam.started_at,
         finalised_at=session.finalised_at,
         signed_off_by=signed_off_by,
@@ -464,10 +524,7 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
         tests=TestMarksOut(
             marks=marks.tests or 0,
             out_of=exam.test_marks,
-            passed=answer.passed if answer else None,
-            total=answer.total if answer else None,
-            verdicts=verdicts,
-            set_by_teacher=session.test_override is not None,
+            questions=[question_marks(answer) for answer in session.answers],
         ),
         viva=VivaMarksOut(
             marks=marks.viva or 0,
@@ -475,6 +532,7 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
             questions=[
                 VivaMarkOut(
                     position=question.position,
+                    about=question.about.question.position if question.about else None,
                     kind=question.kind,
                     question=question.question,
                     answer=question.answer,

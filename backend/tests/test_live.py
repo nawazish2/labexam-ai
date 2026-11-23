@@ -92,7 +92,7 @@ def test_the_server_hands_in_when_time_runs_out(sqlite_db, live, simran, exam_pa
 
     assert clock["state"] == SessionState.submitted
     assert clock["auto_submitted"] is True
-    assert clock["result"]["status"] == "queued"
+    assert clock["results"][0]["status"] == "queued"
 
 
 def test_a_quiet_clock_still_beats(monkeypatch, live, simran):

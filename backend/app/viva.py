@@ -1,7 +1,9 @@
 """The viva on the student's own code, which is what shows whether they understand it.
 
-When a student hands in code, the worker's AI lane asks the model for three questions on that
-code: explain a part of it, say how they would change it, and predict what it prints for a new
+When a student hands in, the worker's AI lane asks the model for three questions on their
+code. With several answers the three are spread over them, starting from a different answer
+for each student, and each question says which answer it is about. The three ask the student
+to explain a part of it, say how they would change it, and predict what it prints for a new
 input. The sandbox runs the student's code on that input, so the third answer is checked
 exactly rather than by the model. If the model fails, or is too slow while the student waits,
 the teacher's own fallback questions (or general ones) are asked instead, with a predict
@@ -10,11 +12,12 @@ question on a sample input that still goes through the sandbox.
 When the student finishes, the worker scores each answer from 0 to 2: predict answers against
 the real output, the rest by the model with a rubric. An answer the model can't score is left
 for the teacher. The teacher can change any score, and every change is logged (ScoreChange).
-Marks are out of the exam's test_marks plus viva_marks; nothing else counts.
+Marks are the hidden-test marks of every question plus the viva's; nothing else counts.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from itertools import zip_longest
 from typing import Any, Literal
 
 from sqlalchemy import func, select
@@ -24,6 +27,7 @@ from app import jobs
 from app.jobs import JobFailed, TryLater
 from app.llm import LLMClient
 from app.models import (
+    Answer,
     ExamSession,
     Job,
     JobKind,
@@ -145,7 +149,7 @@ class Marks:
 
 def has_viva(session: ExamSession) -> bool:
     """A student who handed in no code has nothing to be asked about."""
-    return session.exam.viva_marks > 0 and session.submission is not None
+    return session.exam.viva_marks > 0 and bool(session.handed_in)
 
 
 def after_hand_in(db: Session, session: ExamSession) -> None:
@@ -156,20 +160,24 @@ def after_hand_in(db: Session, session: ExamSession) -> None:
         session.state = SessionState.scored
 
 
+def test_marks(answer: Answer) -> float | None:
+    """One answer's hidden-test marks out of its question's, or None while still grading
+    (or when the sandbox failed and it needs a regrade)."""
+    if answer.test_override is not None:
+        return answer.test_override
+    graded = answer.submission
+    if graded is None:
+        return 0
+    if graded.status not in (SubmissionStatus.graded, SubmissionStatus.compile_error):
+        return None
+    out_of = answer.question.marks
+    return round(out_of * (graded.passed or 0) / graded.total, 2) if graded.total else 0
+
+
 def marks(session: ExamSession) -> Marks:
     exam = session.exam
-    tests: float | None
-    if session.test_override is not None:
-        tests = session.test_override
-    elif session.submission is None:
-        tests = 0
-    elif session.submission.status in (SubmissionStatus.graded, SubmissionStatus.compile_error):
-        answer = session.submission
-        tests = (
-            round(exam.test_marks * (answer.passed or 0) / answer.total, 2) if answer.total else 0
-        )
-    else:
-        tests = None  # still grading, or the sandbox failed and it needs a regrade
+    each = [test_marks(answer) for answer in session.answers]
+    tests = None if None in each else round(sum(each), 2)
     viva: float | None
     if not has_viva(session):
         viva = 0
@@ -181,6 +189,15 @@ def marks(session: ExamSession) -> Marks:
     return Marks(tests=tests, viva=viva, out_of=exam.test_marks + exam.viva_marks)
 
 
+def spread(session: ExamSession) -> list[Answer]:
+    """Which answer each of the three questions (explain, modify, predict) is about: the
+    handed-in answers in turn, starting from a different one for each student, so a student
+    can't tell beforehand which answer will be asked about."""
+    answers = session.handed_in
+    start = session.id % len(answers)
+    return [answers[(start + turn) % len(answers)] for turn in range(3)]
+
+
 def ready(session: ExamSession, questions: list[VivaQuestion], now: datetime) -> None:
     for position, question in enumerate(questions):
         question.position = position
@@ -189,13 +206,13 @@ def ready(session: ExamSession, questions: list[VivaQuestion], now: datetime) ->
     session.state = SessionState.viva
 
 
-def runs_cleanly(session: ExamSession, sandbox: SandboxClient, given: str) -> str | None:
+def runs_cleanly(answer: Answer, sandbox: SandboxClient, given: str) -> str | None:
     """What the student's code prints for this input, or None if it doesn't run cleanly."""
-    answer = session.submission
-    problem = session.variant.problem
+    handed_in = answer.submission
+    problem = answer.variant.problem
     batch = sandbox.run_tests(
-        answer.language,
-        answer.source,
+        handed_in.language,
+        handed_in.source,
         [given],
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
@@ -207,12 +224,16 @@ def runs_cleanly(session: ExamSession, sandbox: SandboxClient, given: str) -> st
 
 
 def predict_question(
-    session: ExamSession, sandbox: SandboxClient, question: str | None, given: str | None
+    session: ExamSession,
+    answer: Answer,
+    sandbox: SandboxClient,
+    question: str | None,
+    given: str | None,
 ) -> VivaQuestion | None:
     """A predict question on one of the version's spare viva inputs, which the student has
     never seen. Without any (or if the code fails on them all) the model's input, then a
     sample input; None if the code doesn't run cleanly on any of them."""
-    variant = session.variant
+    variant = answer.variant
     spare = [] if variant.solution_language == "sql" else list(variant.viva_inputs or [])
     # Students with the same version start from different inputs
     turn = session.id % len(spare) if spare else 0
@@ -221,26 +242,49 @@ def predict_question(
     candidates += [(PREDICT_TEXT, test.input) for test in variant.tests if test.sample]
     for text, stdin in candidates:
         stdin = stdin if stdin.endswith("\n") else stdin + "\n"
-        output = runs_cleanly(session, sandbox, stdin)
+        output = runs_cleanly(answer, sandbox, stdin)
         if output is not None:
-            return VivaQuestion(kind=VivaKind.predict, question=text, input=stdin, expected=output)
+            return VivaQuestion(
+                kind=VivaKind.predict, about=answer, question=text, input=stdin, expected=output
+            )
     return None
+
+
+def own_fallbacks(answers: list[Answer]) -> list[dict]:
+    """The teacher's fallback questions for these answers' problems, each with the answer it
+    is about, in turn, then the general ones."""
+    own = [
+        [{**item, "about": answer} for item in answer.variant.problem.viva_fallbacks or []]
+        for answer in dict.fromkeys(answers)
+    ]
+    ordered = [item for turn in zip_longest(*own) for item in turn if item is not None]
+    general = [
+        {**item, "about": answers[index % len(answers)]}
+        for index, item in enumerate(GENERAL_FALLBACKS)
+    ]
+    return ordered + general
+
+
+def fallback(item: dict) -> VivaQuestion:
+    return VivaQuestion(
+        kind=VivaKind.fallback,
+        about=item["about"],
+        question=item["question"],
+        expected=item["answer"],
+    )
 
 
 def fallback_questions(session: ExamSession, sandbox: SandboxClient) -> list[VivaQuestion]:
     """The teacher's questions (or general ones), with a predict question on a sample input
     when the code runs, three in all. Works with the sandbox down too, without the predict."""
+    explain_on, modify_on, predict_on = spread(session)
     try:
-        predict = predict_question(session, sandbox, None, None)
+        predict = predict_question(session, predict_on, sandbox, None, None)
     except SandboxError:
         predict = None
-    own = session.variant.problem.viva_fallbacks or GENERAL_FALLBACKS
     count = 3 - (predict is not None)
-    questions = [
-        VivaQuestion(kind=VivaKind.fallback, question=item["question"], expected=item["answer"])
-        for item in (own + GENERAL_FALLBACKS)[:count]
-    ]
-    return [*questions, predict] if predict else questions
+    questions = [fallback(item) for item in own_fallbacks([explain_on, modify_on, predict_on])]
+    return [*questions[:count], predict] if predict else questions[:count]
 
 
 def fall_back(db: Session, session_id: int, sandbox: SandboxClient) -> bool:
@@ -263,19 +307,29 @@ def text(value: Any, field: str, limit: int = 2000) -> str:
     return value.strip()
 
 
-def question_prompt(session: ExamSession) -> str:
-    answer = session.submission
-    variant = session.variant
-    return "\n".join(
-        [
-            f"Problem: {variant.title or variant.problem.title}",
-            "",
-            variant.statement,
-            "",
-            f"The student's program ({LANGUAGE_NAMES[answer.language]}):",
-            answer.source,
-        ]
-    )
+def program(answer: Answer) -> list[str]:
+    variant = answer.variant
+    return [
+        f"Problem: {variant.title or variant.problem.title}",
+        "",
+        variant.statement,
+        "",
+        f"The student's program ({LANGUAGE_NAMES[answer.submission.language]}):",
+        answer.submission.source,
+    ]
+
+
+def question_prompt(targets: list[Answer]) -> str:
+    """The student's program, or with several answers the program each question is about."""
+    if len(set(targets)) == 1:
+        return "\n".join(program(targets[0]))
+    lines = [
+        "The student answered several problems in this exam. Ask each question about the "
+        "program given for it, and only about that program.",
+    ]
+    for part, answer in zip(("explain", "modify", "predict"), targets, strict=True):
+        lines += ["", f"=== For the {part} question ===", *program(answer)]
+    return "\n".join(lines)
 
 
 def write_questions(db: Session, session_id: int, sandbox: SandboxClient, llm: LLMClient) -> None:
@@ -284,8 +338,9 @@ def write_questions(db: Session, session_id: int, sandbox: SandboxClient, llm: L
     session = db.get(ExamSession, session_id)
     if session is None or session.state != SessionState.submitted or session.viva:
         return  # the fallback questions came first
+    targets = spread(session)
     answer = llm.chat_json(
-        QUESTION_SYSTEM, question_prompt(session), QUESTION_SCHEMA, temperature=0.4
+        QUESTION_SYSTEM, question_prompt(targets), QUESTION_SCHEMA, temperature=0.4
     )
     try:
         if not isinstance(answer, dict) or not all(
@@ -296,11 +351,13 @@ def write_questions(db: Session, session_id: int, sandbox: SandboxClient, llm: L
         questions = [
             VivaQuestion(
                 kind=VivaKind.explain,
+                about=targets[0],
                 question=text(explain.get("question"), "explain question"),
                 expected=text(explain.get("answer"), "explain answer"),
             ),
             VivaQuestion(
                 kind=VivaKind.modify,
+                about=targets[1],
                 question=text(modify.get("question"), "modify question"),
                 expected=text(modify.get("answer"), "modify answer"),
             ),
@@ -309,13 +366,9 @@ def write_questions(db: Session, session_id: int, sandbox: SandboxClient, llm: L
         asked = text(predict.get("question"), "predict question")
     except ValueError as error:
         raise JobFailed(f"The model's viva questions couldn't be used: {error}.") from error
-    predict_q = predict_question(session, sandbox, asked, given)
+    predict_q = predict_question(session, targets[2], sandbox, asked, given)
     if predict_q is None:
-        own = session.variant.problem.viva_fallbacks or GENERAL_FALLBACKS
-        item = own[0]
-        predict_q = VivaQuestion(
-            kind=VivaKind.fallback, question=item["question"], expected=item["answer"]
-        )
+        predict_q = fallback(own_fallbacks([targets[2]])[0])
     db.refresh(session, with_for_update=True)
     if session.state != SessionState.submitted or session.viva:
         db.rollback()
@@ -524,7 +577,7 @@ def prediction(answer: str, output: str, *, voice: bool) -> Literal["right", "wr
 
 
 def score_prompt(question: VivaQuestion) -> str:
-    answer = question.session.submission
+    answer = (question.about or question.session.handed_in[0]).submission
     return "\n".join(
         [
             f"The student's program ({LANGUAGE_NAMES[answer.language]}):",

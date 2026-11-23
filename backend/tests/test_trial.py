@@ -33,7 +33,10 @@ def results(sqlite_db, scored, students, tmp_path):
         [
             check,
             DetectorScore(
-                submission_id=scored.submission_id, score=0.91, threshold=0.7, model="stub"
+                submission_id=scored.answers[0].submission_id,
+                score=0.91,
+                threshold=0.7,
+                model="stub",
             ),
             IntegrityEvent(session_id=scored.id, kind="paste", chars=120, happened_at=utcnow()),
             IntegrityEvent(session_id=scored.id, kind="focus_lost", happened_at=utcnow()),

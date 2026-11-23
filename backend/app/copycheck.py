@@ -1,11 +1,11 @@
-"""The copy check: JPlag compares every pair of answers handed in for an exam and the teacher
+"""The copy check: JPlag compares every pair of answers to the same question and the teacher
 sees the pairs that look alike, side by side with the matching lines marked. Like the other
 hints it never changes marks: short lab programs often look alike, and the viva decides.
 
 JPlag (a Java program, in the backend image at /opt/jplag) compares the structure of the code,
 not its text, so renamed variables and moved blank lines don't hide a copy. It only compares
-answers in the same language. The worker runs the check once every student of an exam has
-handed in, and the teacher can run it again from the Copy check tab.
+answers to the same question in the same language. The worker runs the check once every
+student of an exam has handed in, and the teacher can run it again from the Copy check tab.
 
     python -m app.copycheck     # check that JPlag runs and catches a renamed copy
 """
@@ -27,10 +27,10 @@ from sqlalchemy.orm import Session
 from app import exams, jobs
 from app.config import get_settings
 from app.models import (
+    Answer,
     CopyCheck,
     CopyCheckStatus,
     Exam,
-    ExamSession,
     JobKind,
     SessionState,
     SimilarityPair,
@@ -166,13 +166,24 @@ def read_result(path: Path) -> Found:
     return found
 
 
-def answered(exam: Exam) -> list[ExamSession]:
-    """Sessions with a handed-in answer."""
-    return [s for s in exam.sessions if s.submission is not None and s.submission.source.strip()]
+def answered(exam: Exam) -> list[Answer]:
+    """The answers handed in with code, for every question."""
+    return [
+        answer
+        for session in exam.sessions
+        for answer in session.handed_in
+        if answer.submission.source.strip()
+    ]
+
+
+def group(answer: Answer) -> tuple[int, str]:
+    """Answers are compared with others to the same question in the same language."""
+    return answer.question.position, answer.submission.language
 
 
 def run(db: Session, check_id: int) -> None:
-    """The worker's job: compares the exam's answers, language by language."""
+    """The worker's job: compares the exam's answers, question by question and language by
+    language."""
     check = db.get(CopyCheck, check_id)
     if check is None:
         return
@@ -180,17 +191,17 @@ def run(db: Session, check_id: int) -> None:
     check.pairs.clear()
     db.commit()
 
-    by_language: dict[str, dict[str, ExamSession]] = defaultdict(dict)
-    for session in answered(db.get(Exam, check.exam_id)):
-        by_language[session.submission.language][str(session.id)] = session
+    groups: dict[tuple[int, str], dict[str, Answer]] = defaultdict(dict)
+    for answer in answered(db.get(Exam, check.exam_id)):
+        groups[group(answer)][str(answer.id)] = answer
     skipped: list[dict] = []
-    for language, sessions in sorted(by_language.items()):
-        if len(sessions) < 2:
+    for (_, language), answers in sorted(groups.items()):
+        if len(answers) < 2:
             # Nothing to compare it with; not worth listing as a problem
             continue
-        found = jplag(language, {name: s.submission.source for name, s in sessions.items()})
+        found = jplag(language, {name: a.submission.source for name, a in answers.items()})
         for name, reason in found.skipped.items():
-            skipped.append({"session_id": int(name), "reason": reason})
+            skipped.append({"answer_id": int(name), "reason": reason})
         for first, second, similarity, max_similarity, matches in found.pairs:
             check.pairs.append(
                 SimilarityPair(
@@ -201,8 +212,8 @@ def run(db: Session, check_id: int) -> None:
                     matches=matches,
                 )
             )
-    check.answers = sum(len(sessions) for sessions in by_language.values())
-    check.skipped = sorted(skipped, key=lambda item: item["session_id"])
+    check.answers = sum(len(answers) for answers in groups.values())
+    check.skipped = sorted(skipped, key=lambda item: item["answer_id"])
     check.status = CopyCheckStatus.done
     check.error = None
     check.finished_at = utcnow()

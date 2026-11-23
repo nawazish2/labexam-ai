@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.api.problems import Db
 from app.api.student import catch_up, my_session
 from app.auth import Student, Teacher
 from app.models import (
+    Answer,
     ExamSession,
     JobKind,
     ScoreChange,
@@ -38,6 +39,8 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, m
 
 class StudentQuestion(BaseModel):
     id: int
+    # Which exam question's answer it is about: 0 for Q1
+    about: int | None
     kind: VivaKind
     question: str
     # The input to predict the output for, on predict questions
@@ -71,10 +74,10 @@ class AnswerIn(BaseModel):
 
 
 class ReviewQuestion(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     position: int
+    # Which exam question's answer it is about: 0 for Q1
+    about: int | None
     kind: VivaKind
     question: str
     input: str | None
@@ -89,9 +92,14 @@ class ReviewQuestion(BaseModel):
     needs_review: bool
 
 
+REVIEW_FIELDS = [name for name in ReviewQuestion.model_fields if name != "about"]
+
+
 class ChangeOut(BaseModel):
     what: str
     question_id: int | None
+    # For "tests": which exam question, 0 for Q1
+    position: int | None
     old: float | None
     new: float | None
     reason: str
@@ -106,7 +114,6 @@ class Review(BaseModel):
     finished_at: datetime | None
     questions: list[ReviewQuestion]
     marks: MarksOut
-    test_override: float | None
     changes: list[ChangeOut]
 
 
@@ -116,14 +123,19 @@ class ScoreIn(BaseModel):
 
 
 class TestsIn(BaseModel):
+    answer_id: int
     marks: float | None = Field(
-        description="Hidden-test marks out of the exam's test_marks; empty to use the sandbox's"
+        description="Hidden-test marks out of the question's marks; empty to use the sandbox's"
     )
     reason: Reason
 
 
 class SignOffIn(BaseModel):
     reason: Reason = "Signed off"
+
+
+def about(question: VivaQuestion) -> int | None:
+    return question.about.question.position if question.about else None
 
 
 def student_view(db: Session, session: ExamSession) -> StudentViva:
@@ -142,6 +154,7 @@ def student_view(db: Session, session: ExamSession) -> StudentViva:
         questions=[
             StudentQuestion(
                 id=question.id,
+                about=about(question),
                 kind=question.kind,
                 question=question.question,
                 input=question.input,
@@ -289,12 +302,14 @@ def change(
     new: float | None,
     reason: str,
     question: VivaQuestion | None = None,
+    answer: Answer | None = None,
 ) -> None:
     db.add(
         ScoreChange(
             session_id=session.id,
             what=what,
             question_id=question.id if question else None,
+            answer_id=answer.id if answer else None,
             old=old,
             new=new,
             reason=reason,
@@ -304,6 +319,7 @@ def change(
 
 
 def review(db: Session, session: ExamSession) -> Review:
+    positions = {answer.id: answer.question.position for answer in session.answers}
     changes = db.execute(
         select(ScoreChange, User.name)
         .outerjoin(User, User.id == ScoreChange.changed_by)
@@ -315,13 +331,19 @@ def review(db: Session, session: ExamSession) -> Review:
         state=session.state,
         ready_at=session.viva_ready_at,
         finished_at=session.viva_finished_at,
-        questions=[ReviewQuestion.model_validate(question) for question in session.viva],
+        questions=[
+            ReviewQuestion(
+                **{name: getattr(question, name) for name in REVIEW_FIELDS},
+                about=about(question),
+            )
+            for question in session.viva
+        ],
         marks=marks_out(session),
-        test_override=session.test_override,
         changes=[
             ChangeOut(
                 what=item.what,
                 question_id=item.question_id,
+                position=positions.get(item.answer_id),
                 old=item.old,
                 new=item.new,
                 reason=item.reason,
@@ -375,17 +397,22 @@ def score_answer(
 def set_test_marks(
     exam_id: int, session_id: int, body: TestsIn, teacher: Teacher, db: Db
 ) -> Review:
-    """Replaces the sandbox's hidden-test marks, for example after reading the code."""
+    """Replaces the sandbox's hidden-test marks for one answer, for example after reading the
+    code."""
     session = teachers_session(db, exam_id, session_id)
     not_signed_off(session)
-    if body.marks is not None and not 0 <= body.marks <= session.exam.test_marks:
+    answer = next((a for a in session.answers if a.id == body.answer_id), None)
+    if answer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This student has no such answer.")
+    out_of = answer.question.marks
+    if body.marks is not None and not 0 <= body.marks <= out_of:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"Test marks go from 0 to {session.exam.test_marks}.",
+            f"Test marks for {answer.question.label} go from 0 to {out_of}.",
         )
-    old = viva.marks(session).tests
-    session.test_override = None if body.marks is None else round(body.marks, 2)
-    change(db, session, teacher, "tests", old, viva.marks(session).tests, body.reason)
+    old = viva.test_marks(answer)
+    answer.test_override = None if body.marks is None else round(body.marks, 2)
+    change(db, session, teacher, "tests", old, viva.test_marks(answer), body.reason, None, answer)
     db.commit()
     return review(db, session)
 
