@@ -15,7 +15,7 @@ other problems, exams and students stay as they are. Run `remove` before loading
 import argparse
 import sys
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import exams, grading
@@ -25,8 +25,6 @@ from app.models import (
     Exam,
     ExamQuestion,
     ExamSession,
-    Job,
-    JobKind,
     Problem,
     Role,
     SubmissionKind,
@@ -99,9 +97,8 @@ def check(db: Session, problem: Problem, sandbox: SandboxClient) -> None:
             SubmissionKind.solution_check,
             variant.solution_language,
             variant.solution,
+            queue=False,  # graded here, so the worker must not grade it too
         )
-        # Graded here, so the worker must not grade it too
-        db.execute(delete(Job).where(Job.kind == JobKind.grade, Job.subject_id == run.id))
         db.commit()
         grading.grade(db, run.id, sandbox)
         db.refresh(run)
