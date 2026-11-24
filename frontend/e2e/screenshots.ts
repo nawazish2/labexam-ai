@@ -100,9 +100,9 @@ async function desktopShot(page: Page, name: string, ready?: () => Promise<unkno
 }
 
 async function publicScreens(browser: Browser) {
-  const desktop = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  const desktop = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true })).newPage()
   const phone = await (
-    await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+    await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true })
   ).newPage()
   const pair = { desktop, phone }
   await shot(pair, '01-landing', '/')
