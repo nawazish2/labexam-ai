@@ -1,0 +1,282 @@
+% Literature survey for LabExam AI (issue #31, docs/plan.md "Docs and the final report").
+% 25 papers, each checked against the publisher's page, ACL Anthology, PMLR, arXiv or the
+% authors' own institution page in Nov 2026. Where a field couldn't be checked (a DOI or page
+% range), it is left out rather than guessed. Notes on what each paper is used for are in
+% docs/literature-survey.md.
+
+% ---------------------------------------------------------------------------------------
+% 1. Automated assessment of programming work
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{ihantola2010review,
+  author    = {Ihantola, Petri and Ahoniemi, Tuukka and Karavirta, Ville and Sepp{\"a}l{\"a}, Otto},
+  title     = {Review of Recent Systems for Automatic Assessment of Programming Assignments},
+  booktitle = {Proceedings of the 10th Koli Calling International Conference on Computing Education Research (Koli Calling '10)},
+  year      = {2010},
+  pages     = {86--93},
+  publisher = {ACM},
+  doi       = {10.1145/1930464.1930480}
+}
+
+@article{paiva2022automated,
+  author    = {Paiva, Jos{\'e} Carlos and Leal, Jos{\'e} Paulo and Figueira, {\'A}lvaro},
+  title     = {Automated Assessment in Computer Science Education: A State-of-the-Art Review},
+  journal   = {ACM Transactions on Computing Education},
+  year      = {2022},
+  volume    = {22},
+  number    = {3},
+  pages     = {1--40},
+  publisher = {ACM},
+  doi       = {10.1145/3513140}
+}
+
+% ---------------------------------------------------------------------------------------
+% 2. Asking students about their own code (the viva)
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{ohmann2019oral,
+  author    = {Ohmann, Peter},
+  title     = {An Assessment of Oral Exams in Introductory {CS}},
+  booktitle = {Proceedings of the 50th ACM Technical Symposium on Computer Science Education (SIGCSE 2019)},
+  year      = {2019},
+  pages     = {613--619},
+  publisher = {ACM}
+}
+
+@inproceedings{lehtinen2021ask,
+  author    = {Lehtinen, Teemu and Santos, Andr{\'e} L. and Sorva, Juha},
+  title     = {Let's Ask Students About Their Programs, Automatically},
+  booktitle = {2021 IEEE/ACM 29th International Conference on Program Comprehension (ICPC)},
+  year      = {2021},
+  pages     = {467--475},
+  publisher = {IEEE},
+  doi       = {10.1109/ICPC52881.2021.00054}
+}
+
+@inproceedings{lehtinen2021struggle,
+  author    = {Lehtinen, Teemu and Lukkarinen, Aleksi and Haaranen, Lassi},
+  title     = {Students Struggle to Explain Their Own Program Code},
+  booktitle = {Proceedings of the 26th ACM Conference on Innovation and Technology in Computer Science Education (ITiCSE 2021)},
+  year      = {2021},
+  publisher = {ACM},
+  doi       = {10.1145/3430665.3456322},
+  eprint    = {2104.06710},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------------------------------
+% 3. Generative AI and programming education
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{finnieansley2022robots,
+  author    = {Finnie-Ansley, James and Denny, Paul and Becker, Brett A. and Luxton-Reilly, Andrew and Prather, James},
+  title     = {The Robots Are Coming: Exploring the Implications of {OpenAI Codex} on Introductory Programming},
+  booktitle = {Proceedings of the 24th Australasian Computing Education Conference (ACE '22)},
+  year      = {2022},
+  pages     = {10--19},
+  publisher = {ACM}
+}
+
+@inproceedings{becker2023programming,
+  author    = {Becker, Brett A. and Denny, Paul and Finnie-Ansley, James and Luxton-Reilly, Andrew and Prather, James and Santos, Eddie Antonio},
+  title     = {Programming Is Hard -- Or at Least It Used to Be: Educational Opportunities and Challenges of {AI} Code Generation},
+  booktitle = {Proceedings of the 54th ACM Technical Symposium on Computer Science Education (SIGCSE 2023)},
+  year      = {2023},
+  publisher = {ACM},
+  doi       = {10.1145/3545945.3569759},
+  eprint    = {2212.01020},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{prather2023robots,
+  author    = {Prather, James and Denny, Paul and Leinonen, Juho and Becker, Brett A. and Albluwi, Ibrahim and Craig, Michelle and Keuning, Hieke and Kiesler, Natalie and Kohn, Tobias and Luxton-Reilly, Andrew and MacNeil, Stephen and Petersen, Andrew and Pettit, Raymond and Reeves, Brent N. and Savelka, Jaromir},
+  title     = {The Robots Are Here: Navigating the Generative {AI} Revolution in Computing Education},
+  booktitle = {Proceedings of the 2023 Working Group Reports on Innovation and Technology in Computer Science Education (ITiCSE-WGR '23)},
+  year      = {2023},
+  publisher = {ACM},
+  doi       = {10.1145/3623762.3633499},
+  eprint    = {2310.00658},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{sarsa2022automatic,
+  author    = {Sarsa, Sami and Denny, Paul and Hellas, Arto and Leinonen, Juho},
+  title     = {Automatic Generation of Programming Exercises and Code Explanations Using Large Language Models},
+  booktitle = {Proceedings of the 2022 ACM Conference on International Computing Education Research (ICER '22)},
+  year      = {2022},
+  publisher = {ACM},
+  doi       = {10.1145/3501385.3543957},
+  eprint    = {2206.11861},
+  archivePrefix = {arXiv}
+}
+
+@article{nigam2021proctoring,
+  author    = {Nigam, A. and Pasricha, R. and Singh, T. and others},
+  title     = {A Systematic Review on {AI}-based Proctoring Systems: Past, Present and Future},
+  journal   = {Education and Information Technologies},
+  year      = {2021},
+  volume    = {26},
+  pages     = {6421--6445},
+  publisher = {Springer},
+  doi       = {10.1007/s10639-021-10597-x}
+}
+
+% ---------------------------------------------------------------------------------------
+% 4. Copy (plagiarism) detection between students
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{schleimer2003winnowing,
+  author    = {Schleimer, Saul and Wilkerson, Daniel S. and Aiken, Alex},
+  title     = {Winnowing: Local Algorithms for Document Fingerprinting},
+  booktitle = {Proceedings of the 2003 ACM SIGMOD International Conference on Management of Data},
+  year      = {2003},
+  pages     = {76--85},
+  publisher = {ACM},
+  doi       = {10.1145/872757.872770}
+}
+
+@article{prechelt2002jplag,
+  author    = {Prechelt, Lutz and Malpohl, Guido and Philippsen, Michael},
+  title     = {Finding Plagiarisms among a Set of Programs with {JPlag}},
+  journal   = {Journal of Universal Computer Science},
+  year      = {2002},
+  volume    = {8},
+  number    = {11},
+  pages     = {1016--1038},
+  doi       = {10.3217/jucs-008-11-1016}
+}
+
+@inproceedings{saglam2024obfuscated,
+  author    = {Sa{\u{g}}lam, Timur and Hahner, Sebastian and Schmid, Larissa and Burger, Erik},
+  title     = {Automated Detection of {AI}-Obfuscated Plagiarism in Modeling Assignments},
+  booktitle = {Proceedings of the 46th International Conference on Software Engineering: Software Engineering Education and Training (ICSE-SEET '24)},
+  year      = {2024},
+  publisher = {ACM},
+  doi       = {10.1145/3639474.3640084}
+}
+
+% ---------------------------------------------------------------------------------------
+% 5. Detecting AI-written code
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{pan2024assessing,
+  author    = {Pan, Wei Hung and Chok, Ming Jie and Wong, Jonathan Leong Shan and Shin, Yung Xin and Poon, Yeong Shian and Yang, Zhou and Chong, Chun Yong and Lo, David and Lim, Mei Kuan},
+  title     = {Assessing {AI} Detectors in Identifying {AI}-Generated Code: Implications for Education},
+  booktitle = {Proceedings of the 46th International Conference on Software Engineering: Software Engineering Education and Training (ICSE-SEET '24)},
+  year      = {2024},
+  eprint    = {2401.03676},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{hoq2024detecting,
+  author    = {Hoq, Muntasir and Shi, Yang and Leinonen, Juho and Babalola, Damilola and Lynch, Collin and Price, Thomas W. and Akram, Bita},
+  title     = {Detecting {ChatGPT}-Generated Code Submissions in a {CS1} Course Using Machine Learning Models},
+  booktitle = {Proceedings of the 55th ACM Technical Symposium on Computer Science Education (SIGCSE 2024)},
+  year      = {2024},
+  publisher = {ACM},
+  doi       = {10.1145/3626252.3630826}
+}
+
+@inproceedings{orel2025codet,
+  author    = {Orel, Daniil and Azizov, Dilshod and Nakov, Preslav},
+  title     = {{CoDet-M4}: Detecting Machine-Generated Code in Multi-Lingual, Multi-Generator and Multi-Domain Settings},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2025},
+  year      = {2025},
+  pages     = {10570--10593},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2025.findings-acl.550}
+}
+
+@inproceedings{orel2026semeval,
+  author    = {Orel, Daniil and Azizov, Dilshod and Paul, Indraneil and Wang, Yuxia and Gurevych, Iryna and Nakov, Preslav},
+  title     = {{SemEval-2026} Task 13: Detecting Machine-Generated Code with Multiple Programming Languages, Generators, and Application Scenarios},
+  booktitle = {Proceedings of the 20th International Workshop on Semantic Evaluation (SemEval-2026)},
+  year      = {2026},
+  pages     = {3640--3658},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2026.semeval-1.445}
+}
+
+@misc{demirok2024aigcodeset,
+  author        = {Demirok, Basak and Kutlu, Mucahid},
+  title         = {{AIGCodeSet}: A New Annotated Dataset for {AI} Generated Code Detection},
+  year          = {2024},
+  eprint        = {2412.16594},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE}
+}
+
+% ---------------------------------------------------------------------------------------
+% 6. Models and data the system is built on
+% ---------------------------------------------------------------------------------------
+
+@inproceedings{guo2022unixcoder,
+  author    = {Guo, Daya and Lu, Shuai and Duan, Nan and Wang, Yanlin and Zhou, Ming and Yin, Jian},
+  title     = {{UniXcoder}: Unified Cross-Modal Pre-training for Code Representation},
+  booktitle = {Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  year      = {2022},
+  pages     = {7212--7225},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2022.acl-long.499}
+}
+
+@inproceedings{warner2025modernbert,
+  author    = {Warner, Benjamin and Chaffin, Antoine and Clavi{\'e}, Benjamin and Weller, Orion and Hallstr{\"o}m, Oskar and Taghadouini, Said and Gallagher, Alexis and Biswas, Raja and Ladhak, Faisal and Aarsen, Tom and Adams, Griffin Thomas and Howard, Jeremy and Poli, Iacopo},
+  title     = {Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder for Fast, Memory Efficient, and Long Context Finetuning and Inference},
+  booktitle = {Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  year      = {2025},
+  pages     = {2526--2547},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2025.acl-long.127}
+}
+
+@misc{hui2024qwen25coder,
+  author        = {Hui, Binyuan and Yang, Jian and Cui, Zeyu and Yang, Jiaxi and Liu, Dayiheng and Zhang, Lei and Liu, Tianyu and Zhang, Jiajun and Yu, Bowen and Lu, Keming and Dang, Kai and Fan, Yang and Zhang, Yichang and Yang, An and Men, Rui and Huang, Fei and Zheng, Bo and Miao, Yibo and Quan, Shanghaoran and Feng, Yunlong and Ren, Xingzhang and Ren, Xuancheng and Zhou, Jingren and Lin, Junyang},
+  title         = {{Qwen2.5-Coder} Technical Report},
+  year          = {2024},
+  eprint        = {2409.12186},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL}
+}
+
+@inproceedings{radford2023whisper,
+  author    = {Radford, Alec and Kim, Jong Wook and Xu, Tao and Brockman, Greg and McLeavey, Christine and Sutskever, Ilya},
+  title     = {Robust Speech Recognition via Large-Scale Weak Supervision},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {202},
+  year      = {2023},
+  pages     = {28492--28518},
+  publisher = {PMLR}
+}
+
+@inproceedings{guo2017calibration,
+  author    = {Guo, Chuan and Pleiss, Geoff and Sun, Yu and Weinberger, Kilian Q.},
+  title     = {On Calibration of Modern Neural Networks},
+  booktitle = {Proceedings of the 34th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {70},
+  year      = {2017},
+  pages     = {1321--1330},
+  publisher = {PMLR}
+}
+
+@inproceedings{mou2016tbcnn,
+  author    = {Mou, Lili and Li, Ge and Zhang, Lu and Wang, Tao and Jin, Zhi},
+  title     = {Convolutional Neural Networks over Tree Structures for Programming Language Processing},
+  booktitle = {Proceedings of the Thirtieth AAAI Conference on Artificial Intelligence},
+  volume    = {30},
+  number    = {1},
+  year      = {2016},
+  publisher = {AAAI Press},
+  doi       = {10.1609/aaai.v30i1.10139}
+}
+
+@inproceedings{puri2021codenet,
+  author    = {Puri, Ruchir and Kung, David S. and Janssen, Geert and Zhang, Wei and Domeniconi, Giacomo and Zolotov, Vladimir and Dolby, Julian and Chen, Jie and Choudhury, Mihir and Decker, Lindsey and Thost, Veronika and Buratti, Luca and Pujar, Saurabh and Ramji, Shyam and Finkler, Ulrich and Malaika, Susan and Reiss, Frederick},
+  title     = {{CodeNet}: A Large-Scale {AI} for Code Dataset for Learning a Diversity of Coding Tasks},
+  booktitle = {Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks},
+  year      = {2021},
+  eprint    = {2105.12655},
+  archivePrefix = {arXiv}
+}

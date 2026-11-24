@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "bun test ./tests",
     "e2e": "bun e2e/exam.ts",
+    "screenshots": "bun e2e/screenshots.ts",
     "preview": "vite preview"
   },
   "dependencies": {
