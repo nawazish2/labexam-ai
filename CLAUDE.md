@@ -67,19 +67,20 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 - SQL and code questions can mix in one exam (SQL questions are answered in SQL only). Student marks return 409 until the teacher signs off.
 - UI: a light Apple/Stripe look with one token set, no dark mode. Teacher nav has 4 items; page states match the backend enums.
 
-## Timeline and open work (as of 7 Nov 2026)
+## Timeline and open work (as of 24 Nov 2026)
 
-- **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
-- **Detector (final retrain, Nov 2026):** run 1 showed GPT-4o leaking into training and 76% false flags on POJ-104 student code. The fix: GPT-4o hold-out regex, threshold calibrated on half of POJ-104, UniXcoder + ModernBERT only (Qwen dropped for GPU time). Steps: docs/detector-kaggle-guide.md "Running it again". Submission is **3 Dec 2026**.
-- **#26**: Nawazish runs the fallback drills on the Mac with real Ollama and Whisper before 10 Nov (`docker compose --profile drills run --rm drills`).
-- **#28**: backup demo video, next to build.
-- Report issues: #29 results, #30 screenshots, #31 report, #32 review and rehearsal.
+- **Submission 3 Dec 2026.** The app is feature-complete (several questions per exam, PR #75; demo polish, PR #76). Keep 28 Nov to 2 Dec for the report, video and rehearsal.
+- **Detector done** (PR #71): UniXcoder ships (test F1 0.90, 2.5% false flags on POJ-104 student code, GPT-4o held out). Qwen + LoRA was dropped for GPU time; say so in the report. No more retraining.
+- **Demo:** `python -m app.demo prepare` leaves a finished DSA exam with a planted copy; the timed script is docs/demo.md.
+- **Nawazish, on the Mac:** one real spoken viva answer; ~15 hand-scored viva answers to compare with Qwen's; fallback drills (#26); merge PR #74 and run `sh scripts/test-round.sh` as the controlled evaluation (#27, #17); backup video (#28).
+- **Online deploy** (PR #73) waits on a free Oracle server; optional, since the demo runs on the Mac.
+- Report issues: #29 results, #30 screenshots, #31 report (needs a literature survey of 15 to 20 papers), #32 review and rehearsal.
 
 ## Holds: don't start these unless asked
 
 - The Python ML question pack (beyond the merged ML libraries in the sandbox): Nawazish said "stop it".
 - New subjects (COA, EC) are future scope only.
-- There is no lab pilot with faculty or classmates; it isn't possible. Call the 11 Nov trial a "controlled evaluation".
+- There is no lab pilot with faculty or classmates; it isn't possible. Call the test rounds a "controlled evaluation".
 
 ## Report rules
 
