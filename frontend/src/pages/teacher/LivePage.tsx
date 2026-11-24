@@ -27,6 +27,7 @@ import { useExamContext } from '@/lib/examContext'
 import { clockTime, countdown, marks } from '@/lib/format'
 import { useSecondsLeft } from '@/lib/student'
 import {
+  aisleAfter,
   answersAre,
   bySeat,
   COPY_HINT,
@@ -34,6 +35,7 @@ import {
   needsWhat,
   paperText,
   percent,
+  rowLetter,
   type Seat,
   seatLook,
   testsPassed,
@@ -82,6 +84,7 @@ export function LivePage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
+  const [view, setView] = useState<'list' | 'room'>('room')
 
   const seats = [...exam.sessions].sort(bySeat)
   const needle = search.trim().toLowerCase()
@@ -158,6 +161,10 @@ export function LivePage() {
               <h2 id="register-h" className="m-0 text-[26px] font-semibold">
                 Register
               </h2>
+              <ChipGroup label="View">
+                <Chip label="List" selected={view === 'list'} onClick={() => setView('list')} />
+                <Chip label="Room" selected={view === 'room'} onClick={() => setView('room')} />
+              </ChipGroup>
               <ChipGroup label="Show students">
                 {FILTERS.map((f) => (
                   <Chip key={f.key} label={f.label} count={count(f.key)} selected={filter === f.key} onClick={() => pick(f.key)} />
@@ -178,7 +185,9 @@ export function LivePage() {
               />
             </div>
 
-            {shown.length === 0 ? (
+            {view === 'room' ? (
+              <Room seats={seats} shown={new Set(shown.map((seat) => seat.id))} />
+            ) : shown.length === 0 ? (
               <StatePanel
                 kind="empty"
                 title={needle ? `No students match “${search.trim()}”.` : 'No students here.'}
@@ -312,6 +321,77 @@ function Register({ seats }: { seats: Seat[] }) {
       )}
     </>
   )
+}
+
+/** Where each student sits, as the teacher sees the lab from the front: each seat says what the
+ * student is doing, and a seat outside the chosen filter or search fades. */
+function Room({ seats, shown }: { seats: Seat[]; shown: Set<number> }) {
+  const { exam } = useExamContext()
+  const at = new Map(seats.map((seat) => [`${seat.row}:${seat.col}`, seat]))
+  const aisle = aisleAfter(exam.cols)
+  const columns = [`repeat(${aisle}, minmax(92px, 1fr))`, aisle < exam.cols ? `20px repeat(${exam.cols - aisle}, minmax(92px, 1fr))` : ''].join(' ')
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="paper-cap m-0 border-b border-rule pb-2.5 text-center">Front · teacher’s desk</p>
+      <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label="Room">
+        <div className="grid gap-2" style={{ gridTemplateColumns: columns }}>
+          {Array.from({ length: exam.rows }, (_, row) =>
+            Array.from({ length: exam.cols }, (_, col) => {
+              const seat = at.get(`${row}:${col}`)
+              const label = `${rowLetter(row)}${col + 1}`
+              let cell: React.ReactNode
+              if (!seat) {
+                cell = (
+                  <span key={label} className="flex min-h-[68px] items-center justify-center border border-dashed border-rule font-mono text-[11px] text-faint">
+                    {label}
+                  </span>
+                )
+              } else {
+                const look = seatLook(seat)
+                const done = look === 'ready' || look === 'signed_off'
+                const absent = look === 'not_started'
+                cell = (
+                  <Link
+                    key={label}
+                    to={`${HOME.teacher}/exams/${exam.id}/results/${seat.id}`}
+                    title={`${label} · ${seat.name} · ${status(seat)}`}
+                    className={cn(
+                      'paper-focus relative flex min-h-[68px] flex-col justify-between px-2 py-1.5 leading-tight no-underline',
+                      absent ? 'border border-dashed border-rule text-muted' : 'border-[1.5px] border-ink text-ink',
+                      look === 'coding' && 'bg-sheet-input',
+                      (look === 'tests' || look === 'viva') && 'border-double border-[3px] bg-sheet',
+                      look === 'needs_you' && 'bg-sheet',
+                      done && 'bg-ink text-sheet',
+                      !shown.has(seat.id) && 'opacity-25',
+                    )}
+                  >
+                    <span className={cn('font-mono text-[11px]', done ? 'text-sheet/75' : 'text-muted')}>{label}</span>
+                    <span className="truncate text-[15px] font-medium">{shortName(seat.name)}</span>
+                    <span className={cn('truncate font-mono text-[11px]', look === 'needs_you' && 'font-semibold')}>{status(seat)}</span>
+                    {flagged(seat) && (
+                      <span className="red-pen absolute top-0.5 right-1.5 text-xl leading-none" aria-label="flagged">
+                        !
+                      </span>
+                    )}
+                  </Link>
+                )
+              }
+              return col === aisle && aisle < exam.cols ? [<span key={`${label}-aisle`} aria-hidden="true" />, cell] : cell
+            }),
+          )}
+        </div>
+      </div>
+      <p className="m-0 text-base text-muted">
+        Dashed: not here yet. Plain: writing. Double line: hidden tests or viva. Filled: done. Red pen: a hint worth a look. Select a seat to open the student.
+      </p>
+    </div>
+  )
+}
+
+/** "Rahul K." for Rahul Kumar: first names repeat in a class */
+function shortName(name: string): string {
+  const [first, ...rest] = name.trim().split(/\s+/)
+  return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first
 }
 
 /** Pastes and leaving the window in grey; a close copy match or the detector's flag in red pen. */

@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app import exams
 from app.api.exams import check_languages
-from app.models import Exam, Problem, Variant
+from app.models import Exam, Job, Problem, Variant
 from app.practicals import expected_output, make_problem, papers
 from app.practicals.__main__ import load_paper, remove
 from app.sandbox import Batch
@@ -78,6 +78,9 @@ def test_loading_a_paper_seats_everyone_on_different_versions(sqlite_db, teacher
     assert exam.test_marks == 30
     for question in exam.questions:
         assert len(exams.variant_pool(sqlite_db, question.problem)) == 5
+    # The solutions were graded here: a worker grading them at the same time could leave a
+    # version "checking" while the seats are handed out, and that version would go unused
+    assert sqlite_db.scalar(select(func.count()).select_from(Job)) == 0
     # Four students in one row: next to each other, each question's version differs
     seats = sorted(exam.sessions, key=lambda s: s.seat_col)
     for left, right in zip(seats, seats[1:], strict=False):

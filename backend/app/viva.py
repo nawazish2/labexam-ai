@@ -54,6 +54,8 @@ TIME_PER_QUESTION = timedelta(minutes=2)
 GRACE = timedelta(seconds=15)
 MAX_ANSWER = 4000
 FULL_SCORE = 2
+# What a sign-off says in the log when the teacher writes no remark of their own
+SIGNED_OFF = "Signed off"
 LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
 PREDICT_TEXT = "What exactly does your program print for this input?"
 # When the teacher wrote none for the problem

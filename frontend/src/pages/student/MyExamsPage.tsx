@@ -8,7 +8,7 @@ import { Button, Card, PageTitle, StatePanel } from '@/components/paper'
 import { StudentPage } from '@/components/student/Paper'
 import { useUser } from '@/lib/auth'
 import { dayMonth, firstName, greeting, longDate, marks } from '@/lib/format'
-import { inProgress, LANGUAGE_NAMES, type MyExam, useMyExam, useMyExams } from '@/lib/student'
+import { inProgress, type Language, LANGUAGE_NAMES, type MyExam, useMyExam, useMyExams } from '@/lib/student'
 
 const ARROW = (
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
@@ -103,13 +103,13 @@ function Today({ exam }: { exam: MyExam }) {
       : exam.state === 'coding'
         ? 'Your paper is open'
         : 'Your viva is next'
-  const languages = detail?.languages.map((l) => LANGUAGE_NAMES[l].split(' ')[0]).join(' or ')
+  const paper = detail && paperSummary(detail.answers)
 
   return (
     <Card aria-labelledby="today-h" className="flex flex-wrap items-center gap-x-10 gap-y-6 p-6 sm:p-8">
       <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
         <span className="paper-cap text-ink">
-          Today{exam.started_at ? ` · started ${dayMonth(exam.started_at)}` : ''}
+          {waiting ? 'Next up' : `Today${exam.started_at ? ` · started ${dayMonth(exam.started_at)}` : ''}`}
         </span>
         <h2 id="today-h" className="m-0 text-[30px] leading-[1.12] font-medium tracking-[-0.02em] text-balance sm:text-[36px]">
           {exam.title}
@@ -117,7 +117,7 @@ function Today({ exam }: { exam: MyExam }) {
         <div className="flex flex-wrap gap-x-7 gap-y-1.5 text-lg text-ink-2">
           <span>Seat {exam.seat}</span>
           {detail && <span>{detail.duration_minutes} minutes</span>}
-          {languages && <span>Code question · {languages}</span>}
+          {paper && <span>{paper}</span>}
           {detail && detail.viva_marks > 0 && <span>Spoken viva after hand-in</span>}
         </div>
       </div>
@@ -131,6 +131,19 @@ function Today({ exam }: { exam: MyExam }) {
       </div>
     </Card>
   )
+}
+
+/** "Code question · C++ or Python", or for a longer paper "3 questions · SQL, then C++ or Python" */
+function paperSummary(answers: { languages: Language[] }[]): string {
+  const names = (languages: Language[]) => languages.map((l) => LANGUAGE_NAMES[l].split(' ')[0]).join(' or ')
+  if (answers.length === 1) {
+    const [only] = answers
+    return only.languages.includes('sql') ? 'SQL question' : `Code question · ${names(only.languages)}`
+  }
+  const sql = answers.filter((a) => a.languages.includes('sql')).length
+  const code = answers.find((a) => !a.languages.includes('sql'))
+  const kinds = [sql > 0 && 'SQL', code && names(code.languages)].filter(Boolean).join(' and ')
+  return `${answers.length} questions · ${kinds}`
 }
 
 function openStatus(exam: MyExam): string {

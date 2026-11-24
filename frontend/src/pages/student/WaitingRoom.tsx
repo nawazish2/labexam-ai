@@ -10,7 +10,7 @@ import { canRecord } from '@/lib/recorder'
 import { LANGUAGE_NAMES, type StudentExam } from '@/lib/student'
 
 const RULES = [
-  'Your question is your own variant. The students next to you have different ones.',
+  'Every question is your own version. The students next to you have different ones.',
   'You can run the sample tests as often as you like. Hidden tests run after you hand in.',
   'Leaving this window and pasting are noted for your teacher as hints. They never cut marks by themselves.',
   'After you hand in, a short spoken viva asks about your code.',
@@ -39,6 +39,9 @@ export function WaitingRoom({ exam, connected }: { exam: StudentExam; connected:
           </div>
           <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2 text-[19px]">
             <Fact label="Seat" value={exam.seat} />
+            {exam.answers.length > 1 && (
+              <Fact label="Questions" value={`${exam.answers.length} · ${exam.test_marks + exam.viva_marks} marks`} />
+            )}
             <Fact label="Time" value={`${exam.duration_minutes} minutes once it starts`} />
             <Fact label="Languages" value={languages} />
           </dl>

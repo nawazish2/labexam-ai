@@ -103,9 +103,12 @@ def submit(
     kind: SubmissionKind,
     language: str,
     source: str,
+    *,
+    queue: bool = True,
 ) -> Submission:
     """Saves a submission and queues it for grading when the caller commits. `user` is None
-    for checks the system runs by itself."""
+    for checks the system runs by itself. With `queue=False` nothing is queued: the caller
+    grades it straight away, and the worker must not grade it at the same time."""
     submission = Submission(
         variant=variant,
         user_id=user.id if user else None,
@@ -115,7 +118,8 @@ def submit(
     )
     db.add(submission)
     db.flush()
-    jobs.enqueue(db, JobKind.grade, submission.id)
+    if queue:
+        jobs.enqueue(db, JobKind.grade, submission.id)
     return submission
 
 

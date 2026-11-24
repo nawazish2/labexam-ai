@@ -24,8 +24,6 @@ from app.models import (
     Exam,
     ExamQuestion,
     ExamSession,
-    Job,
-    JobKind,
     Problem,
     Role,
     SubmissionKind,
@@ -108,10 +106,14 @@ def check_solutions(db: Session, problem: Problem, sandbox: SandboxClient) -> No
     start at once."""
     for variant in problem.variants:
         check = grading.submit(
-            db, variant, None, SubmissionKind.solution_check, "python", variant.solution
+            db,
+            variant,
+            None,
+            SubmissionKind.solution_check,
+            "python",
+            variant.solution,
+            queue=False,  # graded here: two runs at once doubled its results
         )
-        # Graded here, so the worker must not grade it too: two runs at once doubled its results
-        db.execute(delete(Job).where(Job.kind == JobKind.grade, Job.subject_id == check.id))
         db.commit()
         grading.grade(db, check.id, sandbox)
         if grading.check_state(check) != "passed":
