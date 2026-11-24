@@ -134,7 +134,10 @@ test('My exams links every unfinished exam and keeps the released marks link', a
   const exams = [exam(1, 'coding'), exam(2, 'coding'), exam(3, 'viva'), exam(4, 'not_started', 'draft'), exam(5, 'finalised', 'ended'), exam(6, 'not_started', 'ended')]
   client.setQueryData(['me'], { id: 7, name: 'Student', role: 'student' })
   client.setQueryData(['student', 'exams'], exams)
-  client.setQueryData(['student', 'exams', 1], { languages: ['python'], test_marks: 10, viva_marks: 0, duration_minutes: 60 })
+  client.setQueryData(['student', 'exams', 1], {
+    languages: ['python', 'sql'], test_marks: 30, viva_marks: 0, duration_minutes: 60,
+    answers: [{ languages: ['sql'] }, { languages: ['sql'] }, { languages: ['python'] }],
+  })
   await act(async () => root.render(
     <QueryClientProvider client={client}><MemoryRouter><MyExamsPage /></MemoryRouter></QueryClientProvider>,
   ))
@@ -142,4 +145,6 @@ test('My exams links every unfinished exam and keeps the released marks link', a
   for (const id of [1, 2, 3, 4]) expect(links).toContain(`/student/exams/${id}`)
   expect(links).toContain('/student/marks/5')
   expect(links).not.toContain('/student/exams/6')
+  // A three-question paper reads as one, with what each part is answered in
+  expect(container.textContent).toContain('3 questions · SQL and Python')
 })

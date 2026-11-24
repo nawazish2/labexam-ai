@@ -200,6 +200,8 @@ class MyMarksOut(BaseModel):
     started_at: datetime | None
     finalised_at: datetime
     signed_off_by: str | None
+    # What the teacher wrote when confirming the mark, if anything
+    remark: str | None
     total: float
     out_of: int
     tests: TestMarksOut
@@ -484,13 +486,14 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
         raise HTTPException(status.HTTP_409_CONFLICT, "Your marks aren't signed off yet.")
     exam = session.exam
     marks = viva.marks(session)
-    signed_off_by = db.scalar(
-        select(User.name)
+    sign_off = db.execute(
+        select(User.name, ScoreChange.reason)
         .join(ScoreChange, ScoreChange.changed_by == User.id)
         .where(ScoreChange.session_id == session.id, ScoreChange.what == "final")
         .order_by(ScoreChange.id.desc())
         .limit(1)
-    )
+    ).first()
+    signed_off_by, remark = sign_off if sign_off else (None, None)
 
     def question_marks(answer: Answer) -> QuestionMarksOut:
         graded = answer.submission
@@ -519,6 +522,7 @@ def read_my_marks(exam_id: int, student: Student, db: Db) -> MyMarksOut:
         started_at=exam.started_at,
         finalised_at=session.finalised_at,
         signed_off_by=signed_off_by,
+        remark=None if remark in (None, viva.SIGNED_OFF) else remark,
         total=session.final_marks,
         out_of=marks.out_of,
         tests=TestMarksOut(

@@ -196,11 +196,13 @@ def test_the_student_sees_marks_and_feedback_only_once_signed_off(
     early = simran.get(f"{exam_path}/marks")
     assert (early.status_code, early.json()["detail"]) == (409, "Your marks aren't signed off yet.")
 
-    as_teacher.post(f"{review_path(live, scored)}/finalise", json={"reason": "Checked"})
+    as_teacher.post(f"{review_path(live, scored)}/finalise", json={"reason": "Good viva."})
     response = simran.get(f"{exam_path}/marks")
 
     body = response.json()
     assert (body["total"], body["out_of"], body["signed_off_by"]) == (18.33, 20, "A. Sharma")
+    # The teacher's remark on signing off reaches the student
+    assert body["remark"] == "Good viva."
     [question] = body["tests"]["questions"]
     assert (body["tests"]["marks"], body["tests"]["out_of"]) == (10, 10)
     assert question == {
@@ -227,6 +229,11 @@ def test_the_student_sees_marks_and_feedback_only_once_signed_off(
     assert (listed["final_marks"], listed["out_of"]) == (18.33, 20)
     [summary] = as_teacher.get("/api/exams").json()
     assert (summary["states"]["finalised"], summary["average"]) == (1, 18.33)
+
+
+def test_a_plain_sign_off_has_no_remark(as_teacher, simran, exam_path, live, scored):
+    as_teacher.post(f"{review_path(live, scored)}/finalise")
+    assert simran.get(f"{exam_path}/marks").json()["remark"] is None
 
 
 def test_marks_are_only_ever_your_own(sign_in, students, exam_path, scored):

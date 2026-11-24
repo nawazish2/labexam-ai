@@ -131,7 +131,8 @@ class TestsIn(BaseModel):
 
 
 class SignOffIn(BaseModel):
-    reason: Reason = "Signed off"
+    # Shown to the student as the teacher's remark, unless left as the default
+    reason: Reason = viva.SIGNED_OFF
 
 
 def about(question: VivaQuestion) -> int | None:

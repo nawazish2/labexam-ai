@@ -581,7 +581,7 @@ function MarksCard({ seat, review }: { seat: Seat; review: Review }) {
         open={dialog === 'sign'}
         onClose={close}
         title={`Confirm ${seat.name}’s mark?`}
-        description="The mark becomes final, and the student sees it with the viva feedback."
+        description="The mark becomes final, and the student sees it with the viva feedback and your remark."
         confirm={`Confirm ${num(m.total)} / ${m.out_of}`}
         optional
         pending={actions.signOff.isPending}

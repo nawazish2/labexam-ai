@@ -211,6 +211,7 @@ export interface MyMarks {
   started_at: string | null
   finalised_at: string
   signed_off_by: string | null
+  remark: string | null
   total: number
   out_of: number
   tests: {

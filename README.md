@@ -99,6 +99,7 @@ Same commands on both laptops, from the repo folder:
 | A whole exam in a real browser: sign in, code, hand in, viva, sign-off, marks (needs the demo accounts; run on your laptop with [Bun](https://bun.sh)) | `cd frontend && bun install && bunx --bun playwright install chromium`, then `bun run e2e` |
 | Check variant generation end to end (needs Ollama; a few minutes) | `docker compose exec api python -m app.variant_check` |
 | Load the five ready-made practical papers (DSA, OOP, DBMS, CN, SE; 3 questions × 5 versions each, every student seated, not started) | `docker compose exec api python -m app.practicals load` (`--only dbms,cn`, `--no-seats`; `remove` takes them away) |
+| Get the laptop ready for a demo: a finished DSA exam with a copy case, waiting to be marked (needs the DSA paper above; script in [docs/demo.md](docs/demo.md)) | `docker compose exec api python -m app.demo prepare` (`remove` takes it away) |
 | Add students | From a CSV file with the teacher API, `POST /api/students/import` (try it at http://localhost:8000/docs) |
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |

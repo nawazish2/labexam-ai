@@ -10,7 +10,6 @@ import { HOME } from '@/lib/auth'
 import {
   inPool,
   MAX_VIVA_INPUTS,
-  POOL_TARGET,
   type Problem,
   SOLUTION_LANGUAGES,
   type SolutionRun,
@@ -70,7 +69,7 @@ export function ProblemHeader({
               cn('paper-focus', tab, isActive ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink')
             }
           >
-            Variants · {pool} of {POOL_TARGET}
+            Variants · {pool}
           </NavLink>
         ) : (
           <span aria-disabled="true" title="Save the problem first" className={cn(tab, 'border-transparent text-faint')}>

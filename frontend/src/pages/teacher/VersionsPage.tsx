@@ -14,6 +14,7 @@ import { HOME } from '@/lib/auth'
 import {
   type Generation,
   inPool,
+  POOL_MIN,
   POOL_TARGET,
   type Problem,
   sizeChange,
@@ -27,8 +28,6 @@ import {
 import { LANGUAGE_NAMES } from '@/lib/student'
 import { cn } from '@/lib/utils'
 
-/** The fewest approved variants an exam should have, so neighbours never share one */
-const POOL_MIN = POOL_TARGET - 5
 
 export function VersionsPage() {
   const problemId = Number(useParams().problemId)
@@ -128,9 +127,7 @@ function Versions({ problem }: { problem: Problem }) {
               <span className="paper-cap">Approved and passing</span>
               <span className="flex items-baseline gap-2">
                 <span className="paper-num text-[54px] leading-none">{pool}</span>
-                <span className="text-xl text-muted">
-                  / {POOL_MIN}–{POOL_TARGET}
-                </span>
+                <span className="text-xl text-muted">{pool < POOL_MIN ? `of ${POOL_MIN} needed` : 'ready'}</span>
               </span>
             </div>
             <div className="flex flex-col gap-3 px-5 py-4">
