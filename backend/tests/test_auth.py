@@ -149,11 +149,21 @@ def test_me_without_a_session_is_401(client, people):
     assert response.json() == {"detail": "Please sign in."}
 
 
-def test_sign_out_ends_the_session(client, people):
+def test_sign_out_ends_the_session_and_invalidates_copied_token(client, people):
     login(client, "2323512")
+    copied_cookie = client.cookies.get(SESSION_COOKIE)
+    assert copied_cookie is not None
 
-    assert client.post("/api/auth/logout").status_code == 204
+    logout = client.post("/api/auth/logout", headers={"X-Forwarded-Proto": "https"})
+    assert logout.status_code == 204
+    assert "Secure" in logout.headers["set-cookie"]
     assert client.get("/api/auth/me").status_code == 401
+
+    # Replaying a copied cookie from a shared lab PC is refused
+    client.cookies.set(SESSION_COOKIE, copied_cookie)
+    assert client.get("/api/auth/me").status_code == 401
+    # Signing out without a cookie still succeeds
+    assert client.post("/api/auth/logout").status_code == 204
 
 
 def forged(user_id: int, secret: str, expires_in: timedelta = timedelta(hours=1)) -> str:

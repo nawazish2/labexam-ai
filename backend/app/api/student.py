@@ -9,7 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app import exams, grading, viva
@@ -34,6 +34,7 @@ from app.models import (
 router = APIRouter(prefix="/student/exams", tags=["student"])
 
 ExamStatus = Literal["draft", "live", "ended"]
+MAX_SESSION_EVENTS = 2000
 
 
 class SampleOut(BaseModel):
@@ -399,20 +400,35 @@ def save_code(exam_id: int, body: CodeIn, student: Student, db: Db) -> Saved:
 @router.post("/{exam_id}/events", status_code=status.HTTP_204_NO_CONTENT)
 def record_events(exam_id: int, body: EventsIn, student: Student, db: Db) -> Response:
     """What the exam page noticed since its last report. Only hints for the teacher."""
-    session = my_session(db, exam_id, student)
+    session = my_session(db, exam_id, student, lock=True)
     if session.state == SessionState.not_started:
         raise HTTPException(status.HTTP_409_CONFLICT, "Start the exam first.")
-    db.add_all(
-        IntegrityEvent(
-            session_id=session.id,
-            kind=event.kind,
-            chars=event.chars,
-            detail=event.detail,
-            happened_at=event.at,
+    if (
+        session.state in (SessionState.scored, SessionState.finalised)
+        or session.viva_finished_at is not None
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The exam is over.")
+    existing = (
+        db.scalar(
+            select(func.count())
+            .select_from(IntegrityEvent)
+            .where(IntegrityEvent.session_id == session.id)
         )
-        for event in body.events
+        or 0
     )
-    db.commit()
+    remaining = max(MAX_SESSION_EVENTS - existing, 0)
+    if remaining:
+        db.add_all(
+            IntegrityEvent(
+                session_id=session.id,
+                kind=event.kind,
+                chars=event.chars,
+                detail=event.detail,
+                happened_at=event.at,
+            )
+            for event in body.events[:remaining]
+        )
+        db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

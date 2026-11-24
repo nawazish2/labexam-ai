@@ -144,6 +144,17 @@ def test_jobs_left_running_by_a_restart_go_back_in_the_queue(sqlite_db):
     assert [job.attempts for job in sqlite_db.scalars(select(Job))] == [0, 0]
 
 
+def test_recover_never_produces_negative_attempts(sqlite_db):
+    job = jobs.enqueue(sqlite_db, JobKind.grade, 1)
+    job.status = JobStatus.running
+    job.attempts = 0
+    sqlite_db.commit()
+
+    assert jobs.recover(sqlite_db) == 1
+    sqlite_db.refresh(job)
+    assert (job.status, job.attempts) == (JobStatus.pending, 0)
+
+
 def test_each_lane_takes_only_its_own_jobs(sqlite_db):
     variant_job = jobs.enqueue(sqlite_db, JobKind.generate_variant, 1)
     grade_job = jobs.enqueue(sqlite_db, JobKind.grade, 1)

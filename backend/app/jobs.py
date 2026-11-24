@@ -92,7 +92,10 @@ def recover(db: Session) -> int:
         update(Job)
         .where(Job.status == JobStatus.running)
         # The interrupted try doesn't count: the job did nothing wrong
-        .values(status=JobStatus.pending, attempts=Job.attempts - 1)
+        .values(
+            status=JobStatus.pending,
+            attempts=case((Job.attempts > 0, Job.attempts - 1), else_=0),
+        )
     )
     db.commit()
     return result.rowcount
