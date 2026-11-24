@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
+from app.api.student import MAX_SESSION_EVENTS
 from app.exams import as_utc
 from app.grading import grade
 from app.models import (
@@ -151,6 +152,41 @@ def test_integrity_events_are_recorded(simran, sqlite_db, live):
     assert bad.status_code == 422
     stored = sqlite_db.scalars(select(IntegrityEvent).order_by(IntegrityEvent.id)).all()
     assert [(event.kind, event.chars) for event in stored] == [("focus_lost", None), ("paste", 312)]
+
+
+def test_integrity_events_stop_after_exam_ends_and_respect_session_cap(
+    simran, sqlite_db, students, live
+):
+    path = f"/api/student/exams/{live['id']}"
+    simran.post(f"{path}/start")
+    session = session_of(sqlite_db, students[0])
+    session.state = SessionState.viva
+    sqlite_db.commit()
+
+    # Events are still accepted while in an active viva
+    event = {"kind": "focus_lost", "at": "2026-11-11T10:10:00Z"}
+    assert simran.post(f"{path}/events", json={"events": [event]}).status_code == 204
+
+    # Capped per session
+    sqlite_db.add_all(
+        IntegrityEvent(
+            session_id=session.id,
+            kind="focus_lost",
+            happened_at=utcnow(),
+        )
+        for _ in range(MAX_SESSION_EVENTS - 2)
+    )
+    sqlite_db.commit()
+    assert simran.post(f"{path}/events", json={"events": [event, event, event]}).status_code == 204
+    total = sqlite_db.query(IntegrityEvent).filter_by(session_id=session.id).count()
+    assert total == MAX_SESSION_EVENTS
+
+    # Refused once the viva is finished / scored
+    session.viva_finished_at = utcnow()
+    sqlite_db.commit()
+    ended = simran.post(f"{path}/events", json={"events": [event]})
+    assert ended.status_code == 409
+    assert ended.json()["detail"] == "The exam is over."
 
 
 def test_practice_runs_use_the_sample_tests_only(sign_in, simran, sqlite_db, students, live):

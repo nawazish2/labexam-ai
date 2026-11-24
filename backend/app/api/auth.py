@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.auth import SESSION_COOKIE, CurrentUser, find_user
+from app.auth import SESSION_COOKIE, CurrentUser, find_user, user_for
 from app.config import get_settings
 from app.db import get_db
 from app.models import Role
@@ -108,8 +108,23 @@ def login(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response) -> None:
-    response.delete_cookie(SESSION_COOKIE, path="/api", httponly=True, samesite="lax")
+def logout(
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    user = user_for(db, request.cookies.get(SESSION_COOKIE))
+    if user is not None:
+        user.token_version += 1
+        db.commit()
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/api",
+        secure=scheme == "https",
+        httponly=True,
+        samesite="lax",
+    )
 
 
 @router.get("/me")
