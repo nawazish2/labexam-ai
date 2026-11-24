@@ -55,16 +55,24 @@ def existing(
 ) -> tuple[list[Exam], list[Problem]]:
     titles = [paper.title for paper in chosen_papers]
     problem_titles = [problem_title(p, q) for p in chosen_papers for q in p.questions]
-    return (
-        list(db.scalars(select(Exam).where(Exam.created_by == teacher.id, Exam.title.in_(titles)))),
-        list(
-            db.scalars(
-                select(Problem).where(
-                    Problem.created_by == teacher.id, Problem.title.in_(problem_titles)
-                )
+    problems = list(
+        db.scalars(
+            select(Problem).where(
+                Problem.created_by == teacher.id, Problem.title.in_(problem_titles)
             )
-        ),
+        )
     )
+    # The papers' exams, and any other exam set on their problems (such as app.demo's), which
+    # would otherwise keep the problems from being deleted
+    uses = select(ExamQuestion.exam_id).where(
+        ExamQuestion.problem_id.in_([problem.id for problem in problems])
+    )
+    exams = db.scalars(
+        select(Exam).where(
+            Exam.created_by == teacher.id, Exam.title.in_(titles) | Exam.id.in_(uses)
+        )
+    )
+    return list(exams), problems
 
 
 def remove(db: Session, teacher: User, chosen_papers: list[Paper], force: bool) -> int:
