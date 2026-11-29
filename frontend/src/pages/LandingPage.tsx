@@ -107,6 +107,32 @@ const AT_A_GLANCE = [
   { label: 'Automatic penalties', value: '0' },
 ]
 
+// What goes wrong in a lab practical today, and what LabExam AI does about each
+const PROBLEMS = [
+  {
+    problem: 'One question for the whole row',
+    detail: 'Neighbours can read each other’s screens, so one good answer spreads along the bench.',
+    fix: 'Every seat gets its own version, and the eight seats around it all differ.',
+  },
+  {
+    problem: 'An AI can write the answer',
+    detail: 'A chatbot in another tab writes a lab program in seconds, and the output looks just like a student’s.',
+    fix: 'A spoken viva on the student’s own code shows whether they understand what they handed in.',
+  },
+  {
+    problem: 'Sixty vivas, one teacher',
+    detail: 'With a full section, the viva shrinks to a question or two, and some students are never asked.',
+    fix: 'Every student gets three questions about their own lines, scored, ready for the teacher to check.',
+  },
+]
+
+// The full check on a MacBook Air, 22 Nov 2026 (Locust, 30 virtual students handing in at once)
+const LOAD = [
+  { label: 'Virtual students', value: '30' },
+  { label: 'Failed requests', value: '0', suffix: 'of 551' },
+  { label: 'Median time to a graded answer', value: '2.3', suffix: 's' },
+]
+
 // A sample answer and the viva question asked about it (the DSA paper's first question)
 const SAMPLE_CODE = `int bubbleSort(vector<int>& a) {
     int swaps = 0;
@@ -203,8 +229,12 @@ const FAQ: { q: string; a: string }[] = [
     a: 'Yes. Write a base problem and its solution, add versions by hand or let the AI draft them, and approve the ones you want. A paper can have one to four questions, each with its own marks.',
   },
   {
-    q: 'Who has the final say on a mark?',
-    a: 'The teacher. No mark reaches a student until the teacher signs it off.',
+    q: 'How long does the viva take?',
+    a: 'Three questions, two minutes each, so about six minutes. It starts shortly after the student hands in, so nobody waits in a queue for the teacher.',
+  },
+  {
+    q: 'What if the server restarts in the middle of an exam?',
+    a: 'Answers are saved as students type, and a hand-in that arrives while code can’t be run waits and is graded as soon as it can. Both were tested by switching parts off mid-exam.',
   },
 ]
 
@@ -212,7 +242,7 @@ export function LandingPage() {
   return (
     <div className="paper min-h-svh bg-paper font-serif text-ink antialiased">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-10">
-        <header className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b-[3px] border-double border-ink pt-[22px] pb-[18px]">
+        <header className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b-[3px] border-double border-ink bg-paper pt-[22px] pb-[18px] md:sticky md:top-0 md:z-20 md:shadow-[16px_0_0_var(--color-paper),-16px_0_0_var(--color-paper)]">
           <Wordmark />
           <div className="flex-[1_1_40px]" />
           <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-1">
@@ -291,7 +321,28 @@ export function LandingPage() {
           <StatRow stats={AT_A_GLANCE} />
         </section>
 
-        <section id="how" aria-labelledby="how-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+        <section aria-labelledby="problem-h" className="border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="problem-h" title="Why lab practicals need fixing" label="Three problems, three answers" />
+          <ul className="m-0 grid list-none gap-6 p-0 lg:grid-cols-3">
+            {PROBLEMS.map((item) => (
+              <li key={item.problem}>
+                <Card className="flex h-full flex-col">
+                  <div className="flex flex-col gap-2.5 px-6 pt-6 pb-5">
+                    <span className="paper-cap">The problem</span>
+                    <h3 className="m-0 text-2xl leading-tight font-semibold">{item.problem}</h3>
+                    <p className="m-0 text-lg leading-[1.55] text-pretty text-ink-2">{item.detail}</p>
+                  </div>
+                  <div className="mt-auto flex flex-col gap-2.5 border-t-[3px] border-double border-ink px-6 pt-5 pb-6">
+                    <span className="paper-cap text-ink">What LabExam AI does</span>
+                    <p className="m-0 text-lg leading-[1.55] text-pretty">{item.fix}</p>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="how" aria-labelledby="how-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
           <SectionHead id="how-h" title="How a practical runs" label="Four steps, about two hours" />
           <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] border-t border-rule p-0">
             {STEPS.map((step, i) => (
@@ -306,7 +357,7 @@ export function LandingPage() {
           </ol>
         </section>
 
-        <section id="inside" aria-labelledby="inside-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+        <section id="inside" aria-labelledby="inside-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
           <SectionHead id="inside-h" title="Inside a practical" label="What a student hands in, and what happens next" />
           <div className="grid gap-10 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-4">
@@ -364,21 +415,18 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="types" aria-labelledby="types-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+        <section id="types" aria-labelledby="types-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
           <SectionHead id="types-h" title="Kinds of lab question" label="Code and SQL today, more to come" />
           <Card lift="hero">
             <ol className="m-0 list-none p-0">
-              {TYPES.map((type, i) => (
+              {TYPES.filter((type) => type.ready).map((type, i) => (
                 <li
                   key={type.name}
                   className="flex flex-wrap items-baseline gap-x-7 gap-y-2 border-b border-rule-soft px-[26px] py-[22px] last:border-b-0"
                 >
                   <span className="w-7 flex-none font-mono text-sm font-semibold">0{i + 1}</span>
                   <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
-                    <span className="flex flex-wrap items-baseline gap-x-3 text-[26px] font-semibold">
-                      {type.name}
-                      {!type.ready && <span className="paper-cap">Planned</span>}
-                    </span>
+                    <span className="text-[26px] font-semibold">{type.name}</span>
                     <span className="text-[17px] text-muted italic">{type.check}</span>
                   </div>
                   <span className="min-w-0 flex-[2_1_340px] font-mono text-sm leading-[1.7]">{type.labs}</span>
@@ -386,9 +434,20 @@ export function LandingPage() {
               ))}
             </ol>
           </Card>
+          <div className="mt-10 flex flex-col gap-4">
+            <span className="paper-cap">Planned next</span>
+            <ul className="m-0 grid list-none grid-cols-1 border-t border-rule p-0 sm:grid-cols-2 lg:grid-cols-4">
+              {TYPES.filter((type) => !type.ready).map((type) => (
+                <li key={type.name} className="flex flex-col gap-1 border-b border-rule py-4 sm:pr-6">
+                  <span className="text-xl font-semibold">{type.name}</span>
+                  <span className="text-base leading-snug text-muted italic">{type.check}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
-        <section id="papers" aria-labelledby="papers-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+        <section id="papers" aria-labelledby="papers-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
           <SectionHead id="papers-h" title="Five papers, ready to set" label="3 questions × 5 hand-written versions each" />
           <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {PAPERS.map((paper) => (
@@ -434,9 +493,19 @@ export function LandingPage() {
           </ul>
         </section>
 
-        <section id="results" aria-labelledby="results-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
-          <SectionHead id="results-h" title="The AI detector, in numbers" label="Final run · UniXcoder · calibrated" />
-          <StatRow stats={DETECTOR} />
+        <section id="results" aria-labelledby="results-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="results-h" title="Tested, with real numbers" label="Load test · AI detector" />
+          <div className="flex flex-col gap-4">
+            <span className="paper-cap text-ink">A full section handing in at once</span>
+            <StatRow stats={LOAD} />
+            <p className="m-0 text-[17px] text-muted italic">
+              30 virtual students on one MacBook Air, with real compilers and real hidden tests. Median hand-in: 160 ms.
+            </p>
+          </div>
+          <div className="mt-14 flex flex-col gap-4">
+            <span className="paper-cap text-ink">The AI-code detector · final run, calibrated</span>
+            <StatRow stats={DETECTOR} />
+          </div>
           <div className="mt-10 grid gap-10 lg:grid-cols-[3fr_2fr]">
             <p className="m-0 text-xl leading-normal text-pretty">
               Trained on 32,000 programs, half by people and half by AI models, then tested on code it never saw: real student submissions,
@@ -498,7 +567,7 @@ export function LandingPage() {
           </span>
         </section>
 
-        <section id="faq" aria-labelledby="faq-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-14">
+        <section id="faq" aria-labelledby="faq-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-14">
           <SectionHead id="faq-h" title="Questions teachers ask" label="FAQ" />
           <div className="border-t-[1.5px] border-ink">
             {FAQ.map((item) => (
