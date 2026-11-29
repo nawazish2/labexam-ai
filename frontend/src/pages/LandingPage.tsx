@@ -14,6 +14,7 @@ import {
   NumberedList,
   StatRow,
   TestRow,
+  Tick,
   Wordmark,
 } from '@/components/paper'
 
@@ -127,7 +128,7 @@ const SAMPLE_TESTS: { name: string; status: 'pass' | 'fail'; note: string }[] = 
 ]
 
 const FOR_TEACHERS: ReactNode[] = [
-  'Write one base problem and its solution. The local AI drafts versions with their own hidden tests, and each one is run before you see it.',
+  'Write one base problem and its solution. The AI drafts versions with their own hidden tests, and each one is run before you see it.',
   'Approve a pool of versions. Seats are filled so that no two neighbours get the same one.',
   'Watch the room live: who is coding, who has handed in, who is in the viva.',
   'Review copy matches side by side, with the matching lines highlighted.',
@@ -157,12 +158,27 @@ const DETECTOR = [
   { label: 'F1 on the test split', value: '0.90' },
 ]
 
-const LOCAL = [
-  { label: 'Server', value: 'One laptop runs everything in Docker' },
-  { label: 'Network', value: 'Students join over the lab Wi-Fi, on https' },
-  { label: 'Code runs', value: 'Each run is sealed in its own sandbox' },
-  { label: 'AI models', value: 'On the same laptop, not a paid cloud API' },
-  { label: 'Voice', value: 'Turned into text there, then the recording is deleted' },
+// A copy-check pair: two students' answers with the matching lines highlighted
+const COPY_A = `def count_vowels(s):
+    total = 0
+    for ch in s.lower():
+        if ch in "aeiou":
+            total += 1
+    return total`
+const COPY_B = `def vowels(text):
+    n = 0
+    for c in text.lower():
+        if c in "aeiou":
+            n += 1
+    return n`
+
+// A signed marks sheet for a three-question paper: tests per question, then the viva
+const MARKS = [
+  { label: 'Q.1 · hidden tests', value: '10 / 10' },
+  { label: 'Q.2 · hidden tests', value: '8 / 10' },
+  { label: 'Q.3 · hidden tests', value: '6 / 10' },
+  { label: 'Viva · 3 questions', value: '7 / 10' },
+  { label: 'Total', value: '31 / 40' },
 ]
 
 const FAQ: { q: string; a: string }[] = [
@@ -183,8 +199,8 @@ const FAQ: { q: string; a: string }[] = [
     a: 'Any lab where the answer is a program or a SQL query: DSA, OOP, DBMS, Computer Networks algorithms, Software Engineering testing, and more. Five ready-made papers come with it. Network, notebook, hardware and upload questions are planned.',
   },
   {
-    q: 'Does it need the internet?',
-    a: 'No. It runs on one laptop in the lab, and students connect over the lab Wi-Fi. The AI models run on that laptop too.',
+    q: 'Can I write my own questions?',
+    a: 'Yes. Write a base problem and its solution, add versions by hand or let the AI draft them, and approve the ones you want. A paper can have one to four questions, each with its own marks.',
   },
   {
     q: 'Who has the final say on a mark?',
@@ -437,19 +453,42 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="local-h" className="flex flex-wrap gap-10 border-t-[1.5px] border-ink pt-16 pb-20">
-          <div className="flex flex-[1_1_320px] flex-col gap-4">
-            <h2 id="local-h" className="m-0 text-[36px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[44px]">
-              Runs in your lab, <i>not in a cloud.</i>
-            </h2>
-            <p className="m-0 max-w-[440px] text-lg leading-[1.55] text-muted">
-              No internet, no subscription, and student code and voices never leave the room.
-            </p>
+        <section aria-labelledby="desk-h" className="border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="desk-h" title="What the teacher sees" label="Hints to look at, marks to sign" />
+          <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card>
+                <CardHeader title="Copy check" aside={<span className="paper-cap">Q.2 · seats 21 and 34 · 83% alike</span>} />
+                <div className="grid sm:grid-cols-2">
+                  <div className="min-w-0 border-rule max-sm:border-b sm:border-r">
+                    <span className="paper-cap block px-5 pt-3">Seat 21</span>
+                    <HighlightedCode code={COPY_A} highlight={[3, 4, 5]} label="Seat 21's answer, lines 3 to 5 match" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="paper-cap block px-5 pt-3">Seat 34</span>
+                    <HighlightedCode code={COPY_B} highlight={[3, 4, 5]} label="Seat 34's answer, lines 3 to 5 match" />
+                  </div>
+                </div>
+              </Card>
+              <p className="m-0 text-[17px] text-muted italic">
+                JPlag compares every pair of answers to the same question, even with renamed variables. The teacher looks,
+                and both students still take their viva.
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card>
+                <CardHeader title="Marks sheet" rule="double" aside={<span className="paper-cap">One student · 3 questions</span>} />
+                <DefinitionRows rows={MARKS} />
+                <div className="flex items-baseline justify-between gap-3 border-t-[1.5px] border-ink px-5 py-4">
+                  <span className="paper-cap text-ink">Signed off by the teacher</span>
+                  <Tick label="Signed off" />
+                </div>
+              </Card>
+              <p className="m-0 text-[17px] text-muted italic">
+                Only the hidden tests and the viva give marks. A change needs a written reason.
+              </p>
+            </div>
           </div>
-          <Card className="min-w-0 flex-[2_1_520px] self-start">
-            <CardHeader title="What the lab needs" rule="double" />
-            <DefinitionRows rows={LOCAL} />
-          </Card>
         </section>
 
         <section aria-label="Branches" className="flex flex-wrap items-baseline gap-x-7 gap-y-3 border-t-[1.5px] border-ink py-10">
