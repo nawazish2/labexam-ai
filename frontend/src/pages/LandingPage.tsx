@@ -311,7 +311,7 @@ export function LandingPage() {
           <div className="grid gap-10 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-4">
               <Card>
-                <CardHeader title="Hidden tests" aside={<span className="paper-cap">Q.1 · after hand-in</span>} />
+                <CardHeader title="Hidden tests" aside={<span className="paper-cap">Example · after hand-in</span>} />
                 <div>
                   {SAMPLE_TESTS.map((t) => (
                     <TestRow key={t.name} audience="student" status={t.status} name={t.name} note={t.note} />
@@ -338,7 +338,7 @@ export function LandingPage() {
                 </div>
               </Card>
               <p className="m-0 text-[17px] text-muted italic">
-                Asked out loud about the student’s own code, answered by voice, scored 0 to 2.
+                An example. Asked out loud about the student’s own code, answered by voice, scored 0 to 2.
               </p>
             </div>
           </div>
