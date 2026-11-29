@@ -1,9 +1,21 @@
-// The public front page (docs/design/screens/Landing.dc.html). Static: no data, no states.
-// It only claims what is built: the question types not built yet say so.
+// The public front page (docs/design/screens/Landing.dc.html, lengthened 29 Nov 2026). Static:
+// no data, no states. It only claims what is built: the question types not built yet say so,
+// and the detector numbers are the final run's (docs/results/results.md).
 
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { Button, Card, Wordmark } from '@/components/paper'
+import {
+  Button,
+  Card,
+  CardHeader,
+  DefinitionRows,
+  HighlightedCode,
+  NumberedList,
+  StatRow,
+  TestRow,
+  Wordmark,
+} from '@/components/paper'
 
 const ARROW = (
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
@@ -19,6 +31,13 @@ const SEATS = [11, 12, 13, 14, 15, 16, 17, 18, 19].map((seat) => ({
 }))
 const MY_SEAT = 14
 const MY_VARIANT = SEATS.find((s) => s.seat === MY_SEAT)?.variant
+
+const NAV = [
+  { href: '#inside', label: 'Inside a practical' },
+  { href: '#papers', label: 'Papers' },
+  { href: '#results', label: 'Results' },
+  { href: '#faq', label: 'FAQ' },
+]
 
 const STEPS = [
   {
@@ -79,6 +98,100 @@ const FAIR = [
   { label: 'Viva', text: 'Students explain their own code. It checks understanding, not how fluently they speak.' },
 ]
 
+// The strip under the hero: facts about one practical, all from how the app works
+const AT_A_GLANCE = [
+  { label: 'Questions per paper', value: '1–4' },
+  { label: 'Viva questions', value: '3' },
+  { label: 'Grace after time', value: '15', suffix: 's' },
+  { label: 'Automatic penalties', value: '0' },
+]
+
+// A sample answer and the viva question asked about it (the DSA paper's first question)
+const SAMPLE_CODE = `int bubbleSort(vector<int>& a) {
+    int swaps = 0;
+    for (int i = 0; i + 1 < a.size(); i++)
+        for (int j = 0; j + 1 < a.size() - i; j++)
+            if (a[j] > a[j + 1]) {
+                swap(a[j], a[j + 1]);
+                swaps++;
+            }
+    return swaps;
+}`
+
+const SAMPLE_TESTS: { name: string; status: 'pass' | 'fail'; note: string }[] = [
+  { name: 'Hidden 1', status: 'pass', note: 'passed · 0.01 s' },
+  { name: 'Hidden 2', status: 'pass', note: 'passed · 0.01 s' },
+  { name: 'Hidden 3', status: 'pass', note: 'passed · 0.02 s' },
+  { name: 'Hidden 4', status: 'fail', note: 'wrong output' },
+  { name: 'Hidden 5', status: 'pass', note: 'passed · 0.04 s' },
+]
+
+const FOR_TEACHERS: ReactNode[] = [
+  'Write one base problem and its solution. The local AI drafts versions with their own hidden tests, and each one is run before you see it.',
+  'Approve a pool of versions. Seats are filled so that no two neighbours get the same one.',
+  'Watch the room live: who is coding, who has handed in, who is in the viva.',
+  'Review copy matches side by side, with the matching lines highlighted.',
+  'Sign off every mark. A change needs a reason, and the student sees it on their marks.',
+]
+
+const FOR_STUDENTS: ReactNode[] = [
+  'Sign in with your roll number. Your question is waiting at your seat.',
+  'Write your answer in C++, Java, Python or C, and run it on the sample tests as often as you like.',
+  'Hand in once for the whole paper. The hidden tests run straight after.',
+  'Answer three spoken questions about your own code. There are no trick questions about theory.',
+  'See your marks, test by test, once the teacher has signed them off.',
+]
+
+const PAPERS = [
+  { subject: 'DSA', name: 'Data Structures', questions: ['Sorting', 'Linked list', 'Graph traversal'], lang: 'C++ · Java · Python' },
+  { subject: 'OOP', name: 'Object-Oriented Programming', questions: ['Classes and objects', 'Inheritance and polymorphism', 'Exception handling'], lang: 'C++ · Java · Python' },
+  { subject: 'DBMS', name: 'Database Systems', questions: ['Joins and grouping', 'Subqueries and aggregates', 'Functional dependencies'], lang: 'SQL · Python' },
+  { subject: 'CN', name: 'Computer Networks', questions: ['Error detection', 'Routing algorithms', 'IP addressing and subnetting'], lang: 'C++ · Java · Python' },
+  { subject: 'SE', name: 'Software Engineering', questions: ['Unit under test', 'Test-case design', 'Software metrics'], lang: 'C++ · Java · Python' },
+]
+
+// The final detector run (docs/results/results.md): UniXcoder at the calibrated threshold
+const DETECTOR = [
+  { label: 'Real student code flagged', value: '2.5', suffix: '%' },
+  { label: 'Unseen GPT-4o code caught', value: '78', suffix: '%' },
+  { label: 'F1 on the test split', value: '0.90' },
+]
+
+const LOCAL = [
+  { label: 'Server', value: 'One laptop runs everything in Docker' },
+  { label: 'Network', value: 'Students join over the lab Wi-Fi, on https' },
+  { label: 'Code runs', value: 'Each run is sealed in its own sandbox' },
+  { label: 'AI models', value: 'On the same laptop, not a paid cloud API' },
+  { label: 'Voice', value: 'Turned into text there, then the recording is deleted' },
+]
+
+const FAQ: { q: string; a: string }[] = [
+  {
+    q: 'Does the AI detector cut marks?',
+    a: 'No. Marks come only from the hidden tests and the viva. The detector, the copy checker and the activity log are hints that point the teacher at an answer, with the reason shown. A flagged student gets the same viva as everyone else.',
+  },
+  {
+    q: 'What if a student is nervous or speaks slowly in the viva?',
+    a: 'The viva checks whether they understand their own code, not how fluently they speak. Each answer is scored 0 to 2, and the teacher can change any score with a reason.',
+  },
+  {
+    q: 'Can two neighbours copy from each other?',
+    a: 'Not easily. Every question has its own pool of versions, and the seating rule makes sure the eight seats around a student all have a different version, on every question of the paper.',
+  },
+  {
+    q: 'Which labs can use it today?',
+    a: 'Any lab where the answer is a program or a SQL query: DSA, OOP, DBMS, Computer Networks algorithms, Software Engineering testing, and more. Five ready-made papers come with it. Network, notebook, hardware and upload questions are planned.',
+  },
+  {
+    q: 'Does it need the internet?',
+    a: 'No. It runs on one laptop in the lab, and students connect over the lab Wi-Fi. The AI models run on that laptop too.',
+  },
+  {
+    q: 'Who has the final say on a mark?',
+    a: 'The teacher. No mark reaches a student until the teacher signs it off.',
+  },
+]
+
 export function LandingPage() {
   return (
     <div className="paper min-h-svh bg-paper font-serif text-ink antialiased">
@@ -90,9 +203,15 @@ export function LandingPage() {
             <a href="#how" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline">
               How it works
             </a>
-            <a href="#types" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline">
-              Question types
-            </a>
+            {NAV.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline max-md:hidden"
+              >
+                {item.label}
+              </a>
+            ))}
             <Button asChild>
               <Link to="/login">Sign in</Link>
             </Button>
@@ -152,6 +271,10 @@ export function LandingPage() {
           </figure>
         </section>
 
+        <section aria-label="At a glance" className="pb-20">
+          <StatRow stats={AT_A_GLANCE} />
+        </section>
+
         <section id="how" aria-labelledby="how-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
           <SectionHead id="how-h" title="How a practical runs" label="Four steps, about two hours" />
           <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] border-t border-rule p-0">
@@ -165,6 +288,64 @@ export function LandingPage() {
               </li>
             ))}
           </ol>
+        </section>
+
+        <section id="inside" aria-labelledby="inside-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="inside-h" title="Inside a practical" label="What a student hands in, and what happens next" />
+          <div className="grid gap-10 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card>
+                <CardHeader title="Hidden tests" aside={<span className="paper-cap">Q.1 · after hand-in</span>} />
+                <div>
+                  {SAMPLE_TESTS.map((t) => (
+                    <TestRow key={t.name} audience="student" status={t.status} name={t.name} note={t.note} />
+                  ))}
+                  <div className="flex items-baseline justify-between gap-3 px-5 py-4">
+                    <span className="paper-cap text-ink">Passed</span>
+                    <span className="font-mono text-[22px] font-semibold tabular-nums">4 / 5</span>
+                  </div>
+                </div>
+              </Card>
+              <p className="m-0 text-[17px] text-muted italic">
+                Before hand-in a student only sees the sample tests. The hidden ones decide the test marks.
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card>
+                <CardHeader title="Viva" aside={<span className="paper-cap">Question 2 of 3</span>} />
+                <HighlightedCode code={SAMPLE_CODE} highlight={[7]} label="The student's handed-in answer, line 7 highlighted" />
+                <div className="border-t-[1.5px] border-ink px-5 py-5">
+                  <p className="m-0 text-xl leading-normal text-pretty">
+                    “On line 7 you count a swap. For the input <span className="font-mono text-[17px]">3 2 1</span>,
+                    what does your function return, and why?”
+                  </p>
+                </div>
+              </Card>
+              <p className="m-0 text-[17px] text-muted italic">
+                Asked out loud about the student’s own code, answered by voice, scored 0 to 2.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="who-h" className="border-t-[1.5px] border-ink pt-16 pb-20">
+          <h2 id="who-h" className="sr-only">
+            For teachers and students
+          </h2>
+          <div className="grid gap-10 lg:grid-cols-2">
+            <Card>
+              <CardHeader title="For teachers" rule="double" aside={<span className="paper-cap">Set, watch, sign off</span>} />
+              <div className="px-5 pt-5 pb-3">
+                <NumberedList items={FOR_TEACHERS} />
+              </div>
+            </Card>
+            <Card>
+              <CardHeader title="For students" rule="double" aside={<span className="paper-cap">Code, explain, done</span>} />
+              <div className="px-5 pt-5 pb-3">
+                <NumberedList items={FOR_STUDENTS} />
+              </div>
+            </Card>
+          </div>
         </section>
 
         <section id="types" aria-labelledby="types-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
@@ -191,6 +372,38 @@ export function LandingPage() {
           </Card>
         </section>
 
+        <section id="papers" aria-labelledby="papers-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="papers-h" title="Five papers, ready to set" label="3 questions × 5 hand-written versions each" />
+          <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {PAPERS.map((paper) => (
+              <li key={paper.subject}>
+                <Card className="flex h-full flex-col">
+                  <div className="flex items-baseline justify-between gap-3 border-b-[3px] border-double border-ink px-5 py-4">
+                    <span className="font-mono text-[22px] font-semibold">{paper.subject}</span>
+                    <span className="paper-cap">Lab</span>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-4 px-5 py-5">
+                    <span className="text-xl leading-tight font-semibold">{paper.name}</span>
+                    <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                      {paper.questions.map((q, i) => (
+                        <li key={q} className="flex gap-3 text-[17px] leading-snug">
+                          <span className="w-8 flex-none font-mono text-sm font-semibold pt-0.5">Q.{i + 1}</span>
+                          {q}
+                        </li>
+                      ))}
+                    </ol>
+                    <span className="mt-auto border-t border-rule pt-3 font-mono text-13">{paper.lang}</span>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-8 max-w-[720px] text-lg leading-[1.55] text-pretty">
+            Load them with one command and seat a whole section. Or write your own paper of one to four questions, mixing code
+            and SQL, each with its own marks.
+          </p>
+        </section>
+
         <section aria-labelledby="fair-h" className="flex flex-wrap gap-10 border-t-[1.5px] border-ink pt-16 pb-20">
           <h2 id="fair-h" className="m-0 flex-[1_1_320px] text-[36px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[44px]">
             Fair to students, <i>in the teacher’s hands.</i>
@@ -205,11 +418,62 @@ export function LandingPage() {
           </ul>
         </section>
 
+        <section id="results" aria-labelledby="results-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-20">
+          <SectionHead id="results-h" title="The AI detector, in numbers" label="Final run · UniXcoder · calibrated" />
+          <StatRow stats={DETECTOR} />
+          <div className="mt-10 grid gap-10 lg:grid-cols-[3fr_2fr]">
+            <p className="m-0 text-xl leading-normal text-pretty">
+              Trained on 32,000 programs, half by people and half by AI models, then tested on code it never saw: real student submissions,
+              and GPT-4o code that was kept out of training on purpose. Its threshold is set so that at most 5% of honest
+              code is flagged. It beats the two baselines, TF-IDF (F1 0.88) and MOSS-style fingerprints (0.73).
+            </p>
+            <Card lift="none" className="flex flex-col gap-2.5 p-6">
+              <span className="paper-cap text-ink">Where it falls short</span>
+              <p className="m-0 text-lg leading-[1.55] text-pretty">
+                Human code that an AI only tidied up is caught 9% of the time. That is why the detector is a hint and the
+                viva decides.
+              </p>
+            </Card>
+          </div>
+        </section>
+
+        <section aria-labelledby="local-h" className="flex flex-wrap gap-10 border-t-[1.5px] border-ink pt-16 pb-20">
+          <div className="flex flex-[1_1_320px] flex-col gap-4">
+            <h2 id="local-h" className="m-0 text-[36px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[44px]">
+              Runs in your lab, <i>not in a cloud.</i>
+            </h2>
+            <p className="m-0 max-w-[440px] text-lg leading-[1.55] text-muted">
+              No internet, no subscription, and student code and voices never leave the room.
+            </p>
+          </div>
+          <Card className="min-w-0 flex-[2_1_520px] self-start">
+            <CardHeader title="What the lab needs" rule="double" />
+            <DefinitionRows rows={LOCAL} />
+          </Card>
+        </section>
+
         <section aria-label="Branches" className="flex flex-wrap items-baseline gap-x-7 gap-y-3 border-t-[1.5px] border-ink py-10">
           <span className="paper-cap">Built for</span>
           <span className="flex-[1_1_600px] text-[22px] leading-[1.6]">
             CSE · IT · AI &amp; ML · Data Science · Cyber Security · IoT · CS minor degrees
           </span>
+        </section>
+
+        <section id="faq" aria-labelledby="faq-h" className="scroll-mt-6 border-t-[1.5px] border-ink pt-16 pb-14">
+          <SectionHead id="faq-h" title="Questions teachers ask" label="FAQ" />
+          <div className="border-t-[1.5px] border-ink">
+            {FAQ.map((item) => (
+              <details key={item.q} className="group border-b border-rule">
+                <summary className="paper-focus flex min-h-11 cursor-pointer list-none items-baseline justify-between gap-6 py-5 [&::-webkit-details-marker]:hidden">
+                  <span className="text-[22px] leading-snug font-semibold text-balance">{item.q}</span>
+                  <span aria-hidden="true" className="flex-none font-mono text-2xl leading-none transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="m-0 max-w-[760px] pb-6 text-lg leading-[1.6] text-pretty">{item.a}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         <Card lift="hero" className="mt-6 mb-[72px] flex flex-wrap items-center gap-x-10 gap-y-6 p-8 sm:p-14">
@@ -224,16 +488,30 @@ export function LandingPage() {
           </Button>
         </Card>
 
-        <footer className="flex flex-wrap items-center gap-x-7 gap-y-3 border-t-[3px] border-double border-ink pt-[22px] pb-9">
+        <footer className="flex flex-wrap items-center gap-x-7 gap-y-3 border-t-[3px] border-double border-ink pt-[22px] pb-4">
           <span className="text-xl font-semibold">
             LabExam <i className="font-medium">AI</i>
           </span>
           <span className="paper-cap">Fair lab practicals</span>
           <div className="flex-1" />
-          <Link to="/login" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink">
-            Sign in
-          </Link>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
+            {[{ href: '#how', label: 'How it works' }, ...NAV].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink no-underline"
+              >
+                {item.label}
+              </a>
+            ))}
+            <Link to="/login" className="paper-focus inline-flex min-h-11 items-center font-mono text-sm font-semibold text-ink">
+              Sign in
+            </Link>
+          </nav>
         </footer>
+        <p className="m-0 pb-9 text-[15px] text-muted">
+          A B.Tech final-year project. Marks come only from hidden tests and the viva; the teacher signs off every one.
+        </p>
       </div>
     </div>
   )
