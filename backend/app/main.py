@@ -12,6 +12,7 @@ from app.api import (
     student,
     students,
     submissions,
+    trial,
     variants,
     viva,
 )
@@ -39,3 +40,4 @@ app.include_router(viva.student_router, prefix="/api")
 app.include_router(viva.teacher_router, prefix="/api")
 app.include_router(live.student_router, prefix="/api")
 app.include_router(live.teacher_router, prefix="/api")
+app.include_router(trial.router, prefix="/api")

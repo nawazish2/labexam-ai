@@ -105,6 +105,7 @@ Same commands on both laptops, from the repo folder:
 | Add a teacher (asks for a password) | `docker compose exec api python -m app.users add-teacher --name "A. Sharma" --email a.sharma@college.edu` |
 | Reset someone's password, or remove them | `docker compose exec api python -m app.users set-password <roll number or email>` (or `remove`) |
 | Load test: 30 students hand in at once (results go to `docs/results/`) | `docker compose exec api python -m app.seed load`, then `LOADTEST_PASSWORD=<printed password> docker compose --profile loadtest run --rm loadtest`, then `docker compose exec api python -m app.seed remove` |
+| A test round: 15 exam sessions, the browser drills and the load test, here or on the deployed site (see [docs/test-rounds.md](docs/test-rounds.md)) | `sh scripts/test-round.sh` (or `sh scripts/test-round.sh https://<site>`) |
 | Fallback drills: restart, sandbox and worker off, Ollama off (about 4 minutes) | `docker compose --profile drills run --rm drills` |
 | Export the team trial's results (marks, viva, detector, copy flags, hints) | `docker compose exec api python -m app.trial export`, then `docker compose cp api:/data/trial ./trial-results` |
 | Make a migration after editing `app/models.py` | `docker compose exec api alembic revision --autogenerate -m "what changed"` |

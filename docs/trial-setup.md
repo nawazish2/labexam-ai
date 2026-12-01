@@ -82,6 +82,8 @@ The detector drill comes with the detector (#19): with no model files, `/api/hea
 
 ## 4. Trial day (#27)
 
+The scripted version of this day, which can be repeated on this laptop or the deployed site, is a test round: [test-rounds.md](test-rounds.md).
+
 About 15 sessions: 5 honest, 5 planted (an AI-written answer, #25) and 5 copies, as on the scenario sheet (#18). Nawazish runs all of them back to back, acting as the students on 2 or 3 laptops (extra browsers or incognito windows also count as sessions). Nobody looks at the flags until the export at the end.
 
 **Before the first session**

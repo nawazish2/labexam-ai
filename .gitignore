@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# A test round's throwaway load-test logins (python -m app.rounds load)
+loadtest/logins/
+
 # Database copies made by the backup container (scripts/backup.sh)
 backups/
 
