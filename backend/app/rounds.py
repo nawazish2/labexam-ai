@@ -182,7 +182,7 @@ def start_exam(
             "/api/exams",
             json={
                 "title": title,
-                "problem_id": problem_id,
+                "questions": [{"problem_id": problem_id}],
                 "duration_minutes": 30,
                 "languages": [language],
                 "rows": 1,
@@ -198,7 +198,7 @@ def start_exam(
     for seat in seats:
         seat.exam_id = exam["id"]
         seat.session_id = sessions[seat.roll]["id"]
-    versions = [sessions[seat.roll]["variant_number"] for seat in seats]
+    versions = [sessions[seat.roll]["answers"][0]["variant_number"] for seat in seats]
     neighbours = all(a != b for a, b in zip(versions, versions[1:], strict=False))
     return exam["id"], versions, neighbours
 
@@ -212,7 +212,7 @@ def sit(seat: Seat, log: Log) -> None:
     web = seat.web
     ok(web.post(f"{seat.path}/start"))
     view = ok(web.get(seat.path))
-    seat.number = answers.number_in(view["question"]["statement"])
+    seat.number = answers.number_in(view["answers"][0]["question"]["statement"])
     seat.code = answers.answer(seat.language, seat.student.style, seat.number)
     half = seat.code[: len(seat.code) // 2]
     ok(web.put(f"{seat.path}/code", json={"language": seat.language, "code": half}))
@@ -231,7 +231,7 @@ def sit(seat: Seat, log: Log) -> None:
         back = ok(again.get(seat.path))
         again.close()
         log.check(
-            back["code"] == half and back["deadline"] == view["deadline"],
+            back["answers"][0]["code"] == half and back["deadline"] == view["deadline"],
             f"{seat.roll} signed in again mid-exam: code and deadline are back",
         )
         run = ok(
@@ -326,7 +326,7 @@ def run_round(tag: str, out: Path) -> int:
     for seat in seats:
         result = wait_for(
             f"{seat.roll}'s answer to be graded",
-            lambda seat=seat: graded(ok(seat.web.get(seat.path))["result"]),
+            lambda seat=seat: graded(ok(seat.web.get(seat.path))["answers"][0]["result"]),
             timeout=300,
         )
         log.check(
@@ -493,7 +493,7 @@ def set_up_load(tag: str, students: int) -> int:
             "/api/exams",
             json={
                 "title": title,
-                "problem_id": problem_id,
+                "questions": [{"problem_id": problem_id}],
                 "duration_minutes": 60,
                 "languages": ["python", "cpp", "java"],
                 "rows": -(-students // cols),

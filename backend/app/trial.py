@@ -301,7 +301,14 @@ def collect(
     return Results(sessions=rows, pairs=pairs, summary=summarise(rows))
 
 
-PAIR_COLUMNS = ["exam", "question", "first_roll_no", "second_roll_no", "similarity", "max_similarity"]
+PAIR_COLUMNS = [
+    "exam",
+    "question",
+    "first_roll_no",
+    "second_roll_no",
+    "similarity",
+    "max_similarity",
+]
 
 
 def write_all(out: Path, results: Results) -> None:
