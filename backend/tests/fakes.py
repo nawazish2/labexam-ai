@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 
 from app.sandbox import Batch, RunResult
@@ -47,21 +48,42 @@ class FakeSandbox:
             raise self.error
         if self.compile_error:
             return Batch(compile_error=self.compile_error, runs=[])
-        return Batch(compile_error=None, runs=[self.program(stdin) for stdin in inputs])
+        unpacked = re.match(
+            r"\s*(\w+(?:\s*,\s*\w+)+)\s*=\s*map\(int, input\(\)\.split\(\)\)", source
+        )
+        names = len(unpacked.group(1).split(",")) if unpacked else None
+        return Batch(
+            compile_error=None,
+            runs=[
+                # Like Python, `a, b, c = map(...)` fails on a line with another count of values
+                ran(status="Nonzero Exit Status", stderr="ValueError: not enough values")
+                if self.program is adds and names and len(stdin.split()) != names
+                else self.program(stdin)
+                for stdin in inputs
+            ],
+        )
 
 
 class FakeLLM:
     """Stands in for Ollama: hands out `answers` in order, raising any that are exceptions.
-    Every prompt is recorded."""
+    Every prompt is recorded. Asked for variant ideas, it gives `ideas` (an exception is
+    raised), without using up an answer; those prompts are kept apart in idea_prompts."""
 
     model = "fake-coder"
 
-    def __init__(self, *answers) -> None:
+    def __init__(self, *answers, ideas=("Print the sum of three numbers",)) -> None:
         self.answers = list(answers)
+        self.ideas = ideas
         self.prompts: list[str] = []
         self.systems: list[str] = []
+        self.idea_prompts: list[str] = []
 
     def chat_json(self, system, user, schema, *, temperature=0.7):
+        if schema.get("required") == ["ideas"]:
+            self.idea_prompts.append(user)
+            if isinstance(self.ideas, Exception):
+                raise self.ideas
+            return {"ideas": list(self.ideas)}
         self.prompts.append(user)
         self.systems.append(system)
         answer = self.answers.pop(0)
@@ -90,6 +112,7 @@ def variant_answer(**changes) -> dict:
         "statement": "Three integers x, y and z are given on one line, each between -1000 and "
         "1000. Output their total.",
         "solution": THREE,
+        "check": "print(sum(map(int, input().split())))\n",
         "tests": cases(
             [
                 (1, 2, 3),

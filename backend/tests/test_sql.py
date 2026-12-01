@@ -211,6 +211,18 @@ def test_unusable_sql_variants_are_rejected(sqlite_db, sql_problem, query, reaso
     assert len(sql_problem.variants) == 1
 
 
+def test_an_sql_variant_that_returns_what_another_variant_does_is_rejected(sqlite_db, sql_problem):
+    counts = "SELECT dept, COUNT(*) FROM staff GROUP BY dept;"
+    variants.generate(sqlite_db, sql_problem.id, SqlSandbox(), FakeLLM(sql_answer(counts)))
+    reworded = {
+        **sql_answer("SELECT dept, COUNT(name) FROM staff GROUP BY dept;", title="Again"),
+        "statement": "For every department, list its size.",
+    }
+
+    with pytest.raises(variants.JobFailed, match="exactly what V1's does"):
+        variants.generate(sqlite_db, sql_problem.id, SqlSandbox(), FakeLLM(*[reworded] * 3))
+
+
 def sql_exam(problem_id: int, languages: list[str]) -> dict:
     return {
         "title": "DBMS Lab",
