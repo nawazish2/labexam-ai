@@ -148,7 +148,8 @@ services:
   drills:
     build: ./backend
     profiles: ["drills"]
-    command: ["python", "-m", "app.drills"]
+    # An entrypoint rather than a command, so `run --rm drills sandbox worker` picks drills
+    entrypoint: ["python", "-m", "app.drills"]
     environment:
       <<: *backend-env
       API_URL: http://api:8000
@@ -172,7 +173,8 @@ services:
       - -f
       - loadtest/locustfile.py
       - --host
-      - http://api:8000
+      # Online (docs/deploy.md) set LOADTEST_HOST=https://<the site> to go through Caddy too
+      - ${LOADTEST_HOST:-http://api:8000}
       - --headless
       - --users
       - "${LOADTEST_USERS:-31}"

@@ -37,7 +37,7 @@ docker compose up --build
 docker compose exec api python -m app.users demo   # first time only
 ```
 
-Web on http://localhost:5173, API docs on http://localhost:8000/docs. Checks before a PR (CI runs the same):
+Web on http://localhost:5173, API docs on http://localhost:8000/docs. **Online** (a must, decided 22 Nov 2026): an Oracle Cloud Always Free ARM server runs the same stack plus Ollama and Caddy (Let's Encrypt https on an sslip.io name); see [docs/deploy.md](docs/deploy.md). Live checks there: `sh deploy/check.sh 5`. Checks before a PR (CI runs the same):
 
 ```bash
 docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"
@@ -56,6 +56,7 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 | `frontend/nginx/` | nginx + https for the lab's Wi-Fi (`lan` profile, `LAN_HOSTS` in `.env`) |
 | `sandbox/` | go-judge image with the compilers, JDK and ML libraries |
 | `detector/` | detector training (`labdetect/`, Kaggle notebooks, in PR #57) and the exported model |
+| `deploy/` | the online server: `compose.cloud.yml` (Ollama + Caddy), `setup.sh`, `check.sh` |
 | `loadtest/` | Locust: 30 virtual students hand in at once |
 | `docs/` | plan, architecture, diagrams (HTML sources, `render.sh`), results, weekly log |
 

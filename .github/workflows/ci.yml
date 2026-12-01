@@ -65,6 +65,13 @@ jobs:
       JWT_SECRET: ci-only-key-not-used-anywhere-else-0123456789abcdef
     steps:
       - uses: actions/checkout@v5
+      - name: The online setup is valid (deploy/compose.cloud.yml, the Caddy image, docs/deploy.md)
+        env:
+          SITE_ADDRESS: labexam.127-0-0-1.sslip.io
+        run: |
+          docker compose -f docker-compose.yml -f deploy/compose.cloud.yml config -q
+          docker build --target cloud -t labexam-web-cloud frontend
+          docker run --rm -e SITE_ADDRESS labexam-web-cloud caddy validate --config /etc/caddy/Caddyfile
       - name: Start database, sandbox, API and worker
         run: docker compose -f docker-compose.yml up -d --build --wait
       - name: Health check

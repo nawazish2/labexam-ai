@@ -1,16 +1,28 @@
 """Problem variants. The LLM rewrites the teacher's problem into a new one that tests the same
-idea at the same difficulty, with its own reference solution and tests. Each candidate is
-checked before a teacher sees it, and thrown away if:
+idea at the same difficulty, with its own reference solution and tests. It works in two steps,
+because a small model asked only to "make it different" mostly restates the original:
+
+1. It lists a few different tasks on the same skill, one sentence each ("print the longest
+   word"), leaving out the variants that already exist.
+2. It writes the question for one of those tasks: statement, solution, a second brute-force
+   solution and test inputs. The expected outputs come from running the solution in the
+   sandbox, as a model gets sums wrong in its head far more often than in code.
+
+Each candidate is checked before a teacher sees it, and thrown away if:
 
 1. its statement is a near copy of the original or of another variant;
 2. its solution is much longer or more complex than the teacher's: lizard's token count and
    cyclomatic complexity must each be within about 30%, so no seat gets a harder question;
-3. its solution fails any of its own tests in the sandbox. The model writes the expected
-   outputs itself, so the two have to agree.
+3. its solution fails on any of its test inputs, or its brute-force solution prints something
+   else for any of them. Two solutions written two ways that agree are very likely right;
+4. its solution prints an existing variant's expected outputs on all of that variant's tests:
+   then it asks for the same thing in other words.
 
-SQL problems (DBMS labs) keep the original's test databases: a variant is a new question on the
-same tables, its expected outputs are what its query returns, and it is thrown away if the
-query fails, returns nothing on every database, or returns exactly what the original's does.
+Problems with data files (ML labs) skip the brute-force check: a model's score has no simpler
+second way to get it. SQL problems (DBMS labs) keep the original's test databases: a variant
+is a new question on the same tables, its expected outputs are what its query returns, and it
+is thrown away if the query fails, returns nothing on every database, or returns exactly what
+the original's does.
 
 After a rejection the model is told why and asked again, up to ATTEMPTS times per variant.
 Every candidate, kept or not, is logged in variant_attempts. Kept variants still need the
@@ -36,7 +48,6 @@ from app.models import (
     TestCase,
     Variant,
     VariantAttempt,
-    Verdict,
 )
 from app.sandbox import SandboxClient
 
@@ -52,26 +63,52 @@ VIVA_INPUTS = 2
 FILE_NAMES = {"c": "main.c", "cpp": "main.cpp", "java": "Main.java", "python": "main.py"}
 LANGUAGE_NAMES = {"c": "C", "cpp": "C++", "java": "Java", "python": "Python 3", "sql": "SQL"}
 
+TESTS_FIELD = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"input": {"type": "string"}},
+        "required": ["input"],
+    },
+}
+# A program: tests are inputs only, and a second, brute-force solution checks the first
 SCHEMA = {
     "type": "object",
     "properties": {
         "title": {"type": "string"},
         "statement": {"type": "string"},
         "solution": {"type": "string"},
-        "tests": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "input": {"type": "string"},
-                    "expected_output": {"type": "string"},
-                },
-                "required": ["input", "expected_output"],
-            },
-        },
+        "check": {"type": "string"},
+        "tests": TESTS_FIELD,
+    },
+    "required": ["title", "statement", "solution", "check", "tests"],
+}
+DATA_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "statement": {"type": "string"},
+        "solution": {"type": "string"},
+        "tests": TESTS_FIELD,
     },
     "required": ["title", "statement", "solution", "tests"],
 }
+IDEAS = 5
+IDEAS_SCHEMA = {
+    "type": "object",
+    "properties": {"ideas": {"type": "array", "items": {"type": "string"}}},
+    "required": ["ideas"],
+}
+IDEAS_SYSTEM = """You plan the versions of a college lab exam question, so that students in \
+neighbouring seats get different questions of the same difficulty. List {count} tasks, one \
+short sentence each. Every task practises the same programming skill on the same kind of \
+input as the original, and is about as hard, but asks for a different result: what is \
+computed or printed must change, not only the story or the names. No task may be the \
+original or one of the versions that already exist, and no two may be alike. Use only \
+what the original's input gives: for an SQL question, only the tables and columns it \
+describes. Don't make a task much easier than the original, such as only counting the items.
+
+Answer with JSON only."""
 
 SYSTEM = """You write variants of programming questions for college lab exams. A variant is \
 a new question that tests the same programming idea at the same difficulty as the original, \
@@ -87,9 +124,11 @@ value, and keeps the input format as simple as the original's.
 - The answer is exact: no floating point output, no ties left open, and never more than one \
 correct output.
 - The reference solution is in {language} and uses only the standard library.
-- Write {tests} tests with small inputs that you can work out by hand, including edge cases. \
-Each expected_output must be exactly what the reference solution prints for that input. The \
-first {samples} are shown to students as examples; the rest stay hidden.
+- "check" is a second solution in {language} that gets the same answers the simplest, most \
+obvious way (brute force is fine), written separately rather than copied from the first.
+- Write {tests} test inputs, small ones including edge cases. Give only the inputs: the \
+expected outputs come from running your solution, and both solutions must print the same \
+for every input. The first {samples} are shown to students as examples; the rest stay hidden.
 
 Answer with JSON only."""
 
@@ -111,9 +150,9 @@ random_state, so the answer is the same on every run.
 - The reference solution is in {language}. It may use numpy, pandas and scikit-learn, as the \
 original does; nothing else beyond the standard library is installed.
 - Outputs are compared {compared}.
-- Write {tests} tests, each with a different input. Their expected outputs are worked out by \
-running your solution, so give your best estimate. The first {samples} are shown to students \
-as examples; the rest stay hidden.
+- Write {tests} test inputs, each different. Give only the inputs: the expected outputs \
+come from running your solution. The first {samples} are shown to students as examples; the \
+rest stay hidden.
 
 Answer with JSON only."""
 
@@ -162,7 +201,9 @@ class Candidate:
     title: str
     statement: str
     solution: str
+    # Test inputs with their expected outputs, which are empty until the solution has run
     tests: list[tuple[str, str]]
+    check: str = ""
 
 
 SQL_NOISE = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*[\s\S]*?\*/")
@@ -206,8 +247,16 @@ def size_problem(base: Size, size: Size) -> str | None:
     return None
 
 
+def words(text: str) -> list[str]:
+    """The statement's words, with every one-letter name and every number made the same, so
+    a variant that only renames x and y to m and n, or changes 5 to 7, still counts as a copy."""
+    return [
+        "#" if len(w) == 1 or w.isdigit() else w for w in re.findall(r"[a-z0-9]+", text.lower())
+    ]
+
+
 def similarity(one: str, other: str) -> float:
-    return SequenceMatcher(None, one.lower().split(), other.lower().split()).ratio()
+    return SequenceMatcher(None, words(one), words(other)).ratio()
 
 
 def copy_problem(statement: str, variants: list[Variant]) -> str | None:
@@ -217,12 +266,14 @@ def copy_problem(statement: str, variants: list[Variant]) -> str | None:
     return None
 
 
-def parse(answer: Any, *, with_tests: bool = True) -> Candidate:
+def parse(answer: Any, *, with_tests: bool = True, with_check: bool = False) -> Candidate:
     """The model's answer as a candidate, or a ValueError saying what is wrong with it."""
     if not isinstance(answer, dict):
         raise ValueError("the answer wasn't a JSON object")
     fields = {}
-    for field, limit in (("title", 200), ("statement", 20_000), ("solution", 100_000)):
+    names = ["title", "statement", "solution"] + (["check"] if with_check else [])
+    for field in names:
+        limit = {"title": 200, "statement": 20_000}.get(field, 100_000)
         value = answer.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"the answer had no {field}")
@@ -234,53 +285,22 @@ def parse(answer: Any, *, with_tests: bool = True) -> Candidate:
     tests = answer.get("tests")
     if not isinstance(tests, list) or not TESTS[0] <= len(tests) <= TESTS[1]:
         raise ValueError(f"the answer needs {TESTS[0]} to {TESTS[1]} tests")
-    pairs = []
+    inputs = []
     for test in tests:
-        given, expected = (
-            test.get(key) if isinstance(test, dict) else None
-            for key in ("input", "expected_output")
-        )
-        if not isinstance(given, str) or not isinstance(expected, str) or not expected.strip():
-            raise ValueError("every test needs an input and an expected_output")
-        if len(given) > 10_000 or len(expected) > 10_000:
+        given = test.get("input") if isinstance(test, dict) else None
+        if not isinstance(given, str):
+            raise ValueError("every test needs an input")
+        if len(given) > 10_000:
             raise ValueError("a test was too big; tests should be small")
-        pairs.append((given if given.endswith("\n") or not given else given + "\n", expected))
-    if len({given for given, _ in pairs}) < len(pairs):
+        inputs.append(given if given.endswith("\n") or not given else given + "\n")
+    if len(set(inputs)) < len(inputs):
         raise ValueError("two tests had the same input")
-    return Candidate(tests=pairs, **fields)
+    return Candidate(tests=[(given, "") for given in inputs], **fields)
 
 
 def shorten(text: str, limit: int = 80) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 3] + "..."
-
-
-def test_problem(
-    candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
-) -> str | None:
-    batch = sandbox.run_tests(
-        language,
-        candidate.solution,
-        [given for given, _ in candidate.tests],
-        time_limit_ms=problem.time_limit_ms,
-        memory_limit_mb=problem.memory_limit_mb,
-        files=problem.data,
-    )
-    if batch.compile_error:
-        error = batch.compile_error.stderr or batch.compile_error.stdout
-        return f"its solution didn't compile: {shorten(error, 200)}"
-    for number, ((given, expected), run) in enumerate(
-        zip(candidate.tests, batch.runs, strict=True), start=1
-    ):
-        result = grading.verdict(run, expected, problem.checker, problem.tolerance)
-        if result == Verdict.wrong_answer:
-            return (
-                f"for test {number} (input {shorten(given)!r}) its solution printed "
-                f"{shorten(run.stdout)!r} but the test expects {shorten(expected)!r}"
-            )
-        if result != Verdict.passed:
-            return f"its solution hit a {result.replace('_', ' ')} on test {number}"
-    return None
 
 
 def sql_tests(
@@ -304,24 +324,72 @@ def sql_tests(
     outputs = [run.stdout for run in batch.runs]
     if not any(output.strip() for output in outputs):
         return [], "its query returns no rows on any of the test databases"
-    if all(
-        grading.same_output(output, test.expected_output)
-        for output, test in zip(outputs, original.tests, strict=True)
-    ):
-        return [], "its query returns exactly what the original's does, so it is the same question"
     tests = [(test.input, output) for test, output in zip(original.tests, outputs, strict=True)]
+    found = dict(tests)
+    for variant in problem.variants:
+        if variant.tests and all(
+            test.input in found and grading.same_output(found[test.input], test.expected_output)
+            for test in variant.tests
+        ):
+            same = f"its query returns exactly what V{variant.number}'s does"
+            return [], f"{same}, so it is the same question"
     return tests, None
 
 
-def data_tests(
+def same_task(
     candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
-) -> tuple[list[tuple[str, str]], str | None]:
-    """The candidate's test inputs with what its solution prints for each, or why the solution
-    is no good. With data files (an ML lab's dataset, say) nobody can work out the expected
-    outputs by hand, the model included, so they come from running the solution."""
+) -> str | None:
+    """Two statements can be worded quite differently and still ask for the same thing. So
+    the candidate's solution runs on every existing variant's test inputs, all in one batch,
+    and if it prints that variant's expected outputs on all of them, it is the same task."""
+    existing = [variant for variant in problem.variants if variant.tests]
+    inputs = [test.input for variant in existing for test in variant.tests]
+    if not inputs:
+        return None
     batch = sandbox.run_tests(
         language,
         candidate.solution,
+        inputs,
+        time_limit_ms=problem.time_limit_ms,
+        memory_limit_mb=problem.memory_limit_mb,
+        files=problem.data,
+    )
+    if batch.compile_error:
+        return None  # it compiled a moment ago, so this is the sandbox's problem, not a copy
+    runs = iter(batch.runs)
+    for variant in existing:
+        results = [next(runs) for _ in variant.tests]
+        if all(
+            result.ok and grading.same_output(result.stdout, test.expected_output)
+            for result, test in zip(results, variant.tests, strict=True)
+        ):
+            return (
+                f"its solution gives the same answers as V{variant.number}'s on all of "
+                f"V{variant.number}'s tests, so it is the same task as V{variant.number} "
+                f"({variant.title or 'the original'})"
+            )
+    return None
+
+
+def run_solution(
+    candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
+) -> tuple[list[tuple[str, str]], str | None]:
+    """The candidate's test inputs with what its solution prints for each, or why the solution
+    is no good."""
+    return run(candidate.solution, "solution", candidate, language, problem, sandbox)
+
+
+def run(
+    source: str,
+    name: str,
+    candidate: Candidate,
+    language: str,
+    problem: Problem,
+    sandbox: SandboxClient,
+) -> tuple[list[tuple[str, str]], str | None]:
+    batch = sandbox.run_tests(
+        language,
+        source,
         [given for given, _ in candidate.tests],
         time_limit_ms=problem.time_limit_ms,
         memory_limit_mb=problem.memory_limit_mb,
@@ -329,26 +397,73 @@ def data_tests(
     )
     if batch.compile_error:
         error = batch.compile_error.stderr or batch.compile_error.stdout
-        return [], f"its solution didn't compile: {shorten(error, 200)}"
-    for number, run in enumerate(batch.runs, start=1):
-        if not run.ok:
+        return [], f"its {name} didn't compile: {shorten(error, 200)}"
+    for number, result in enumerate(batch.runs, start=1):
+        if not result.ok:
             error = shorten(
-                run.stderr.strip().splitlines()[-1] if run.stderr.strip() else run.status, 200
+                result.stderr.strip().splitlines()[-1] if result.stderr.strip() else result.status,
+                200,
             )
-            return [], f"its solution failed on test {number}: {error}"
-        if not run.stdout.strip():
-            return [], f"its solution printed nothing on test {number}"
+            return [], f"its {name} failed on test {number}: {error}"
+        if not result.stdout.strip():
+            return [], f"its {name} printed nothing on test {number}"
     tests = [
-        (given, run.stdout) for (given, _), run in zip(candidate.tests, batch.runs, strict=True)
+        (given, result.stdout)
+        for (given, _), result in zip(candidate.tests, batch.runs, strict=True)
     ]
     return tests, None
+
+
+def cross_check(
+    candidate: Candidate, language: str, problem: Problem, sandbox: SandboxClient
+) -> str | None:
+    """Why the brute-force solution disagrees with the solution's outputs, or None. The
+    candidate's tests already hold what the solution printed."""
+    checked, reason = run(
+        candidate.check, "brute-force solution", candidate, language, problem, sandbox
+    )
+    if reason:
+        return reason
+    for number, ((given, expected), (_, output)) in enumerate(
+        zip(candidate.tests, checked, strict=True), start=1
+    ):
+        if not grading.same_output(output, expected):
+            return (
+                f"for test {number} (input {shorten(given)!r}) its solution printed "
+                f"{shorten(expected)!r} but its brute-force solution printed {shorten(output)!r}"
+            )
+    return None
+
+
+def ideas(problem: Problem, llm: LLMClient) -> list[str]:
+    """A few different tasks for new variants, or none if the model's answer is no good (the
+    variant is then asked for without one)."""
+    original = problem.original
+    lines = [
+        f"Original question: {original.title or problem.title}",
+        "",
+        original.statement,
+    ]
+    others = [variant for variant in problem.variants if variant.number > 0]
+    if others:
+        lines += ["", "Versions that already exist:"]
+        lines += [f"- {v.title}: {first_sentence(v.statement)}" for v in others]
+    try:
+        answer = llm.chat_json(IDEAS_SYSTEM.format(count=IDEAS), "\n".join(lines), IDEAS_SCHEMA)
+    except ValueError:
+        return []
+    found = answer.get("ideas") if isinstance(answer, dict) else None
+    if not isinstance(found, list):
+        return []
+    tasks = [" ".join(idea.split())[:300] for idea in found if isinstance(idea, str)]
+    return list(dict.fromkeys(task for task in tasks if task))
 
 
 def first_sentence(text: str) -> str:
     return shorten(text.split(". ")[0], 120)
 
 
-def prompt(problem: Problem, rejected_because: str | None) -> str:
+def prompt(problem: Problem, rejected_because: str | None, task: str | None = None) -> str:
     original = problem.original
     example = next((test for test in original.tests if test.sample), original.tests[0])
     lines = [
@@ -369,18 +484,19 @@ def prompt(problem: Problem, rejected_because: str | None) -> str:
             head = "\n".join(line[:200] for line in file.content.splitlines()[:5])
             lines += [f"{file.name}, first lines:", head]
         lines += [
-            "Each expected output is worked out by running your solution, so make sure it "
-            "runs on these files exactly as they are.",
+            "The expected outputs come from running your solution, so make sure it runs on "
+            "these files exactly as they are.",
         ]
     others = [variant for variant in problem.variants if variant.number > 0]
     if others:
         lines += ["", "Variants that already exist; make yours different from every one:"]
         lines += [f"- {v.title}: {first_sentence(v.statement)}" for v in others]
+    if task:
+        lines += ["", f"Write the variant for this task: {task}"]
     if rejected_because:
         lines += [
             "",
-            f"Your last variant was rejected because {rejected_because}. Write a new one, and "
-            "work out every expected output carefully.",
+            f"Your last variant was rejected because {rejected_because}. Write a new one.",
         ]
     return "\n".join(lines)
 
@@ -408,7 +524,7 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
                 tests=f"{TESTS[0]} to {TESTS[0] + 2}",
                 samples=samples,
             ),
-            SCHEMA,
+            DATA_SCHEMA,
         )
     else:
         system, schema = (
@@ -419,23 +535,30 @@ def generate(db: Session, problem_id: int, sandbox: SandboxClient, llm: LLMClien
             ),
             SCHEMA,
         )
+    is_program = not is_sql and not problem.files
+    tasks = ideas(problem, llm)
     reason = None
-    for _ in range(ATTEMPTS):
+    for number in range(ATTEMPTS):
         started = time.monotonic()
         size = None
+        # Jobs for the same problem run one after another, so each starts on a different idea
+        start = len(problem.variants) - 1
+        task = tasks[(start + number) % len(tasks)] if tasks else None
         try:
-            answer = llm.chat_json(system, prompt(problem, reason), schema)
-            candidate = parse(answer, with_tests=not is_sql)
+            answer = llm.chat_json(system, prompt(problem, reason, task), schema)
+            candidate = parse(answer, with_tests=not is_sql, with_check=is_program)
             size = measure(language, candidate.solution)
             reason = copy_problem(candidate.statement, problem.variants) or size_problem(base, size)
             if reason is None and is_sql:
                 tests, reason = sql_tests(candidate, problem, sandbox)
                 candidate = replace(candidate, tests=tests)
-            elif reason is None and problem.files:
-                tests, reason = data_tests(candidate, language, problem, sandbox)
-                candidate = replace(candidate, tests=tests)
             elif reason is None:
-                reason = test_problem(candidate, language, problem, sandbox)
+                tests, reason = run_solution(candidate, language, problem, sandbox)
+                candidate = replace(candidate, tests=tests)
+                if reason is None and is_program:
+                    reason = cross_check(candidate, language, problem, sandbox) or same_task(
+                        candidate, language, problem, sandbox
+                    )
         except ValueError as error:
             reason = str(error)
         attempt = VariantAttempt(

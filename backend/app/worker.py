@@ -20,12 +20,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import copycheck, detector, exams, grading, jobs, speech, variants, viva
 from app.db import SessionLocal
 from app.llm import LLMClient, LLMError
-from app.models import JobKind
+from app.models import Job, JobKind
 from app.sandbox import SandboxClient, SandboxDown, SandboxError
 
 # Job kinds each lane takes, most urgent first, and its number of threads. Students waiting
@@ -119,6 +120,7 @@ def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Tas
         if job is None:
             return False
         task = handlers[job.kind]
+        job_id, kind = job.id, job.kind
         started = time.monotonic()
         try:
             task.run(db, job.subject_id)
@@ -151,13 +153,25 @@ def run_next(session_factory: sessionmaker[Session], handlers: dict[JobKind, Tas
                 task.gave_up(db, job.subject_id, str(error))
         except Exception as error:
             db.rollback()
+            if deleted(db, job_id):
+                # Its exam was deleted while it ran (a teacher, or a check cleaning up after
+                # itself): there is nothing left to record, and nothing went wrong
+                log.info("job %s (%s): deleted while it ran", job_id, kind)
+                return True
             log.exception("job %s (%s) failed", job.id, job.kind)
             jobs.fail(db, job, repr(error), retry=False)
             task.gave_up(db, job.subject_id, task.bug)
         else:
+            if deleted(db, job_id):
+                log.info("job %s (%s): deleted while it ran", job_id, kind)
+                return True
             jobs.finish(db, job)
             log.info("job %s (%s) done in %.1f s", job.id, job.kind, time.monotonic() - started)
     return True
+
+
+def deleted(db: Session, job_id: int) -> bool:
+    return db.scalar(select(Job.id).where(Job.id == job_id)) is None
 
 
 def loop(handlers: dict[JobKind, Task], stop: threading.Event) -> None:
