@@ -10,8 +10,8 @@ import { Button, Card, CardHeader, Cross, StatePanel, Table, Td, Th, Tick } from
 import { TeacherPage } from '@/components/teacher/Paper'
 import { apiGet, type Health } from '@/lib/api'
 import { HOME, useUser } from '@/lib/auth'
-import { clockTime, countdown, dayMonth, firstName, greeting, longDate } from '@/lib/format'
-import { type ExamSummary, paperText, summaryPhase, useExams, useProblems, useStudents } from '@/lib/teacher'
+import { clockTime, countdown, firstName, greeting, longDate } from '@/lib/format'
+import { type ExamSummary, questionCount, summaryPhase, useExams, useProblems, useStudents } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
 export function HomePage() {
@@ -281,39 +281,39 @@ function ComingUp({ drafts }: { drafts: ExamSummary[] }) {
       <Table label="Drafts">
         <thead>
           <tr>
-            <Th>Made</Th>
             <Th>Exam</Th>
             <Th>Questions</Th>
             <Th className="text-right">Seated</Th>
-            <Th className="text-right">Variants</Th>
+            <Th>
+              <span className="sr-only">Next step</span>
+            </Th>
           </tr>
         </thead>
         <tbody>
           {drafts.length === 0 ? (
             <tr>
-              <Td colSpan={5} className="text-muted italic">
+              <Td colSpan={4} className="text-muted italic">
                 No drafts waiting to start.
               </Td>
             </tr>
           ) : (
             drafts.map((exam) => (
               <tr key={exam.id}>
-                <Td mono>{dayMonth(exam.created_at)}</Td>
-                <Td className="font-medium">
-                  <Link to={`${HOME.teacher}/exams/${exam.id}/setup`} className="block max-w-[280px] truncate" title={exam.title}>
+                <Td className="font-medium whitespace-normal">
+                  <Link to={`${HOME.teacher}/exams/${exam.id}/setup`} className="block min-w-[200px]">
                     {exam.title}
                   </Link>
                 </Td>
-                <Td className="text-ink-2">
-                  <span className="block max-w-[220px] truncate" title={exam.problem_titles.join(', ')}>
-                    {paperText(exam.problem_titles)}
-                  </span>
+                <Td className="text-ink-2" title={exam.problem_titles.join(', ')}>
+                  {questionCount(exam.problem_titles)}
                 </Td>
                 <Td mono className="text-right">
                   {exam.students}
                 </Td>
-                <Td mono className="text-right">
-                  {exam.variants}
+                <Td className="text-right">
+                  <Button asChild variant="text" size="sm">
+                    <Link to={`${HOME.teacher}/exams/${exam.id}/setup`}>Set up</Link>
+                  </Button>
                 </Td>
               </tr>
             ))
@@ -343,34 +343,71 @@ function SystemCard() {
     retry: false,
   })
   const data = health.data
-  const rows: { name: string; detail: string; status: Status }[] = [
-    { name: 'API', detail: 'FastAPI', status: health.isError ? 'unknown' : 'ok' },
-    { name: 'Database', detail: 'PostgreSQL', status: data?.database ?? 'unknown' },
-    { name: 'Code sandbox', detail: data?.sandbox_version ? `go-judge ${data.sandbox_version}` : 'go-judge', status: data?.sandbox ?? 'unknown' },
-    { name: 'AI model', detail: data?.ollama_model ?? 'Ollama', status: data?.ollama ?? 'unknown' },
-    { name: 'Speech', detail: 'Whisper', status: data?.speech ?? 'unknown' },
-    { name: 'AI-code detector', detail: 'hints only', status: data?.detector ?? 'unknown' },
+  // `effect` says what a part being down means for the exam, in the teacher's words
+  const rows: { name: string; detail: string; status: Status; effect: string }[] = [
+    { name: 'API', detail: 'FastAPI', status: health.isError ? 'unknown' : 'ok', effect: 'Nobody can sign in or save work.' },
+    { name: 'Database', detail: 'PostgreSQL', status: data?.database ?? 'unknown', effect: 'Nothing can be saved.' },
+    {
+      name: 'Code sandbox',
+      detail: data?.sandbox_version ? `go-judge ${data.sandbox_version}` : 'go-judge',
+      status: data?.sandbox ?? 'unknown',
+      effect: 'Answers can’t be run; hand-ins wait and are graded once it’s back.',
+    },
+    {
+      name: 'AI model',
+      detail: data?.ollama_model ?? 'Ollama',
+      status: data?.ollama ?? 'unknown',
+      effect: 'No new variants; the viva uses your backup questions.',
+    },
+    { name: 'Speech', detail: 'Whisper', status: data?.speech ?? 'unknown', effect: 'Students type their viva answers instead.' },
+    {
+      name: 'AI-code detector',
+      detail: 'hints only',
+      status: data?.detector ?? 'unknown',
+      effect: 'No AI-code hints. Marks are not affected.',
+    },
   ]
+  const problems = health.isPending ? [] : rows.filter((row) => row.status !== 'ok')
+  const row = (part: (typeof rows)[number], explain: boolean) => (
+    <li key={part.name} className="flex flex-col gap-1 border-b border-rule px-5 py-2.5 last:border-0">
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[17px] font-medium">{part.name}</span>
+          <span className="truncate font-mono text-13 text-muted">{part.detail}</span>
+        </span>
+        {!health.isPending && (part.status === 'ok' ? <Tick label={null} className="size-4" /> : <Cross label={null} className="size-4" />)}
+        <span className={cn('font-mono text-13', part.status === 'ok' || health.isPending ? 'text-ink-2' : 'font-semibold text-ink')}>
+          {health.isPending ? '…' : STATUS[part.status]}
+        </span>
+      </div>
+      {explain && <span className="text-base leading-snug text-ink-2">{part.effect}</span>}
+    </li>
+  )
   return (
     <Card aria-label="System">
       <CardHeader
         title="System"
         aside={<span className="paper-cap">{health.dataUpdatedAt ? `checked ${clockTime(new Date(health.dataUpdatedAt))}` : 'checking…'}</span>}
       />
-      <ul className="m-0 list-none p-0">
-        {rows.map((row) => (
-          <li key={row.name} className="flex items-center gap-3 border-b border-rule px-5 py-2.5 last:border-0">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[17px] font-medium">{row.name}</span>
-              <span className="truncate font-mono text-13 text-muted">{row.detail}</span>
-            </span>
-            {!health.isPending && (row.status === 'ok' ? <Tick label={null} className="size-4" /> : <Cross label={null} className="size-4" />)}
-            <span className={cn('font-mono text-13', row.status === 'ok' || health.isPending ? 'text-ink-2' : 'font-semibold text-ink')}>
-              {health.isPending ? '…' : STATUS[row.status]}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/* Only what is down is shown open, with what it means; the rest folds into one line */}
+      {problems.length > 0 && <ul className="m-0 list-none border-b border-rule p-0">{problems.map((part) => row(part, true))}</ul>}
+      <details className="group">
+        <summary className="paper-focus flex min-h-11 cursor-pointer list-none items-center gap-3 px-5 py-2.5 [&::-webkit-details-marker]:hidden">
+          {problems.length === 0 && !health.isPending && <Tick label={null} className="size-4" />}
+          <span className="flex-1 text-[17px]">
+            {health.isPending
+              ? 'Checking…'
+              : problems.length === 0
+                ? `All ${rows.length} parts running`
+                : `${rows.length - problems.length} of ${rows.length} parts running`}
+          </span>
+          <span className="font-mono text-13 font-semibold underline underline-offset-4">
+            <span className="group-open:hidden">Show all</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        <ul className="m-0 list-none border-t border-rule p-0">{rows.map((part) => row(part, false))}</ul>
+      </details>
       {health.isError && (
         <p className="m-0 border-t border-rule px-5 py-3 text-base text-ink-2">
           Start the server with <code className="font-mono text-sm">docker compose up -d</code>.

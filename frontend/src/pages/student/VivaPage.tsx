@@ -154,15 +154,22 @@ function HandedIn({
           ) : (
             <HiddenTests answer={exam.answers[0]} />
           )}
-          {exam.answers.map(
-            (answer) =>
-              answer.code &&
-              answer.language && (
-                <p key={answer.position} className="m-0 font-mono text-13 text-muted">
-                  {several ? `${questionLabel(answer.position)} · ` : ''}
-                  {FILE_NAMES[answer.language]} · {LANGUAGE_NAMES[answer.language]} · {lineCount(answer.code)} lines
-                </p>
-              ),
+          {exam.answers.some((answer) => answer.code && answer.language) && (
+            <div className="flex flex-col gap-2">
+              <span className="paper-cap text-ink">What you handed in</span>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {exam.answers.map(
+                  (answer) =>
+                    answer.code &&
+                    answer.language && (
+                      <li key={answer.position} className="font-mono text-13 text-muted">
+                        {several ? `${questionLabel(answer.position)} · ` : ''}
+                        {FILE_NAMES[answer.language]} · {LANGUAGE_NAMES[answer.language]} · {lineCount(answer.code)} lines
+                      </li>
+                    ),
+                )}
+              </ul>
+            </div>
           )}
         </aside>
       </main>
@@ -285,6 +292,7 @@ function Questions({ exam, viva, over }: { exam: StudentExam; viva: Viva; over: 
         >
           <HighlightedCode
             key={about.position}
+            wrap
             code={about.code ?? ''}
             label={`Your code as handed in${several ? ` for ${questionLabel(about.position)}` : ''}`}
           />
@@ -409,7 +417,8 @@ function QuestionCard({
             aria-current={i === index ? 'step' : undefined}
             className={cn(
               'flex size-11 items-center justify-center border-[1.5px] border-ink font-mono text-base font-semibold',
-              i === index ? 'bg-ink text-sheet' : i < index ? 'bg-sheet' : 'border-rule text-muted',
+              // A progress row, not buttons: questions can't be reopened, so later ones look faint
+              i === index ? 'bg-ink text-sheet' : i < index ? 'bg-sheet' : 'border-dashed border-faint text-muted',
             )}
           >
             {i < index ? <Tick label={`Question ${i + 1} done`} /> : i + 1}
@@ -445,9 +454,10 @@ function QuestionCard({
             onClick={recorder.recording ? recorder.stop : startRecording}
             disabled={transcribing || busy || over}
             aria-label={recorder.recording ? 'Stop recording' : 'Start recording'}
-            className="paper-focus grid size-16 flex-none cursor-pointer place-items-center rounded-full border-[1.5px] border-ink bg-sheet-input disabled:cursor-not-allowed disabled:opacity-50"
+            // The main action on this screen: solid ink, like every other primary button
+            className="paper-focus grid size-16 flex-none cursor-pointer place-items-center rounded-full border-[1.5px] border-ink bg-ink text-sheet hover:bg-ink-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {recorder.recording ? <span className="size-5 bg-ink" /> : <MicIcon />}
+            {recorder.recording ? <span className="size-5 bg-sheet" /> : <MicIcon />}
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Wave levels={recorder.levels} />
@@ -496,8 +506,13 @@ function QuestionCard({
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t-[1.5px] border-ink pt-4">
-        <Button onClick={next} disabled={busy || over || recorder.recording || transcribing}>
-          {last ? 'Finish my viva' : text.trim() || question.answered_at ? 'Next question' : 'Skip this question'}
+        {/* With nothing answered yet, moving on is a plain link: the microphone is the main action */}
+        <Button
+          onClick={next}
+          variant={text.trim() || question.answered_at || mode === 'type' ? 'primary' : 'secondary'}
+          disabled={busy || over || recorder.recording || transcribing}
+        >
+          {text.trim() || question.answered_at ? (last ? 'Finish my viva' : 'Next question') : last ? 'Finish without answering' : 'Skip this question'}
         </Button>
         {canRecord && mode === 'speak' && heard !== null && (
           <Button variant="secondary" onClick={startRecording} disabled={recorder.recording || transcribing || busy}>

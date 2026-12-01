@@ -37,6 +37,7 @@ export function LoginPage() {
   const [role, setRole] = useState<Role>('student')
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
+  const [capsLock, setCapsLock] = useState(false)
   const passwordInput = useRef<HTMLInputElement>(null)
 
   if (me.isPending) return <div className="min-h-svh bg-paper" />
@@ -156,10 +157,15 @@ export function LoginPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
+                onKeyDown={(event) => setCapsLock(event.getModifierState('CapsLock'))}
+                onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))}
+                onBlur={() => setCapsLock(false)}
                 hint={
-                  student
-                    ? 'Lost it? Ask your teacher to print a new one.'
-                    : 'Forgot it? Whoever runs the exam server can reset it.'
+                  capsLock
+                    ? 'Caps Lock is on. Passwords care about capital letters.'
+                    : student
+                      ? 'Lost it? Ask your teacher to print a new one.'
+                      : 'Forgot it? Whoever runs the exam server can reset it.'
                 }
               />
 

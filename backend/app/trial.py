@@ -23,6 +23,9 @@ A session is "low viva" when its viva earned less than half the viva marks, "AI 
 the detector's score reached its threshold, and "copy flagged" when its closest copy-check
 match reached --copy-at (50 % by default, as on the Copy check tab). None of these change
 anyone's marks; they are what the report compares with the scenario.
+
+On a server with no shell to run this in (a deployed one), a teacher gets the same rows from
+POST /api/trial/results, which is how `python -m app.rounds` collects a test round's results.
 """
 
 import argparse
@@ -72,13 +75,18 @@ def read_scenarios(path: Path) -> dict[tuple[int | None, str], str]:
         rows = list(csv.DictReader(file))
     if not rows or not {"roll_no", "scenario"} <= set(rows[0]):
         raise ValueError(f"{path} needs roll_no and scenario columns")
+    return scenarios_from(rows, str(path))
+
+
+def scenarios_from(rows: Iterable[dict], where: str = "the scenario sheet") -> dict:
+    """The same, from rows with roll_no, scenario and maybe exam (a CSV's or the API's)."""
     found = {}
     for line, row in enumerate(rows, start=2):
-        scenario = row["scenario"].strip().lower()
+        scenario = str(row["scenario"]).strip().lower()
         if scenario not in SCENARIOS:
-            raise ValueError(f"{path} line {line}: scenario must be one of {', '.join(SCENARIOS)}")
-        exam = (row.get("exam") or "").strip()
-        found[(int(exam) if exam else None, row["roll_no"].strip().upper())] = scenario
+            raise ValueError(f"{where} line {line}: scenario must be one of {', '.join(SCENARIOS)}")
+        exam = str(row.get("exam") or "").strip()
+        found[(int(exam) if exam else None, str(row["roll_no"]).strip().upper())] = scenario
     return found
 
 
@@ -260,13 +268,20 @@ def write(path: Path, rows: list[dict], header: Sequence[str] | None = None) -> 
             )
 
 
-def export(
+@dataclass
+class Results:
+    sessions: list[dict]
+    pairs: list[dict]
+    summary: list[dict]
+
+
+def collect(
     db: Session,
     exam_ids: Sequence[int],
-    out: Path,
     scenarios: dict[tuple[int | None, str], str],
     copy_at: float = 0.5,
-) -> list[dict]:
+) -> Results:
+    """Every started exam's rows (or only these exams'), as the three CSV files hold them."""
     query = select(Exam).where(Exam.started_at.is_not(None)).order_by(Exam.id)
     if exam_ids:
         query = query.where(Exam.id.in_(exam_ids))
@@ -283,16 +298,45 @@ def export(
         raise ValueError(f"no started exam numbered {', '.join(map(str, sorted(missing)))}")
     copies, pairs = closest_copies(db, [exam.id for exam in exams])
     rows = session_rows(db, exams, scenarios, copies, copy_at)
-    summary = summarise(rows)
+    return Results(sessions=rows, pairs=pairs, summary=summarise(rows))
+
+
+PAIR_COLUMNS = [
+    "exam",
+    "question",
+    "first_roll_no",
+    "second_roll_no",
+    "similarity",
+    "max_similarity",
+]
+
+
+def write_all(out: Path, results: Results) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    write(out / "sessions.csv", rows)
-    write(
-        out / "pairs.csv",
-        pairs,
-        ["exam", "question", "first_roll_no", "second_roll_no", "similarity", "max_similarity"],
-    )
-    write(out / "summary.csv", summary, ["scenario"])
-    return summary
+    write(out / "sessions.csv", results.sessions)
+    write(out / "pairs.csv", results.pairs, PAIR_COLUMNS)
+    write(out / "summary.csv", results.summary, ["scenario"])
+
+
+def export(
+    db: Session,
+    exam_ids: Sequence[int],
+    out: Path,
+    scenarios: dict[tuple[int | None, str], str],
+    copy_at: float = 0.5,
+) -> list[dict]:
+    results = collect(db, exam_ids, scenarios, copy_at)
+    write_all(out, results)
+    return results.summary
+
+
+def print_summary(summary: list[dict]) -> None:
+    print(f"{'scenario':<11}{'sessions':>9}{'low viva':>10}{'AI flag':>9}{'copy flag':>11}")
+    for row in summary:
+        print(
+            f"{row['scenario']:<11}{row['sessions']:>9}{row['low_viva']:>10}"
+            f"{row['ai_flagged']:>9}{row['copy_flagged']:>11}"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -316,12 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     sessions = sum(row["sessions"] for row in summary)
     print(f"Wrote {sessions} sessions to {args.out}/sessions.csv, pairs.csv and summary.csv\n")
     if summary:
-        print(f"{'scenario':<11}{'sessions':>9}{'low viva':>10}{'AI flag':>9}{'copy flag':>11}")
-        for row in summary:
-            print(
-                f"{row['scenario']:<11}{row['sessions']:>9}{row['low_viva']:>10}"
-                f"{row['ai_flagged']:>9}{row['copy_flagged']:>11}"
-            )
+        print_summary(summary)
     return 0
 
 

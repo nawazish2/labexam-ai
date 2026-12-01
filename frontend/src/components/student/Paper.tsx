@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { Button, CandidateStrip, ExamMasthead, HeaderUser, Nav, Page, PageHeader, STUDENT_NAV } from '@/components/paper'
 import { HOME, useSignOut, useUser } from '@/lib/auth'
 import type { StudentExam } from '@/lib/student'
+import { usePageTitle } from '@/lib/title'
 
 /** Sign out, with the error under the header if it fails. */
 function SignOut() {
@@ -62,6 +63,7 @@ export function ExamFrame({
   children: ReactNode
 }) {
   const user = useUser()
+  usePageTitle(`${kind === 'Spoken viva' ? 'Viva' : 'Exam'} · ${exam.title}`)
   return (
     <Page>
       <ExamMasthead kind={kind ?? paperKind(exam)} timeLeft={timeLeft} action={action} />

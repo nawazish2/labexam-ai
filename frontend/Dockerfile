@@ -8,6 +8,13 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun --bun run build
 
+# The web app online (docs/deploy.md): Caddy serves it and forwards /api to the API, and gets a
+# real https certificate from Let's Encrypt by itself, so no laptop has to install anything.
+FROM caddy:2.11.9-alpine AS cloud
+COPY caddy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+
+# The web app for the lab's Wi-Fi (the default, last stage)
 FROM nginx:1.29.3-alpine
 # openssl makes the https certificate at start-up (nginx/certs.sh, run by the image's entrypoint)
 RUN apk add --no-cache openssl

@@ -13,7 +13,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'border-ink bg-ink text-sheet hover:bg-ink-2 disabled:border-faint disabled:bg-faint',
+          'border-ink bg-ink text-sheet hover:bg-ink-2 disabled:border-dashed disabled:border-faint disabled:bg-transparent disabled:text-muted',
         secondary:
           'border-ink bg-transparent text-ink hover:bg-sheet disabled:border-faint disabled:text-faint',
         text: 'border-transparent bg-transparent text-ink underline decoration-1 underline-offset-4 hover:text-muted disabled:text-faint',

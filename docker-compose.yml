@@ -148,7 +148,8 @@ services:
   drills:
     build: ./backend
     profiles: ["drills"]
-    command: ["python", "-m", "app.drills"]
+    # An entrypoint rather than a command, so `run --rm drills sandbox worker` picks drills
+    entrypoint: ["python", "-m", "app.drills"]
     environment:
       <<: *backend-env
       API_URL: http://api:8000
@@ -172,7 +173,8 @@ services:
       - -f
       - loadtest/locustfile.py
       - --host
-      - http://api:8000
+      # Another server, such as the deployed site (docs/deploy.md; scripts/test-round.sh sets it)
+      - ${LOADTEST_HOST:-http://api:8000}
       - --headless
       - --users
       - "${LOADTEST_USERS:-31}"
@@ -181,18 +183,40 @@ services:
       - --run-time
       - 5m
       - --csv
-      - docs/results/loadtest
+      - docs/results/${LOADTEST_CSV:-loadtest}
       - --html
-      - docs/results/loadtest.html
+      - docs/results/${LOADTEST_CSV:-loadtest}.html
     environment:
       LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-}
       LOADTEST_TYPING_SECONDS: ${LOADTEST_TYPING_SECONDS:-60}
+      # A test round's load test (python -m app.rounds load): the logins file and the teacher
+      LOADTEST_SETUP: ${LOADTEST_SETUP:-}
+      LOADTEST_TEACHER: ${LOADTEST_TEACHER:-}
+      LOADTEST_TEACHER_PASSWORD: ${LOADTEST_TEACHER_PASSWORD:-}
     volumes:
       - ./loadtest:/mnt/loadtest:ro
       - ./docs/results:/mnt/docs/results
     depends_on:
       api:
         condition: service_healthy
+
+  # A test round (backend/app/rounds.py, docs/test-rounds.md): 15 exam sessions through the
+  # API of this laptop's stack or of the deployed site. Run with scripts/test-round.sh.
+  rounds:
+    build: ./backend
+    profiles: ["rounds"]
+    command: ["python", "-m", "app.rounds", "run"]
+    environment:
+      ROUND_URL: ${ROUND_URL:-http://api:8000}
+      ROUND_TEACHER: ${ROUND_TEACHER:-teacher@example.com}
+      ROUND_PASSWORD: ${ROUND_PASSWORD:-labexam-demo}
+      ROUND_TAG: ${ROUND_TAG:-}
+      ROUND_OUT: /results/rounds
+      ROUND_LOGINS: /loadtest/logins
+    volumes:
+      - ./docs/results:/results
+      - ./loadtest:/loadtest
+    extra_hosts: *host
 
 volumes:
   pgdata:

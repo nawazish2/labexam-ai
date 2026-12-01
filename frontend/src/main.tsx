@@ -9,14 +9,16 @@ import '@fontsource/ibm-plex-mono/600.css'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
+import { createBrowserRouter, RouterProvider } from 'react-router'
 
 import './index.css'
 import { RequireRole } from '@/components/RequireRole'
 import { ApiError } from '@/lib/api'
 import { setSession } from '@/lib/auth'
+import { routeName, setTitle } from '@/lib/title'
 import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
 import { MyExamsPage } from '@/pages/student/MyExamsPage'
 import { MarksPage, OldMarksLink } from '@/pages/student/MarksPage'
 
@@ -30,11 +32,11 @@ function teacher(name: keyof TeacherPages) {
 const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
-  // The exam-paper design system on one page (docs/design/DESIGN.md, Phase 1)
-  {
-    path: '/design',
-    lazy: () => import('@/pages/DesignPage').then((module) => ({ Component: module.DesignPage })),
-  },
+  // The exam-paper design system on one page (docs/design/DESIGN.md, Phase 1). Only in
+  // development (bun run dev); the built app that runs exams doesn't include it.
+  ...(import.meta.env.DEV
+    ? [{ path: '/design', lazy: () => import('@/pages/DesignPage').then((module) => ({ Component: module.DesignPage })) }]
+    : []),
   {
     element: <RequireRole role="teacher" />,
     // Nothing while a lazy page's code loads on the first visit; each page draws its own loading
@@ -79,8 +81,12 @@ const router = createBrowserRouter([
       { path: '/student/exams/:examId/marks', element: <OldMarksLink /> },
     ],
   },
-  { path: '*', element: <Navigate to="/" replace /> },
+  { path: '*', element: <NotFoundPage /> },
 ])
+
+// Name the browser tab after each page; exam pages add the exam's name once it loads
+setTitle(routeName(router.state.location.pathname))
+router.subscribe((state) => setTitle(routeName(state.location.pathname)))
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
