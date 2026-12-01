@@ -65,23 +65,23 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 - An exam has 1 to 4 questions (a problem each, own marks, default 10 each), like a real practical paper; one Hand in for the whole paper. The teacher writes a base problem and solution; the LLM makes variants with solutions and hidden tests, which are auto-checked; the teacher approves a pool. Each question has its own seat offset: variant = `(3*row + col + offset) mod pool`, so neighbours differ on every question. The viva stays 3 questions, spread over the answers. Copy check compares answers per question.
 - `python -m app.practicals load` loads five ready-made papers (DSA, OOP, DBMS, CN, SE), 3 questions × 5 hand-written versions each (`backend/app/practicals/`).
 - 15 s grace after the deadline; the worker sweeps every 5 s. Viva: 3 questions scored 0 to 2, scaled to the viva marks.
-- SQL and code questions can mix in one exam (SQL questions are answered in SQL only). Student marks return 409 until the teacher signs off.
+- SQL and code questions can mix in one exam (SQL questions are answered in SQL only). Student marks return 409 until the teacher confirms them.
 - UI: a light Apple/Stripe look with one token set, no dark mode. Teacher nav has 4 items; page states match the backend enums.
 
-## Timeline and open work (as of 7 Nov 2026)
+## Timeline and open work (as of 1 Dec 2026)
 
-- **Feature freeze 10 Nov.** Team trial **11 Nov**: Nawazish's Mac runs the server, Nawazish acts as the students on 2 or 3 laptops or browsers, about 15 sessions (honest, planted AI code, planted copies) plus the Locust load test. Claude writes the report **12 to 14 Nov**.
-- **Detector (final retrain, Nov 2026):** run 1 showed GPT-4o leaking into training and 76% false flags on POJ-104 student code. The fix: GPT-4o hold-out regex, threshold calibrated on half of POJ-104, UniXcoder + ModernBERT only (Qwen dropped for GPU time). Steps: docs/detector-kaggle-guide.md "Running it again". Submission is **3 Dec 2026**.
-- **#26**: Nawazish runs the fallback drills on the Mac with real Ollama and Whisper before 10 Nov (`docker compose --profile drills run --rm drills`).
+- **Submission 3 Dec 2026.** The app is feature-complete: several questions per exam (#75), demo polish (#76), every page reviewed and fixed (#80, 1 Dec). Open PRs #73, #74, #77, #78 were folded into #80 on 1 Dec.
+- **Detector done** (PR #71): UniXcoder ships (test F1 0.90, 2.5% false flags on POJ-104 student code, GPT-4o held out). Qwen + LoRA was dropped for GPU time; say so in the report. No more retraining.
+- **Demo:** `python -m app.demo prepare` leaves a finished DSA exam with a planted copy; the timed script is docs/demo.md.
 - **Test rounds** (`sh scripts/test-round.sh [URL]`, docs/test-rounds.md): 15 scripted sessions + browser drills + Locust, against localhost or the deployed site; results in `docs/results/rounds/<tag>/` feed the report's controlled evaluation.
-- **#28**: backup demo video, next to build.
-- Report issues: #29 results, #30 screenshots, #31 report, #32 review and rehearsal.
+- **Nawazish, on the Mac:** one real spoken viva answer; the controlled evaluation run; backup video (#28); report review and rehearsal (#31, #32). The report is written by the team, not Claude (Nawazish, 24 Nov).
+- **Online deploy** (docs/deploy.md) waits on a free server; the demo runs on the Mac.
 
 ## Holds: don't start these unless asked
 
 - The Python ML question pack (beyond the merged ML libraries in the sandbox): Nawazish said "stop it".
 - New subjects (COA, EC) are future scope only.
-- There is no lab pilot with faculty or classmates; it isn't possible. Call the 11 Nov trial a "controlled evaluation".
+- There is no lab pilot with faculty or classmates; it isn't possible. Call the test rounds a "controlled evaluation".
 
 ## Report rules
 
