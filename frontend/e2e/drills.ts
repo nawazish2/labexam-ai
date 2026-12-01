@@ -42,7 +42,7 @@ async function until<T>(what: string, check: () => Promise<T | null | undefined 
 }
 
 type Exam = { id: number; sessions: { id: number }[] }
-type Detail = { code: string | null; deadline: string | null }
+type Detail = { answers: { code: string | null }[]; deadline: string | null }
 
 /** A new student and a started one-seat exam; returns the student's login and the exam. */
 async function setUp(teacher: BrowserContext) {
@@ -69,7 +69,7 @@ async function setUp(teacher: BrowserContext) {
   }, 120_000)
   const exam = await api<Exam>(teacher, 'post', '/exams', {
     title: `Drills ${TAG}`,
-    problem_id: problem.id,
+    questions: [{ problem_id: problem.id }],
     duration_minutes: 30,
     languages: ['python'],
     rows: 1,
@@ -122,7 +122,7 @@ async function main() {
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')
     await page.keyboard.insertText(FIRST)
-    await until('the first line to reach the server', async () => (await detail()).code?.includes('split()'), SAVE_WAIT)
+    await until('the first line to reach the server', async () => (await detail()).answers[0]?.code?.includes('split()'), SAVE_WAIT)
     const before = await secondsLeft(page)
     const deadline = (await detail()).deadline
     step('the student signed in, opened the exam and typed; autosave reached the server')
@@ -145,10 +145,10 @@ async function main() {
     await typeAtEnd(page, SECOND)
     await page.getByText('Lost connection to the exam server.').waitFor({ timeout: SAVE_WAIT })
     await page.getByText('kept on this laptop').waitFor({ timeout: SAVE_WAIT })
-    if ((await detail()).code?.includes('print(a + b)')) throw new Error('The server got the code while offline?')
+    if ((await detail()).answers[0]?.code?.includes('print(a + b)')) throw new Error('The server got the code while offline?')
     step('drill 2, network off: the page says the code is kept on this laptop')
     await student.setOffline(false)
-    await until('the offline typing to reach the server', async () => (await detail()).code?.includes('print(a + b)'), SAVE_WAIT)
+    await until('the offline typing to reach the server', async () => (await detail()).answers[0]?.code?.includes('print(a + b)'), SAVE_WAIT)
     await page.getByText('Lost connection to the exam server.').waitFor({ state: 'hidden', timeout: SAVE_WAIT })
     step('drill 2, network back: the code typed offline reached the server by itself')
 
