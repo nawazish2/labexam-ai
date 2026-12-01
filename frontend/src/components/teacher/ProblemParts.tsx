@@ -275,8 +275,8 @@ export function TestsEditor({
             <thead>
               <tr>
                 <th className={cn(th, 'w-12')}>Test</th>
-                <th className={th}>{sql ? 'Database: SQL that makes the tables' : 'Input'}</th>
-                <th className={th}>{sql ? 'Rows the query returns' : 'Expected'}</th>
+                <th className={cn(th, 'w-1/2')}>{sql ? 'Database: SQL that makes the tables' : 'Input'}</th>
+                <th className={cn(th, 'w-1/2')}>{sql ? 'Rows the query returns' : 'Expected'}</th>
                 <th className={cn(th, 'w-[170px]')}>Shown to students</th>
                 <th className={cn(th, 'w-20')}>
                   <span className="sr-only">Remove</span>

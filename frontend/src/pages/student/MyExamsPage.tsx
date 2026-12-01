@@ -62,8 +62,11 @@ export function MyExamsPage() {
                   exam={exam}
                   status={openStatus(exam)}
                   action={
+                    // Before the teacher starts it there is only the waiting room (and its mic check)
                     <Button asChild variant="text" size="sm">
-                      <Link to={`/student/exams/${exam.exam_id}`}>Open</Link>
+                      <Link to={`/student/exams/${exam.exam_id}`}>
+                        {exam.exam_status === 'draft' && exam.state === 'not_started' ? 'Waiting room' : 'Open'}
+                      </Link>
                     </Button>
                   }
                 />
@@ -149,7 +152,7 @@ function paperSummary(answers: { languages: Language[] }[]): string {
 function openStatus(exam: MyExam): string {
   if (exam.state === 'coding') return 'Your paper is open'
   if (exam.state !== 'not_started') return 'Your viva is next'
-  return exam.exam_status === 'live' ? 'The exam has started' : 'Your teacher hasn’t started it yet'
+  return exam.exam_status === 'live' ? 'The exam has started' : 'Not started yet'
 }
 
 function ExamList({ title, children }: { title: string; children: React.ReactNode }) {
@@ -165,7 +168,8 @@ function Row({ exam, status, action }: { exam: MyExam; status: string; action?: 
   return (
     <li className="flex flex-wrap items-center gap-x-7 gap-y-1.5 border-b border-rule py-4">
       <span className="w-[110px] flex-none font-mono text-[15px] font-semibold">
-        {exam.started_at ? dayMonth(exam.started_at) : `Seat ${exam.seat}`}
+        {/* The seat matters once the exam is on; before that every row would repeat it */}
+        {exam.started_at ? dayMonth(exam.started_at) : exam.exam_status === 'live' ? `Seat ${exam.seat}` : '—'}
       </span>
       <span className="min-w-0 flex-[1_1_320px] text-[22px] font-medium text-pretty">{exam.title}</span>
       <span className="w-[220px] text-[17px] text-muted">{status}</span>

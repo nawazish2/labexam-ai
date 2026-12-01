@@ -8,7 +8,7 @@ import { Button, Chip, ChipGroup, StatePanel, Table, Td, TextField, Th } from '@
 import { TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
 import { clockTime, count as counted, countdown, dayMonth, marks } from '@/lib/format'
-import { type ExamSummary, type Phase, paperText, summaryPhase, useExams } from '@/lib/teacher'
+import { type ExamSummary, type Phase, questionCount, summaryPhase, useExams } from '@/lib/teacher'
 
 type Filter = 'all' | Phase
 
@@ -129,7 +129,7 @@ function ExamRow({ exam, phase }: { exam: ExamSummary; phase: Phase }) {
   const action = {
     draft: { label: 'Set up', to: `${base}/setup` },
     live: { label: 'Open the desk', to: `${base}/live` },
-    marking: { label: 'Mark', to: `${base}/results` },
+    marking: { label: 'Confirm marks', to: `${base}/results` },
     signed_off: { label: 'Results', to: `${base}/results` },
   }[phase]
   return (
@@ -143,15 +143,14 @@ function ExamRow({ exam, phase }: { exam: ExamSummary; phase: Phase }) {
           <span className="text-muted">Not started</span>
         )}
       </Td>
-      <Td className="font-medium">
-        <Link to={action.to} className="block max-w-[260px] truncate" title={exam.title}>
+      {/* Titles wrap rather than being cut short; the question names are on hover */}
+      <Td className="font-medium whitespace-normal">
+        <Link to={action.to} className="block min-w-[180px]">
           {exam.title}
         </Link>
       </Td>
-      <Td className="text-ink-2">
-        <span className="block max-w-[200px] truncate" title={exam.problem_titles.join(', ')}>
-          {paperText(exam.problem_titles)}
-        </span>
+      <Td className="text-ink-2" title={exam.problem_titles.join(', ')}>
+        {questionCount(exam.problem_titles)}
       </Td>
       <Td mono className="text-right">
         {exam.students}

@@ -226,89 +226,93 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
               compare={form}
               solution={{ ...form, problem_id: problem?.id ?? null, files: filesIn(form.files) }}
             />
-            <DataFilesPanel
-              files={form.files}
-              onChange={(files, added) => {
-                const low = form.time_limit_ms < DATA_LIMITS.time_limit_ms || form.memory_limit_mb < DATA_LIMITS.memory_limit_mb
-                if (added && form.files.length === 0 && low) {
-                  set({
-                    files,
-                    time_limit_ms: Math.max(form.time_limit_ms, DATA_LIMITS.time_limit_ms),
-                    memory_limit_mb: Math.max(form.memory_limit_mb, DATA_LIMITS.memory_limit_mb),
-                  })
-                  setRaised(true)
-                } else {
-                  set({ files })
-                }
-              }}
-            />
+            <Optional summary="Data files, for ML labs" open={form.files.length > 0}>
+              <DataFilesPanel
+                files={form.files}
+                onChange={(files, added) => {
+                  const low = form.time_limit_ms < DATA_LIMITS.time_limit_ms || form.memory_limit_mb < DATA_LIMITS.memory_limit_mb
+                  if (added && form.files.length === 0 && low) {
+                    set({
+                      files,
+                      time_limit_ms: Math.max(form.time_limit_ms, DATA_LIMITS.time_limit_ms),
+                      memory_limit_mb: Math.max(form.memory_limit_mb, DATA_LIMITS.memory_limit_mb),
+                    })
+                    setRaised(true)
+                  } else {
+                    set({ files })
+                  }
+                }}
+              />
+            </Optional>
           </Section>
 
           <Section number={3} title="Viva">
             {form.solution_language !== 'sql' && (
               <VivaInputsEditor inputs={form.viva_inputs} onChange={(viva_inputs) => set({ viva_inputs })} />
             )}
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 className="m-0 text-lg font-semibold">Backup questions</h3>
-                <span className="paper-cap">only if the model can’t write questions in time</span>
-              </div>
-              {form.viva_fallbacks.map((item, index) => (
-                <div key={index} className="flex flex-col gap-2 border-l-[3px] border-rule pl-4">
-                  <div className="flex items-start gap-2">
+            <Optional summary="Backup questions, if the model can’t write them" open={form.viva_fallbacks.length > 0}>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 className="m-0 text-lg font-semibold">Backup questions</h3>
+                  <span className="paper-cap">only if the model can’t write questions in time</span>
+                </div>
+                {form.viva_fallbacks.map((item, index) => (
+                  <div key={index} className="flex flex-col gap-2 border-l-[3px] border-rule pl-4">
+                    <div className="flex items-start gap-2">
+                      <textarea
+                        aria-label={`Backup question ${index + 1}`}
+                        value={item.question}
+                        rows={1}
+                        maxLength={1000}
+                        placeholder="Why does your code use a stack here?"
+                        onChange={(event) =>
+                          set({
+                            viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, question: event.target.value } : old)),
+                          })
+                        }
+                        className={`${textArea} font-semibold [field-sizing:content]`}
+                      />
+                      <Button
+                        variant="text"
+                        size="sm"
+                        aria-label={`Remove backup question ${index + 1}`}
+                        onClick={() => set({ viva_fallbacks: form.viva_fallbacks.filter((_, i) => i !== index) })}
+                      >
+                        Remove
+                      </Button>
+                    </div>
                     <textarea
-                      aria-label={`Backup question ${index + 1}`}
-                      value={item.question}
-                      rows={1}
-                      maxLength={1000}
-                      placeholder="Why does your code use a stack here?"
+                      aria-label={`What a good answer to question ${index + 1} covers`}
+                      value={item.answer}
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="A good answer covers: …"
                       onChange={(event) =>
                         set({
-                          viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, question: event.target.value } : old)),
+                          viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, answer: event.target.value } : old)),
                         })
                       }
-                      className={`${textArea} font-semibold [field-sizing:content]`}
+                      className={`${textArea} [field-sizing:content]`}
                     />
-                    <Button
-                      variant="text"
-                      size="sm"
-                      aria-label={`Remove backup question ${index + 1}`}
-                      onClick={() => set({ viva_fallbacks: form.viva_fallbacks.filter((_, i) => i !== index) })}
-                    >
-                      Remove
-                    </Button>
                   </div>
-                  <textarea
-                    aria-label={`What a good answer to question ${index + 1} covers`}
-                    value={item.answer}
-                    rows={2}
-                    maxLength={2000}
-                    placeholder="A good answer covers: …"
-                    onChange={(event) =>
-                      set({
-                        viva_fallbacks: form.viva_fallbacks.map((old, i) => (i === index ? { ...old, answer: event.target.value } : old)),
-                      })
-                    }
-                    className={`${textArea} [field-sizing:content]`}
-                  />
-                </div>
-              ))}
-              {form.viva_fallbacks.length === 0 && (
-                <p className="m-0 text-base text-muted">
-                  None yet. Without any, a student whose viva the model can’t write gets general questions about their own
-                  code.
-                </p>
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                className="self-start"
-                disabled={form.viva_fallbacks.length >= 5}
-                onClick={() => set({ viva_fallbacks: [...form.viva_fallbacks, { question: '', answer: '' }] })}
-              >
-                Add a backup question
-              </Button>
-            </div>
+                ))}
+                {form.viva_fallbacks.length === 0 && (
+                  <p className="m-0 text-base text-muted">
+                    None yet. Without any, a student whose viva the model can’t write gets general questions about their own
+                    code.
+                  </p>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="self-start"
+                  disabled={form.viva_fallbacks.length >= 5}
+                  onClick={() => set({ viva_fallbacks: [...form.viva_fallbacks, { question: '', answer: '' }] })}
+                >
+                  Add a backup question
+                </Button>
+              </div>
+            </Optional>
           </Section>
         </div>
 
@@ -384,5 +388,19 @@ function ProblemEditor({ problem }: { problem: Problem | null }) {
         )}
       </Dialog>
     </TeacherPage>
+  )
+}
+
+/** A part most problems leave empty: folded until it has something, so the form stays short. */
+function Optional({ summary, open, children }: { summary: string; open: boolean; children: React.ReactNode }) {
+  const [shown, setShown] = useState(open)
+  return (
+    <details open={shown} onToggle={(event) => setShown(event.currentTarget.open)} className="group">
+      <summary className="cursor-pointer list-none text-lg font-semibold text-ink-2 hover:text-ink group-open:mb-3 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="mr-2 inline-block font-mono group-open:rotate-90">›</span>
+        {summary}
+      </summary>
+      {children}
+    </details>
   )
 }

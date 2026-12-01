@@ -13,6 +13,7 @@ export function HighlightedCode({
   firstLine = 1,
   highlight = [],
   label,
+  wrap = false,
   className,
 }: {
   code: string
@@ -22,6 +23,8 @@ export function HighlightedCode({
   highlight?: number[]
   /** What the code is, for screen readers */
   label: string
+  /** Wrap long lines inside the box instead of scrolling sideways (narrow panels) */
+  wrap?: boolean
   className?: string
 }) {
   const marked = new Set(highlight)
@@ -33,7 +36,7 @@ export function HighlightedCode({
           const n = firstLine + i
           const on = marked.has(n)
           return (
-            <div key={n} className={cn('flex min-w-fit', on && 'bg-highlighter')}>
+            <div key={n} className={cn('flex', !wrap && 'min-w-fit', on && 'bg-highlighter')}>
               <span
                 aria-hidden="true"
                 className={cn(
@@ -43,7 +46,7 @@ export function HighlightedCode({
               >
                 {n}
               </span>
-              <code className="pr-6 pl-4 whitespace-pre">
+              <code className={cn('pr-6 pl-4', wrap ? 'min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap' : 'whitespace-pre')}>
                 {on && <span className="sr-only">Highlighted: </span>}
                 {text || ' '}
               </code>

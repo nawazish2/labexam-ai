@@ -33,6 +33,7 @@ import {
   useRunCopyCheck,
   version,
   paperText,
+  questionLabel,
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
@@ -142,6 +143,7 @@ function Pairs({ exam, check }: { exam: Exam; check: CopyCheck }) {
                     {item.first.name} · {item.second.name}
                   </span>
                   <span className="font-mono text-13 text-muted">
+                    {exam.questions.length > 1 && `${questionLabel(item.position)} · `}
                     {item.first.seat} · {item.second.seat}
                     {item.neighbours && ' · next to each other'}
                   </span>
@@ -195,7 +197,9 @@ function PairView({ exam, pair }: { exam: Exam; pair: CopyPair }) {
           <span className="paper-num text-[40px]">{percent(pair.similarity)}</span>
         )}
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[24px] font-semibold">of the code matches</span>
+          <span className="text-[24px] font-semibold">
+            of the code matches{exam.questions.length > 1 && ` · ${questionLabel(pair.position)}`}
+          </span>
           <span className="text-base text-muted">
             {pair.matches.length === 1 ? 'One matching section' : `${pair.matches.length} matching sections`}, highlighted in
             both answers
@@ -250,7 +254,7 @@ function Side({ side, lines }: { side: CopySide; lines: number[] }) {
         </span>
       </div>
       <div className="ruled" style={{ '--ruled-offset': '12px' } as React.CSSProperties}>
-        <HighlightedCode code={side.code} highlight={lines} label={`${side.name}’s answer`} />
+        <HighlightedCode wrap code={side.code} highlight={lines} label={`${side.name}’s answer`} />
       </div>
     </Card>
   )

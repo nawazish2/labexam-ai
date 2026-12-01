@@ -277,7 +277,7 @@ export const PHASE_NAMES: Record<Phase, string> = {
   draft: 'Draft',
   live: 'Live',
   marking: 'Marking',
-  signed_off: 'Signed off',
+  signed_off: 'Confirmed',
 }
 
 /**
@@ -316,9 +316,9 @@ export const LOOKS: Record<SeatLook, { name: string; tone: Tone }> = {
   coding: { name: 'Coding', tone: 'blue' },
   tests: { name: 'Tests running', tone: 'amber' },
   viva: { name: 'In viva', tone: 'teal' },
-  ready: { name: 'Ready to sign off', tone: 'ready' },
+  ready: { name: 'Ready to confirm', tone: 'ready' },
   needs_you: { name: 'Needs you', tone: 'orange' },
-  signed_off: { name: 'Signed off', tone: 'green' },
+  signed_off: { name: 'Confirmed', tone: 'green' },
 }
 
 /** Whether any of the seat's answers is still being graded, or failed to be */
@@ -341,6 +341,13 @@ export function testsPassed(seat: Seat): { passed: number; total: number } | nul
 /** "V03" on a one-question exam; "V03 · V01 · V07" for Q1, Q2 and Q3 */
 export function versions(seat: Seat): string {
   return seat.answers.map((a) => version(a.variant_number)).join(' · ')
+}
+
+/** For a narrow table cell: the one problem's name, or just "3 questions" (names on hover) */
+export function questionCount(titles: string[]): string {
+  if (titles.length === 0) return 'No questions yet'
+  if (titles.length === 1) return withoutSubject(titles)[0]
+  return `${titles.length} questions`
 }
 
 /** What the exam asks: its one problem, or "3 questions: Stacks, Queues, Graphs" */
@@ -585,9 +592,9 @@ function happened(before: Seat, after: Seat): Omit<Activity, 'id' | 'at'> | null
       case 'scored':
         return after.needs_review > 0
           ? { ...who, text: 'finished the viva; an answer needs your score', tone: 'orange' }
-          : { ...who, text: 'finished the viva, ready to sign off', tone: 'dark' }
+          : { ...who, text: 'finished the viva, ready to confirm', tone: 'dark' }
       case 'finalised':
-        return { ...who, text: 'signed off', tone: 'green' }
+        return { ...who, text: 'mark confirmed', tone: 'green' }
       default:
         return null
     }
@@ -723,9 +730,9 @@ export function rowLetter(row: number) {
   return String.fromCharCode(65 + row)
 }
 
-/** `V07` */
+/** How a variant is named everywhere: "Base" for the teacher's own problem, then "V01", "V02"… */
 export function version(number: number) {
-  return `V${String(number).padStart(2, '0')}`
+  return number === 0 ? 'Base' : `V${String(number).padStart(2, '0')}`
 }
 
 /** One answer of a pair the copy check found alike */

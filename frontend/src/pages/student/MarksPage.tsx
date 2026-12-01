@@ -186,13 +186,16 @@ function Breakdown({ data }: { data: MyMarks }) {
               </Td>
             </tr>
           )}
-          <tr>
-            <Td className="whitespace-normal">Suggested total</Td>
-            <Td className="py-2 whitespace-normal">Before your teacher’s review</Td>
-            <Td mono className="text-right whitespace-nowrap">
-              {marks(suggested)} / {data.out_of}
-            </Td>
-          </tr>
+          {/* Only worth a line when the teacher's mark differs from what the parts add up to */}
+          {marks(suggested) !== marks(data.total) && (
+            <tr>
+              <Td className="whitespace-normal">Suggested total</Td>
+              <Td className="py-2 whitespace-normal">Before your teacher’s review</Td>
+              <Td mono className="text-right whitespace-nowrap">
+                {marks(suggested)} / {data.out_of}
+              </Td>
+            </tr>
+          )}
           <tr>
             <Td className="font-semibold whitespace-normal">Teacher’s final mark</Td>
             <Td className="py-2 whitespace-normal">

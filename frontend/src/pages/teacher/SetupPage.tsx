@@ -184,13 +184,20 @@ export function SetupPage() {
                 <Button onClick={() => setStarting(true)} disabled={!!missing}>
                   Start the exam
                 </Button>
-                <Button
-                  variant="secondary"
-                  disabled={!dirty || !!problemIn(form) || save.isPending}
-                  onClick={() => save.mutate(form, { onSuccess: (exam) => setForm(fromExam(exam)) })}
-                >
-                  {save.isPending ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
-                </Button>
+                {/* A greyed "Saved" button looked broken; with nothing to save it says so in words */}
+                {dirty || save.isPending ? (
+                  <Button
+                    variant="secondary"
+                    disabled={!!problemIn(form) || save.isPending}
+                    onClick={() => save.mutate(form, { onSuccess: (exam) => setForm(fromExam(exam)) })}
+                  >
+                    {save.isPending ? 'Saving…' : 'Save changes'}
+                  </Button>
+                ) : (
+                  <span className="flex items-center gap-2 font-mono text-13 font-semibold text-ink-2">
+                    <Tick label={null} className="size-4" /> All changes saved
+                  </span>
+                )}
                 <span className="text-base text-muted">{missing ?? 'Saved as a draft until you start it.'}</span>
               </>
             )}
@@ -264,10 +271,11 @@ export function SetupPage() {
 /** The summary card beside the form: the exam in a few lines, and its buttons. */
 function Summary({ form, seated, variants, children }: { form: ExamIn; seated?: number; variants?: number; children: React.ReactNode }) {
   const problems = useProblems()
-  const titles = form.questions.map((q) => problems.data?.find((item) => item.id === q.problem_id)?.title ?? 'Not picked')
+  const titles = form.questions.map((q) => problems.data?.find((item) => item.id === q.problem_id)?.title ?? 'Not picked yet')
   const tests = testMarks(form)
   const rows: [string, string][] = [
-    titles.length === 1 ? ['Problem', titles[0]] : ['Questions', titles.map((t, i) => `${questionLabel(i)} ${t}`).join(' · ')],
+    // One line per question, never cut short
+    titles.length === 1 ? ['Question', titles[0]] : ['Questions', titles.map((t, i) => `${questionLabel(i)} ${t}`).join('\n')],
     ['Time', `${form.duration_minutes || 0} minutes`],
     ['Languages', form.languages.map((language) => LANGUAGE_NAMES[language].split(' ')[0]).join(', ') || 'None'],
     ['Marks', form.viva_marks > 0 ? `${tests} tests + ${form.viva_marks} viva` : `${tests} tests, no viva`],
@@ -281,7 +289,7 @@ function Summary({ form, seated, variants, children }: { form: ExamIn; seated?: 
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-b border-rule px-5 py-2.5">
             <dt className="paper-cap flex-none">{label}</dt>
-            <dd className="m-0 min-w-0 truncate text-right text-[17px]" title={value}>
+            <dd className="m-0 min-w-0 text-right text-[17px] break-words whitespace-pre-line">
               {value}
             </dd>
           </div>
@@ -363,7 +371,9 @@ function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: 
                   {questionLabel(index)}
                 </span>
                 <SelectField
-                  label={several ? `${questionLabel(index)} problem` : 'Problem'}
+                  // "Q1" is already beside it; screen readers get it from aria-label
+                  label="Problem"
+                  aria-label={several ? `${questionLabel(index)} problem` : undefined}
                   value={question.problem_id || ''}
                   disabled={locked}
                   error={chosen && chosen.pool === 0 ? 'No variant of this problem is ready yet: approve some first.' : undefined}
@@ -482,8 +492,9 @@ function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: 
             Marks come only from the hidden tests and the viva. The copy check and activity hints never change a mark.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-4">
           <TextField
+            wrapperClassName="w-36"
             label="Rows"
             type="number"
             inputMode="numeric"
@@ -494,6 +505,7 @@ function ExamForm({ form, onChange, locked = false }: { form: ExamIn; onChange: 
             onChange={(event) => set('rows', event.target.valueAsNumber)}
           />
           <TextField
+            wrapperClassName="w-36"
             label="Seats per row"
             type="number"
             inputMode="numeric"
@@ -569,7 +581,7 @@ function SeatPlan({ exam, locked, dirty }: { exam: Exam; locked: boolean; dirty:
                   <span className={cn('text-[11px]', seat.id === selected ? 'text-sheet/80' : 'text-muted')}>{label}</span>
                   {several ? (
                     <span className="text-[11px] font-semibold whitespace-nowrap">
-                      {seat.answers.map((a) => `V${a.variant_number}`).join(' ')}
+                      {seat.answers.map((a) => version(a.variant_number)).join(' ')}
                     </span>
                   ) : (
                     <span className="text-sm font-semibold">{versions(seat)}</span>
