@@ -26,6 +26,7 @@ import {
   type VariantIn,
 } from '@/lib/problems'
 import { LANGUAGE_NAMES } from '@/lib/student'
+import { version } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
 
@@ -65,8 +66,8 @@ export function VersionsPage() {
 
 type Editing = { variant: Variant | null } | null
 
-/** "V07": how a variant is named everywhere */
-const vName = (variant: Variant) => (variant.number === 0 ? 'Base' : `V${String(variant.number).padStart(2, '0')}`)
+/** "Base" or "V07", the same name as on every other page */
+const vName = (variant: Variant) => version(variant.number)
 
 function Versions({ problem }: { problem: Problem }) {
   const generation = useGeneration(problem.id)
@@ -95,10 +96,10 @@ function Versions({ problem }: { problem: Problem }) {
       variant="secondary"
       className="w-full"
       disabled={!originalPasses || actions.generate.isPending}
-      title={originalPasses ? undefined : 'Your solution has to pass its tests first'}
+      title={originalPasses ? `Asks the AI for ${want} more` : 'Your solution has to pass its tests first'}
       onClick={() => actions.generate.mutate(want)}
     >
-      {actions.generate.isPending ? 'Asking the AI…' : `Draft ${want} more`}
+      {actions.generate.isPending ? 'Asking the AI…' : 'Draft more variants'}
     </Button>
   )
 
@@ -129,6 +130,11 @@ function Versions({ problem }: { problem: Problem }) {
                 <span className="paper-num text-[54px] leading-none">{pool}</span>
                 <span className="text-xl text-muted">{pool < POOL_MIN ? `of ${POOL_MIN} needed` : 'ready'}</span>
               </span>
+              {inPool(original) && pool > 1 && (
+                <span className="text-base text-muted">
+                  Your base and {pool - 1} {pool === 2 ? 'variant' : 'variants'}
+                </span>
+              )}
             </div>
             <div className="flex flex-col gap-3 px-5 py-4">
               <p className="m-0 text-[17px] leading-normal text-ink-2">

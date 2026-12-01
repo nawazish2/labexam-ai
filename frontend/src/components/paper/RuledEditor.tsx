@@ -100,6 +100,9 @@ export default function RuledEditor({
           occurrencesHighlight: 'off',
           selectionHighlight: false,
           guides: { indentation: false },
+          // Long lines wrap instead of running off the sheet's right edge unseen
+          wordWrap: 'on',
+          wrappingIndent: 'indent',
           scrollbar: { vertical: 'hidden', horizontal: 'auto', alwaysConsumeMouseWheel: false, horizontalScrollbarSize: 10 },
         }}
       />

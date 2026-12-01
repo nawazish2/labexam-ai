@@ -2,15 +2,13 @@
 // the teacher's solution and tests; its variants are what students get. A problem is ready once
 // enough variants are approved and pass their own tests.
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Button, Chip, ChipGroup, StatePanel, Table, Td, TextField, Th } from '@/components/paper'
 import { TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
-import { dayOrToday } from '@/lib/format'
 import { POOL_MIN, type ProblemState, problemState } from '@/lib/problems'
-import { LANGUAGE_NAMES } from '@/lib/student'
 import { type ProblemSummary, useProblems } from '@/lib/teacher'
 
 type Filter = 'all' | ProblemState
@@ -93,7 +91,6 @@ export function ProblemsPage() {
                 <Th className="text-right">Hidden tests</Th>
                 <Th className="text-right">Variants ready</Th>
                 <Th>Your solution</Th>
-                <Th>Updated</Th>
                 <Th>
                   <span className="sr-only">Actions</span>
                 </Th>
@@ -102,7 +99,7 @@ export function ProblemsPage() {
             <tbody>
               {shown.length === 0 ? (
                 <tr>
-                  <Td colSpan={7}>
+                  <Td colSpan={6}>
                     <span className="flex flex-wrap items-center gap-4">
                       <span className="text-muted italic">No problems match.</span>
                       <Button
@@ -119,13 +116,26 @@ export function ProblemsPage() {
                   </Td>
                 </tr>
               ) : (
-                shown.map((problem) => <Row key={problem.id} problem={problem} />)
+                bySubject(shown).map(([subject, group]) => (
+                  <Fragment key={subject ?? ''}>
+                    {subject !== null && (
+                      <tr>
+                        <th colSpan={6} scope="colgroup" className="border-b border-ink px-3 pt-6 pb-2 text-left text-[21px] font-semibold">
+                          {subject}
+                        </th>
+                      </tr>
+                    )}
+                    {group.map(({ problem, name }) => (
+                      <Row key={problem.id} problem={problem} name={name} />
+                    ))}
+                  </Fragment>
+                ))
               )}
             </tbody>
           </Table>
           <p className="m-0 text-base text-muted">
-            Variants are written by the AI model on the lab server, then checked by running their own solution against
-            their own tests. Nothing leaves the college.
+            The AI drafts variants; each one is checked by running its own solution against its own tests before you
+            approve it.
           </p>
         </div>
       )}
@@ -133,15 +143,35 @@ export function ProblemsPage() {
   )
 }
 
-function Row({ problem }: { problem: ProblemSummary }) {
+/** "DBMS: SQL: joins" → subject "DBMS", name "SQL: joins". Titles without a subject stay whole. */
+function splitTitle(title: string): { subject: string | null; name: string } {
+  const match = /^([A-Za-z][\w &+.-]{0,15}):\s+(.+)$/.exec(title)
+  return match ? { subject: match[1], name: match[2] } : { subject: null, name: title }
+}
+
+/** Problems grouped under their subject, in first-seen order. One subject or none: a single unnamed group. */
+function bySubject(problems: ProblemSummary[]): [string | null, { problem: ProblemSummary; name: string }[]][] {
+  const split = problems.map((problem) => ({ problem, ...splitTitle(problem.title) }))
+  const subjects = new Set(split.map((row) => row.subject))
+  if (subjects.size < 2 || subjects.has(null)) {
+    return [[null, split.map(({ problem }) => ({ problem, name: problem.title }))]]
+  }
+  const groups = new Map<string, { problem: ProblemSummary; name: string }[]>()
+  for (const { problem, subject, name } of split) {
+    groups.set(subject!, [...(groups.get(subject!) ?? []), { problem, name }])
+  }
+  return [...groups]
+}
+
+function Row({ problem, name }: { problem: ProblemSummary; name: string }) {
   const state = problemState(problem)
   const to = `${HOME.teacher}/problems/${problem.id}`
   return (
     <tr>
       <Td>
         <span className="flex flex-col">
-          <Link to={to} className="block max-w-[340px] truncate font-medium" title={problem.title}>
-            {problem.title}
+          <Link to={to} className="block max-w-[340px] font-medium text-pretty" title={problem.title}>
+            {name}
           </Link>
           {problem.exams > 0 && (
             <span className="text-base text-muted">used by {problem.exams === 1 ? 'one exam' : `${problem.exams} exams`}</span>
@@ -149,7 +179,7 @@ function Row({ problem }: { problem: ProblemSummary }) {
         </span>
       </Td>
       <Td className="text-ink-2">
-        {problem.language === 'sql' ? 'SQL' : `Code · ${LANGUAGE_NAMES[problem.language]}`}
+        {problem.language === 'sql' ? 'SQL' : 'Code'}
         {problem.data_files > 0 && ` · ${problem.data_files} ${problem.data_files === 1 ? 'file' : 'files'}`}
       </Td>
       <Td mono className="text-right">
@@ -169,7 +199,6 @@ function Row({ problem }: { problem: ProblemSummary }) {
               ? 'Passes its tests'
               : <span className="font-semibold text-ink">Fails its tests</span>}
       </Td>
-      <Td className="text-ink-2">{dayOrToday(problem.updated_at)}</Td>
       <Td className="text-right">
         <span className="inline-flex gap-1">
           <Button asChild variant="text" size="sm">

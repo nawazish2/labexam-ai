@@ -46,7 +46,6 @@ import {
 } from '@/lib/teacher'
 import { cn } from '@/lib/utils'
 
-type Tab = 'work' | 'viva' | 'hints'
 
 export function StudentPage() {
   const { exam } = useExamContext()
@@ -81,20 +80,13 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
   const review = useReview(exam.id, seat.id, following)
   useFollowSeat(exam.id, seat)
   const hasViva = exam.viva_marks > 0
-  const [tab, setTab] = useState<Tab>('work')
-  // Which question's code and tests the Work tab shows: 0 for Q1
+  // Which question's code and tests are shown: 0 for Q1
   const [shown, setShown] = useState(0)
   const results = `${HOME.teacher}/exams/${exam.id}/results`
   const look = seatLook(seat)
   const several = seat.answers.length > 1
   const languages = [...new Set(seat.answers.flatMap((a) => (a.language ? [LANGUAGE_NAMES[a.language]] : [])))]
   const answer = seat.answers[shown]
-
-  const tabs: { key: Tab; label: string }[] = [
-    { key: 'work', label: 'Work and tests' },
-    ...(hasViva ? [{ key: 'viva' as const, label: 'Viva transcript' }] : []),
-    { key: 'hints', label: 'Hints' },
-  ]
 
   return (
     <TeacherPage>
@@ -117,41 +109,29 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
               {look === 'needs_you' ? needsWhat(seat) : STATE_NAMES[seat.state]}
             </span>
           </div>
-          <div role="tablist" aria-label="About this student" className="flex flex-wrap gap-x-6 border-b border-rule">
-            {tabs.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.key}
-                onClick={() => setTab(item.key)}
-                className={cn(
-                  'paper-focus -mb-px min-h-11 cursor-pointer border-b-[3px] bg-transparent py-2 font-mono text-sm font-semibold',
-                  tab === item.key ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          {tab === 'work' && (
-            <>
-              {several && <QuestionPicker answers={seat.answers} shown={shown} onShow={setShown} />}
-              <CodeSheet
-                detail={detail.data}
-                answer={detail.data?.answers.find((a) => a.id === answer?.id)}
-                loading={detail.isPending}
-              />
-              <HiddenTests
-                key={answer?.id}
-                submissionId={answer?.submission_id ?? undefined}
-                title={several ? `Hidden tests · ${questionLabel(shown)}` : 'Hidden tests'}
-              />
-            </>
+          {/* One page from top to bottom: the work, then the viva, then the log */}
+          <section aria-label="Work and tests" className="flex flex-col gap-6">
+            {several && <QuestionPicker answers={seat.answers} shown={shown} onShow={setShown} />}
+            <CodeSheet
+              detail={detail.data}
+              answer={detail.data?.answers.find((a) => a.id === answer?.id)}
+              loading={detail.isPending}
+            />
+            <HiddenTests
+              key={answer?.id}
+              submissionId={answer?.submission_id ?? undefined}
+              title={several ? `Hidden tests · ${questionLabel(shown)}` : 'Hidden tests'}
+            />
+          </section>
+          {hasViva && (
+            <section aria-labelledby="viva-h" className="flex flex-col gap-4">
+              <h2 id="viva-h" className="m-0 border-t-[1.5px] border-ink pt-6 text-[26px] font-semibold">
+                Viva
+              </h2>
+              {review.data ? <VivaTab review={review.data} /> : <StatePanel kind="loading" title="Loading the viva…" className="py-16" />}
+            </section>
           )}
-          {tab === 'viva' &&
-            (review.data ? <VivaTab review={review.data} /> : <StatePanel kind="loading" title="Loading the viva…" className="py-16" />)}
-          {tab === 'hints' && <HintsTab seat={seat} detail={detail.data} review={review.data} />}
+          <ActivityLog detail={detail.data} review={review.data} />
         </div>
 
         <aside aria-label="Marks" className="flex w-full max-w-[400px] min-w-0 flex-[1_1_340px] flex-col gap-4">
@@ -162,6 +142,7 @@ function OneStudent({ seat, previous, next }: { seat: Seat; previous?: Seat; nex
           ) : (
             <StatePanel kind="loading" title="Loading the marks…" className="py-10" />
           )}
+          <HintsCard seat={seat} detail={detail.data} />
           <p className="m-0 text-base text-muted">
             Only the hidden tests and the viva make the mark, and you have the final say. Hints and copy checks never change a
             mark. Spoken answers are kept only as text.
@@ -734,12 +715,54 @@ const EVENTS: Record<string, string> = {
   online: 'Back online',
 }
 
-function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail; review?: Review }) {
+/** The hints beside the marks: worth a look, never part of the mark */
+function HintsCard({ seat, detail }: { seat: Seat; detail?: SessionDetail }) {
   const { exam } = useExamContext()
-  if (!detail) return <StatePanel kind="loading" title="Loading the hints…" className="py-16" />
-  const pastes = detail.events.filter((event) => event.kind === 'paste')
-  const chars = pastes.reduce((sum, event) => sum + (event.chars ?? 0), 0)
+  const chars = (detail?.events ?? []).filter((event) => event.kind === 'paste').reduce((sum, event) => sum + (event.chars ?? 0), 0)
   const copy = seat.copy_match !== null && seat.copy_match >= COPY_HINT
+  return (
+    <Card>
+      <CardHeader title="Hints" aside={<span className="paper-cap">never change marks</span>} />
+      <DefinitionRows
+        rows={[
+          {
+            label: 'Copy check',
+            value:
+              seat.copy_match === null ? (
+                exam.status === 'ended' && seat.answers.some((a) => a.status) ? 'not compared' : 'after the exam'
+              ) : copy ? (
+                <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-[22px]">
+                  closest match {percent(seat.copy_match)}
+                </Link>
+              ) : (
+                'no close match'
+              ),
+          },
+          {
+            label: 'AI-code detector',
+            value:
+              seat.ai_score === null ? (
+                seat.answers.some((a) => a.status) ? 'no score' : 'no answer'
+              ) : seat.ai_flagged ? (
+                <span className="red-pen text-[22px]">{percent(seat.ai_score)} · above its line</span>
+              ) : (
+                percent(seat.ai_score)
+              ),
+          },
+          {
+            label: 'Pasted text',
+            value: seat.pastes ? `${seat.pastes} ${seat.pastes === 1 ? 'time' : 'times'}${chars ? ` · ${chars} characters` : ''}` : 'never',
+          },
+          { label: 'Left the window', value: seat.focus_lost ? `${seat.focus_lost} ${seat.focus_lost === 1 ? 'time' : 'times'}` : 'never' },
+        ]}
+      />
+    </Card>
+  )
+}
+
+/** Everything that happened, in time order: start, pastes, hand-in, viva, and every mark change */
+function ActivityLog({ detail, review }: { detail?: SessionDetail; review?: Review }) {
+  if (!detail) return <StatePanel kind="loading" title="Loading the activity log…" className="py-16" />
   const autosaves = detail.answers.reduce((sum, a) => sum + a.snapshots.length, 0)
   const several = detail.answers.length > 1
 
@@ -770,42 +793,6 @@ function HintsTab({ seat, detail, review }: { seat: Seat; detail?: SessionDetail
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader title="Hints" aside={<span className="paper-cap">never change marks</span>} />
-        <DefinitionRows
-          rows={[
-            {
-              label: 'Copy check',
-              value:
-                seat.copy_match === null ? (
-                  exam.status === 'ended' && seat.answers.some((a) => a.status) ? 'not compared' : 'after the exam'
-                ) : copy ? (
-                  <Link to={`${HOME.teacher}/exams/${exam.id}/copy`} className="red-pen text-[22px]">
-                    closest match {percent(seat.copy_match)}
-                  </Link>
-                ) : (
-                  'no close match'
-                ),
-            },
-            {
-              label: 'AI-code detector',
-              value:
-                seat.ai_score === null ? (
-                  seat.answers.some((a) => a.status) ? 'no score' : 'no answer'
-                ) : seat.ai_flagged ? (
-                  <span className="red-pen text-[22px]">{percent(seat.ai_score)} · above its line</span>
-                ) : (
-                  percent(seat.ai_score)
-                ),
-            },
-            {
-              label: 'Pasted text',
-              value: seat.pastes ? `${seat.pastes} ${seat.pastes === 1 ? 'time' : 'times'}${chars ? ` · ${chars} characters` : ''}` : 'never',
-            },
-            { label: 'Left the window', value: seat.focus_lost ? `${seat.focus_lost} ${seat.focus_lost === 1 ? 'time' : 'times'}` : 'never' },
-          ]}
-        />
-      </Card>
       <Card>
         <CardHeader
           title="Activity log"

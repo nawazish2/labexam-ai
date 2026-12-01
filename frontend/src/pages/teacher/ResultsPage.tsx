@@ -129,7 +129,8 @@ export function ResultsPage() {
               { label: 'Waiting for you', value: count('needs_you') + count('ready'), flag: count('needs_you') > 0 },
               { label: 'Absent', value: count('absent') },
               {
-                label: 'Class average',
+                // Until every present student is confirmed, the average is of suggested marks
+                label: count('confirmed') === present && present > 0 ? 'Class average' : 'Suggested average',
                 value: average === null ? '–' : marks(Math.round(average * 10) / 10),
                 suffix: `/ ${outOf}`,
               },
@@ -182,6 +183,7 @@ export function ResultsPage() {
                       <Th>Roll no.</Th>
                       <Th>Student</Th>
                       <Th>Seat</Th>
+                      <Th>Variants</Th>
                       <Th className="text-right">Tests / {exam.test_marks}</Th>
                       {exam.viva_marks > 0 && <Th className="text-right">Viva / {exam.viva_marks}</Th>}
                       <Th className="text-right">Suggested / {outOf}</Th>
@@ -257,7 +259,7 @@ function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
             : look === 'coding'
               ? 'Writing'
               : LOOKS[look].name
-  const action = look === 'needs_you' ? 'Mark' : look === 'ready' ? 'Review' : 'Open'
+  const action = look === 'needs_you' ? 'Score' : look === 'ready' ? 'Review' : 'Open'
   return (
     <tr>
       <Td mono>{seat.roll_no ?? '—'}</Td>
@@ -266,9 +268,8 @@ function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
           {seat.name}
         </Link>
       </Td>
-      <Td mono>
-        {seat.seat} · {versions(seat)}
-      </Td>
+      <Td mono>{seat.seat}</Td>
+      <Td mono>{versions(seat)}</Td>
       <Td mono className="text-right">
         {seat.answers.some((a) => a.status !== null) ? num(seat.marks.tests) : '–'}
       </Td>
@@ -285,7 +286,7 @@ function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
       </Td>
       <Td className={look === 'needs_you' ? 'font-semibold' : undefined}>{status}</Td>
       <Td className="text-right">
-        <Button asChild variant={action === 'Mark' ? 'primary' : 'text'} size="sm">
+        <Button asChild variant={action === 'Score' ? 'primary' : 'text'} size="sm">
           <Link to={to}>{action}</Link>
         </Button>
       </Td>
@@ -294,7 +295,7 @@ function Row({ seat, exam }: { seat: Seat; exam: Exam }) {
 }
 
 function downloadCsv(exam: Exam) {
-  const header = ['Seat', 'Roll no', 'Name', 'Version', 'Tests', 'Viva', 'Total', 'Out of', 'Status', 'Pastes', 'Left window', 'AI score', 'Copy match']
+  const header = ['Seat', 'Roll no', 'Name', 'Variants', 'Tests', 'Viva', 'Total', 'Out of', 'Status', 'Pastes', 'Left window', 'AI score', 'Copy match']
   const rows = [...exam.sessions].sort(bySeat).map((seat) => {
     const look = seatLook(seat)
     return [

@@ -14,12 +14,14 @@ import {
   DialogClose,
   ErrorBanner,
   Pager,
+  SelectField,
   StatePanel,
   StatRow,
   Table,
   Td,
   TextField,
   Th,
+  Tick,
 } from '@/components/paper'
 import { ExamHeading, TeacherPage } from '@/components/teacher/Paper'
 import { HOME } from '@/lib/auth'
@@ -109,12 +111,13 @@ export function LivePage() {
   return (
     <TeacherPage>
       <ExamHeading
-        label={phase === 'live' ? 'Invigilator’s desk · live' : 'Invigilator’s desk'}
+        label={phase === 'live' ? 'Invigilator’s desk · live' : phase !== 'draft' ? 'Invigilator’s desk · ended' : 'Invigilator’s desk'}
         facts={[
           paperText(exam.questions.map((q) => q.problem_title)),
           `${seats.length} students`,
           `${variants} ${variants === 1 ? 'variant' : 'variants'}`,
           exam.started_at && `started ${clockTime(exam.started_at)}`,
+          phase !== 'live' && phase !== 'draft' && exam.ends_at && `ended ${clockTime(exam.ends_at)}`,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -165,11 +168,24 @@ export function LivePage() {
                 <Chip label="List" selected={view === 'list'} onClick={() => setView('list')} />
                 <Chip label="Room" selected={view === 'room'} onClick={() => setView('room')} />
               </ChipGroup>
-              <ChipGroup label="Show students">
+              <ChipGroup label="Show students" className="hidden sm:flex">
                 {FILTERS.map((f) => (
                   <Chip key={f.key} label={f.label} count={count(f.key)} selected={filter === f.key} onClick={() => pick(f.key)} />
                 ))}
               </ChipGroup>
+              {/* On a phone six chips take three lines; one select says the same */}
+              <SelectField
+                label="Show"
+                value={filter}
+                onChange={(event) => pick(event.target.value as Filter)}
+                wrapperClassName="w-full sm:hidden"
+              >
+                {FILTERS.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label} ({count(f.key)})
+                  </option>
+                ))}
+              </SelectField>
               <div className="flex-1" />
               <TextField
                 label="Find"
@@ -239,7 +255,7 @@ function status(seat: Seat): string {
     case 'needs_you':
       return needsWhat(seat)
     case 'signed_off':
-      return 'Signed off'
+      return 'Confirmed'
   }
 }
 
@@ -329,12 +345,13 @@ function Room({ seats, shown }: { seats: Seat[]; shown: Set<number> }) {
   const { exam } = useExamContext()
   const at = new Map(seats.map((seat) => [`${seat.row}:${seat.col}`, seat]))
   const aisle = aisleAfter(exam.cols)
-  const columns = [`repeat(${aisle}, minmax(92px, 1fr))`, aisle < exam.cols ? `20px repeat(${exam.cols - aisle}, minmax(92px, 1fr))` : ''].join(' ')
+  // Fixed-width desks, so a small room keeps the shape of a room instead of stretching
+  const columns = [`repeat(${aisle}, 112px)`, aisle < exam.cols ? `20px repeat(${exam.cols - aisle}, 112px)` : ''].join(' ')
   return (
     <div className="flex flex-col gap-3">
       <p className="paper-cap m-0 border-b border-rule pb-2.5 text-center">Front · teacher’s desk</p>
       <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label="Room">
-        <div className="grid gap-2" style={{ gridTemplateColumns: columns }}>
+        <div className="mx-auto grid w-fit gap-2" style={{ gridTemplateColumns: columns }}>
           {Array.from({ length: exam.rows }, (_, row) =>
             Array.from({ length: exam.cols }, (_, col) => {
               const seat = at.get(`${row}:${col}`)
@@ -361,15 +378,18 @@ function Room({ seats, shown }: { seats: Seat[]; shown: Set<number> }) {
                       look === 'coding' && 'bg-sheet-input',
                       (look === 'tests' || look === 'viva') && 'border-double border-[3px] bg-sheet',
                       look === 'needs_you' && 'bg-sheet',
-                      done && 'bg-ink text-sheet',
+                      done && 'bg-ruled-line',
                       !shown.has(seat.id) && 'opacity-25',
                     )}
                   >
-                    <span className={cn('font-mono text-[11px]', done ? 'text-sheet/75' : 'text-muted')}>{label}</span>
+                    <span className="flex items-center gap-1 font-mono text-[11px] text-muted">
+                      {label}
+                      {done && <Tick label="Done" className="size-3.5" />}
+                    </span>
                     <span className="truncate text-[15px] font-medium">{shortName(seat.name)}</span>
                     <span className={cn('truncate font-mono text-[11px]', look === 'needs_you' && 'font-semibold')}>{status(seat)}</span>
                     {flagged(seat) && (
-                      <span className="red-pen absolute top-0.5 right-1.5 text-xl leading-none" aria-label="flagged">
+                      <span className="red-pen absolute top-0 right-1.5 text-[30px] leading-none font-semibold" aria-label="flagged">
                         !
                       </span>
                     )}
@@ -381,9 +401,37 @@ function Room({ seats, shown }: { seats: Seat[]; shown: Set<number> }) {
           )}
         </div>
       </div>
-      <p className="m-0 text-base text-muted">
-        Dashed: not here yet. Plain: writing. Double line: hidden tests or viva. Filled: done. Red pen: a hint worth a look. Select a seat to open the student.
-      </p>
+      <Legend />
+    </div>
+  )
+}
+
+/** The key under the room plan: a small desk of each kind, drawn the way the room draws it */
+function Legend() {
+  const desk = 'inline-block h-5 w-8 flex-none'
+  const items: [React.ReactNode, string][] = [
+    [<span key="absent" className={cn(desk, 'border border-dashed border-rule')} />, 'Not here yet'],
+    [<span key="coding" className={cn(desk, 'border-[1.5px] border-ink bg-sheet-input')} />, 'Writing'],
+    [<span key="busy" className={cn(desk, 'border-[3px] border-double border-ink bg-sheet')} />, 'Hidden tests or viva'],
+    [
+      <span key="done" className={cn(desk, 'flex items-center justify-center border-[1.5px] border-ink bg-ruled-line')}>
+        <Tick label={null} className="size-3" />
+      </span>,
+      'Done',
+    ],
+    [<span key="flag" className="red-pen w-8 text-center text-[26px] leading-5 font-semibold">!</span>, 'A hint worth a look'],
+  ]
+  return (
+    <div className="flex flex-col gap-2">
+      <ul aria-label="Key" className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-base text-ink-2">
+        {items.map(([mark, text]) => (
+          <li key={text} className="flex items-center gap-2">
+            <span aria-hidden="true" className="flex">{mark}</span>
+            {text}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-base text-muted">Select a seat to open the student.</p>
     </div>
   )
 }
@@ -473,17 +521,22 @@ function Clock() {
 }
 
 function Activity() {
-  const { activity, connected } = useExamContext()
+  const { activity, connected, phase } = useExamContext()
+  const live = phase === 'live'
   return (
     <Card aria-labelledby="activity-h">
       <div className="flex items-baseline gap-4 border-b-[1.5px] border-ink px-5 py-3.5">
         <h2 id="activity-h" className="m-0 text-[21px] font-semibold">
           Activity
         </h2>
-        <span className="paper-cap">{connected ? 'Live' : 'Paused'}</span>
+        <span className="paper-cap">{!live ? 'Exam over' : connected ? 'Live' : 'Paused'}</span>
       </div>
       {activity.length === 0 ? (
-        <p className="m-0 px-5 py-4 text-lg text-muted">What students do appears here as it happens.</p>
+        <p className="m-0 px-5 py-4 text-lg text-muted">
+          {live
+            ? 'What students do appears here as it happens.'
+            : 'This list fills only while the page is open during the exam. Each student’s full log is on their page under Results.'}
+        </p>
       ) : (
         <ol className="m-0 max-h-[320px] list-none overflow-y-auto p-0">
           {activity.slice(0, 30).map((item) => (

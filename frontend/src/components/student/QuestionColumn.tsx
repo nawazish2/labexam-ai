@@ -39,7 +39,7 @@ export function QuestionColumn({
         </div>
       </div>
 
-      <p className="m-0 text-[19px] leading-[1.55] text-pretty whitespace-pre-wrap">{question.statement}</p>
+      <Statement text={question.statement} />
 
       <dl className="m-0 flex flex-wrap gap-x-7 gap-y-1 border-y border-rule py-3 text-[17px]">
         <div className="flex items-baseline gap-2">
@@ -98,7 +98,16 @@ export function QuestionColumn({
                 <CopyButton text={sample.input} label={`Copy sample ${index + 1} ${sql ? 'database' : 'input'}`} />
               </div>
               {sql ? (
-                <Block label="The database (SQL that creates and fills it)" text={sample.input} boxed />
+                // The tables are listed above, so the SQL behind them is folded away until wanted
+                <details className="group border border-rule bg-sheet">
+                  <summary className="paper-focus flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 font-mono text-13 font-semibold [&::-webkit-details-marker]:hidden">
+                    The SQL that creates and fills this database
+                    <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+                  </summary>
+                  <pre className="m-0 max-h-48 overflow-auto border-t border-rule px-3 py-2 font-mono text-13 leading-[1.7] whitespace-pre-wrap">
+                    {sample.input || ' '}
+                  </pre>
+                </details>
               ) : (
                 <Block label="Input" text={sample.input} />
               )}
@@ -130,6 +139,35 @@ export function QuestionColumn({
           : 'Hidden tests run when you hand in. A short spoken viva then asks you to explain the code you wrote.'}
       </p>
     </section>
+  )
+}
+
+/**
+ * The statement as the teacher wrote it. Indented lines (a table's columns, a code sample) are
+ * set in mono and kept on one line each, so "name TEXT," never wraps onto a line of its own.
+ */
+function Statement({ text }: { text: string }) {
+  const parts: { indented: boolean; lines: string[] }[] = []
+  for (const line of text.replace(/\s+$/, '').split('\n')) {
+    const indented = /^(\s{2,}|\t)\S/.test(line)
+    const last = parts.at(-1)
+    if (last && last.indented === indented) last.lines.push(line)
+    else parts.push({ indented, lines: [line] })
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {parts.map((part, index) =>
+        part.indented ? (
+          <pre key={index} className="m-0 overflow-x-auto font-mono text-[15px] leading-[1.7] text-ink-2">
+            {part.lines.map((line) => line.trimStart()).join('\n')}
+          </pre>
+        ) : (
+          <p key={index} className="m-0 text-[19px] leading-[1.55] text-pretty whitespace-pre-wrap">
+            {part.lines.join('\n')}
+          </p>
+        ),
+      )}
+    </div>
   )
 }
 

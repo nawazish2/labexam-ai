@@ -45,7 +45,8 @@ export function Wordmark({ to, size = 'default' }: { to?: string; size?: 'defaul
 /** Mono links; the current page is ink and underlined, the others muted. */
 export function Nav({ items, label = 'Main' }: { items: NavItem[]; label?: string }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-1 max-sm:-ml-2.5">
+    // On a phone the nav takes its own line under the wordmark and Sign out
+    <nav aria-label={label} className="flex flex-wrap gap-1 max-sm:order-1 max-sm:-ml-2.5 max-sm:basis-full">
       {items.map((item) => (
         <NavLink
           key={item.to}
@@ -84,13 +85,14 @@ export function PageHeader({
   children?: ReactNode
 }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b-[3px] border-double border-ink pt-[22px] pb-[18px]">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-4 border-b-[3px] border-double border-ink pt-[22px] pb-[18px] sm:gap-x-8">
       <div className="flex items-baseline gap-3.5">
         <Wordmark to={home} />
-        <span className="paper-cap">{role}</span>
+        {/* On a phone the wordmark and Sign out share a line; the nav already says whose pages these are */}
+        <span className={cn('paper-cap', children && 'max-sm:hidden')}>{role}</span>
       </div>
       {nav}
-      <div className="flex-[1_1_40px]" />
+      <div className="flex-[1_1_0px] sm:flex-[1_1_40px]" />
       {children && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-5 gap-y-3">{children}</div>}
     </header>
   )

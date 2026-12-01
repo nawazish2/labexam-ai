@@ -42,7 +42,8 @@ export function countdown(seconds: number): string {
 
 /** 16.3, 18, 8.33: marks without trailing zeros */
 export function marks(value: number): string {
-  return String(Math.round(value * 100) / 100)
+  // One decimal at most: 6.67 reads like an error to a student, 6.7 doesn't
+  return String(Math.round(value * 10) / 10)
 }
 
 /** "Good morning" by the hour */

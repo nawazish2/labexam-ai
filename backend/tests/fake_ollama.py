@@ -90,7 +90,7 @@ class Ollama(BaseHTTPRequestHandler):
         if wanted == ["explain", "modify", "predict"]:
             reply = VIVA_QUESTIONS
         elif wanted == ["score", "reason"]:
-            reply = {"score": 2, "reason": "Correct and specific to the code."}
+            reply = {"score": 2, "reason": "You explained your own code clearly and specifically."}
         else:
             reply = answer(body["messages"][-1]["content"])
         self.send({"message": {"role": "assistant", "content": json.dumps(reply)}})

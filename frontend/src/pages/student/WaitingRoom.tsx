@@ -10,7 +10,7 @@ import { canRecord } from '@/lib/recorder'
 import { LANGUAGE_NAMES, type StudentExam } from '@/lib/student'
 
 const RULES = [
-  'Every question is your own version. The students next to you have different ones.',
+  'Every question is your own variant. The students next to you have different ones.',
   'You can run the sample tests as often as you like. Hidden tests run after you hand in.',
   'Leaving this window and pasting are noted for your teacher as hints. They never cut marks by themselves.',
   'After you hand in, a short spoken viva asks about your code.',
@@ -115,7 +115,7 @@ function MicCheck() {
           ? 'Microphone works'
           : state === 'blocked'
             ? 'The microphone is blocked. Allow it in the browser, or type your answers in the viva.'
-            : 'Check your microphone for the viva'}
+            : 'Test your microphone now, so the viva doesn’t stop to ask. If it fails, you can type.'}
       </span>
       {state !== 'ok' && (
         <Button variant="secondary" size="sm" onClick={test} disabled={state === 'testing'}>

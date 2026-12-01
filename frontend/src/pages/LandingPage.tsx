@@ -43,7 +43,7 @@ const NAV = [
 const STEPS = [
   {
     title: 'Your own variant',
-    text: 'Every student gets a different version of the same question, and neighbouring seats never match.',
+    text: 'Every student gets a different variant of the same question, and neighbouring seats never match.',
   },
   {
     title: 'Checked automatically',
@@ -112,7 +112,7 @@ const PROBLEMS = [
   {
     problem: 'One question for the whole row',
     detail: 'Neighbours can read each other’s screens, so one good answer spreads along the bench.',
-    fix: 'Every seat gets its own version, and the eight seats around it all differ.',
+    fix: 'Every seat gets its own variant, and the eight seats around it all differ.',
   },
   {
     problem: 'An AI can write the answer',
@@ -154,11 +154,11 @@ const SAMPLE_TESTS: { name: string; status: 'pass' | 'fail'; note: string }[] = 
 ]
 
 const FOR_TEACHERS: ReactNode[] = [
-  'Write one base problem and its solution. The AI drafts versions with their own hidden tests, and each one is run before you see it.',
-  'Approve a pool of versions. Seats are filled so that no two neighbours get the same one.',
+  'Write one base problem and its solution. The AI drafts variants with their own hidden tests, and each one is run before you see it.',
+  'Approve a pool of variants. Seats are filled so that no two neighbours get the same one.',
   'Watch the room live: who is coding, who has handed in, who is in the viva.',
   'Review copy matches side by side, with the matching lines highlighted.',
-  'Sign off every mark. A change needs a reason, and the student sees it on their marks.',
+  'Confirm every mark. A change needs a reason, and the student sees it on their marks.',
 ]
 
 const FOR_STUDENTS: ReactNode[] = [
@@ -166,7 +166,7 @@ const FOR_STUDENTS: ReactNode[] = [
   'Write your answer in C++, Java, Python or C, and run it on the sample tests as often as you like.',
   'Hand in once for the whole paper. The hidden tests run straight after.',
   'Answer three spoken questions about your own code. There are no trick questions about theory.',
-  'See your marks, test by test, once the teacher has signed them off.',
+  'See your marks, test by test, once the teacher has confirmed them.',
 ]
 
 const PAPERS = [
@@ -218,7 +218,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can two neighbours copy from each other?',
-    a: 'Not easily. Every question has its own pool of versions, and the seating rule makes sure the eight seats around a student all have a different version, on every question of the paper.',
+    a: 'Not easily. Every question has its own pool of variants, and the seating rule makes sure the eight seats around a student all have a different variant, on every question of the paper.',
   },
   {
     q: 'Which labs can use it today?',
@@ -226,7 +226,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can I write my own questions?',
-    a: 'Yes. Write a base problem and its solution, add versions by hand or let the AI draft them, and approve the ones you want. A paper can have one to four questions, each with its own marks.',
+    a: 'Yes. Write a base problem and its solution, add variants by hand or let the AI draft them, and approve the ones you want. A paper can have one to four questions, each with its own marks.',
   },
   {
     q: 'How long does the viva take?',
@@ -401,7 +401,7 @@ export function LandingPage() {
           </h2>
           <div className="grid gap-10 lg:grid-cols-2">
             <Card>
-              <CardHeader title="For teachers" rule="double" aside={<span className="paper-cap">Set, watch, sign off</span>} />
+              <CardHeader title="For teachers" rule="double" aside={<span className="paper-cap">Set, watch, confirm</span>} />
               <div className="px-5 pt-5 pb-3">
                 <NumberedList items={FOR_TEACHERS} />
               </div>
@@ -448,7 +448,7 @@ export function LandingPage() {
         </section>
 
         <section id="papers" aria-labelledby="papers-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
-          <SectionHead id="papers-h" title="Five papers, ready to set" label="3 questions × 5 hand-written versions each" />
+          <SectionHead id="papers-h" title="Five papers, ready to set" label="3 questions × 5 hand-written variants each" />
           <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {PAPERS.map((paper) => (
               <li key={paper.subject}>
@@ -549,8 +549,8 @@ export function LandingPage() {
                 <CardHeader title="Marks sheet" rule="double" aside={<span className="paper-cap">One student · 3 questions</span>} />
                 <DefinitionRows rows={MARKS} />
                 <div className="flex items-baseline justify-between gap-3 border-t-[1.5px] border-ink px-5 py-4">
-                  <span className="paper-cap text-ink">Signed off by the teacher</span>
-                  <Tick label="Signed off" />
+                  <span className="paper-cap text-ink">Confirmed by the teacher</span>
+                  <Tick label="Confirmed" />
                 </div>
               </Card>
               <p className="m-0 text-[17px] text-muted italic">
@@ -618,7 +618,7 @@ export function LandingPage() {
           </nav>
         </footer>
         <p className="m-0 pb-9 text-[15px] text-muted">
-          A B.Tech final-year project. Marks come only from hidden tests and the viva; the teacher signs off every one.
+          A B.Tech final-year project. Marks come only from hidden tests and the viva; the teacher confirms every one.
         </p>
       </div>
     </div>

@@ -2,11 +2,12 @@
 // and for one exam, its title block and tabs (Setup, Live, Results, Copy check).
 
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 
 import { Button, HeaderUser, Nav, Page, PageHeader, TEACHER_NAV } from '@/components/paper'
 import { HOME, useSignOut, useUser } from '@/lib/auth'
 import { useExamContext } from '@/lib/examContext'
+import { routeName, usePageTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 
 /** A teacher page: header with Home, Exams, Problems, Students, then the page. */
@@ -16,8 +17,11 @@ export function TeacherPage({ children }: { children: ReactNode }) {
   return (
     <Page>
       <PageHeader role="Teacher" home={HOME.teacher} nav={<Nav items={TEACHER_NAV} />}>
-        <HeaderUser name={user.name} />
-        <Button variant="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+        {/* A phone has room for the wordmark and Sign out on one line, not the name too */}
+        <span className="contents max-sm:hidden">
+          <HeaderUser name={user.name} />
+        </span>
+        <Button variant="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending} title={`Signed in as ${user.name}`} className="max-sm:min-h-10 max-sm:px-3.5 max-sm:text-sm">
           Sign out
         </Button>
         {signOut.isError && (
@@ -44,6 +48,8 @@ const TABS = [
  */
 export function ExamHeading({ label, facts, actions }: { label: string; facts?: ReactNode; actions?: ReactNode }) {
   const { exam, phase } = useExamContext()
+  const { pathname } = useLocation()
+  usePageTitle(`${routeName(pathname)} · ${exam.title}`)
   return (
     <div className="flex flex-col gap-5 pt-7 pb-6">
       <div className="flex flex-wrap items-end gap-x-7 gap-y-4">
