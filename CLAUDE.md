@@ -70,7 +70,7 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 
 ## Timeline and open work (as of 1 Dec 2026)
 
-- **Submission 3 Dec 2026.** The app is feature-complete: several questions per exam (#75), demo polish (#76), every page reviewed and fixed (#80, 1 Dec). Open PRs #73, #74, #77, #78 were folded into #80 on 1 Dec.
+- **Submission 3 Dec 2026; demo 9 Dec 2026.** The app is feature-complete: several questions per exam (#75), demo polish (#76), every page reviewed and fixed (#80, 1 Dec). Open PRs #73, #74, #77, #78 were folded into #80 on 1 Dec.
 - **Detector done** (PR #71): UniXcoder ships (test F1 0.90, 2.5% false flags on POJ-104 student code, GPT-4o held out). Qwen + LoRA was dropped for GPU time; say so in the report. No more retraining.
 - **Demo:** `python -m app.demo prepare` leaves a finished DSA exam with a planted copy; the timed script is docs/demo.md.
 - **Test rounds** (`sh scripts/test-round.sh [URL]`, docs/test-rounds.md): 15 scripted sessions + browser drills + Locust, against localhost or the deployed site; results in `docs/results/rounds/<tag>/` feed the report's controlled evaluation.
