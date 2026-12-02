@@ -1,0 +1,42 @@
+# LabExam AI online for free, from the Mac (docs/deploy.md, "Free: from the Mac"). Merged over
+# docker-compose.yml by deploy/tunnel.sh. The Mac runs everything as for the lab (database,
+# sandbox, API, worker; Qwen in the Ollama app; Whisper and the detector in the worker), and a
+# free Cloudflare quick tunnel gives it a public https link. No port on the Mac is opened: the
+# tunnel connects out to Cloudflare, and visits come back down it.
+services:
+  # The built web app, and /api forwarded to the API (the same Caddy image as on a cloud server)
+  web:
+    build:
+      context: ./frontend
+      target: cloud
+    restart: unless-stopped
+    volumes:
+      - ./frontend/caddy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Cloudflare's free quick tunnel: no account, no card. It prints the link
+  # (https://<random words>.trycloudflare.com) in its log; the link changes when it restarts.
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.0
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:80"]
+    environment:
+      # Only whether the login key is set, never the key: the site must not go public with the
+      # development key, or anyone could sign in as anyone
+      JWT_SECRET_SET: ${JWT_SECRET:?set JWT_SECRET in .env first (docs/deploy.md)}
+    depends_on:
+      - web
+
+  api:
+    restart: unless-stopped
+
+  worker:
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+
+  sandbox:
+    restart: unless-stopped

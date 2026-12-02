@@ -11,7 +11,7 @@ B.Tech 7th-semester project by Nawazish Khan (leader), Sharanjit Kaur and Shreya
 - [Build plan](docs/plan.md): schedule, setup steps, who owns what, risks
 - [Architecture and design](docs/architecture.md): stack, diagrams, design rules, data model
 - [Detector training guide](docs/detector-training.md): datasets, pipeline, training, evaluation
-- [LabExam AI online](docs/deploy.md): the free Oracle Cloud server, its https link, and testing it many times
+- [LabExam AI online](docs/deploy.md): free from the Mac through a Cloudflare tunnel (`sh deploy/tunnel.sh`), or on a free Oracle Cloud server, and testing it many times
 - [Team trial setup](docs/trial-setup.md): the server laptop, the lab's Wi-Fi, fallback drills
 - [Future scope](docs/future-scope.md): how other branches (ECE, EE, Mech, Civil, BCA) could use it
 - [Tracker](https://github.com/nawazish2/labexam-ai/milestones): one issue per task, grouped by sprint, also on the [project board](https://github.com/users/nawazish2/projects/2)

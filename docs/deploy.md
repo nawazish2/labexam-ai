@@ -1,8 +1,121 @@
 # LabExam AI online
 
-LabExam AI runs on one free cloud server, so any laptop or phone can open it at a normal https
-link and nobody's own laptop has to stay on. The server is an **Oracle Cloud Always Free** ARM
-machine (4 cores, 24 GB of memory), and it runs the same containers as a laptop does:
+There are two ways to put LabExam AI online. Both run exactly the same containers as a laptop
+does; only the way in from the internet differs.
+
+| | Free: from the Mac | A free cloud server |
+| --- | --- | --- |
+| Costs | nothing, no account, no card | nothing, but needs an Oracle Always Free machine (often out of capacity) |
+| Runs on | the Mac, which must stay on and awake | the server; the Mac can be off |
+| Link | `https://<random words>.trycloudflare.com`, new each time the tunnel starts | a fixed `https://labexam.<ip>.sslip.io` |
+| Qwen | the Ollama app on the Mac's GPU (fast) | the server's CPU (30 to 60 s a viva question) |
+
+## Free: from the Mac (Cloudflare quick tunnel)
+
+```
+ any laptop or phone ──https──▶ Cloudflare ══tunnel══▶ Mac: Caddy (web app + /api) ──▶ API ──▶ PostgreSQL
+                                                                                       │
+                                                          worker ──────────────────────┼──▶ go-judge sandbox
+                                                                                       └──▶ Ollama app (Qwen2.5-Coder 7B)
+                                                          (Whisper and the detector run inside the worker and the API)
+```
+
+- **Cloudflare's quick tunnel** (`cloudflared`, free, no account) connects *out* from the Mac to
+  Cloudflare and gets a public https link. Visitors reach Cloudflare, which sends their requests
+  down the tunnel. No port on the Mac or the router is opened, and https comes from Cloudflare,
+  so the viva page can use the microphone on any laptop or phone.
+- **Caddy** serves the built web app and forwards `/api` (and the WebSockets) to the API: the
+  same Caddy as on a cloud server, with [`Caddyfile.tunnel`](../frontend/caddy/Caddyfile.tunnel).
+- **Everything else is the normal stack**: PostgreSQL, the go-judge sandbox, the API and the
+  worker from `docker-compose.yml`, plus Qwen in the Ollama app on the Mac.
+
+The files: [`deploy/compose.tunnel.yml`](../deploy/compose.tunnel.yml) (Caddy and the tunnel,
+merged over `docker-compose.yml`) and [`deploy/tunnel.sh`](../deploy/tunnel.sh).
+
+### Step by step, on the Mac
+
+**1. Update the code.**
+
+```bash
+cd ~/labexam-ai
+git checkout main && git pull
+```
+
+**2. A secret login key.** The site is public, so it must not use the development key
+(`tunnel.sh` refuses to start without one). Skip this if `.env` already has a `JWT_SECRET=` with
+a value (`grep JWT_SECRET .env`).
+
+```bash
+sed -i '' "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+```
+
+Changing it signs everyone out once; passwords stay the same.
+
+**3. The AI models.**
+
+- **Qwen2.5-Coder 7B** (variants and viva questions): open the **Ollama** app, then
+  `ollama pull qwen2.5-coder:7b` (once, about 5 GB). Check: `ollama list`.
+- **Whisper** (spoken viva answers): nothing to do. The worker downloads the "small" model into
+  the `data` volume the first time someone answers aloud, and keeps it.
+- **The AI-code detector** (UniXcoder, ONNX): the files must be in `detector/model/` (they aren't
+  in git). Check with `ls detector/model/`; `tunnel.sh` prints whether it loads.
+
+**4. Start it.** The first build takes a few minutes.
+
+```bash
+sh deploy/tunnel.sh
+```
+
+It builds the web app (Bun) and the backend, starts the database, sandbox, API, worker, Caddy
+and the tunnel, waits for the link, checks it answers, checks the detector, and ends with:
+
+```
+== LabExam AI is online at https://<random words>.trycloudflare.com
+```
+
+Open that link on another laptop or a phone, on mobile data, to be sure it works from outside.
+
+**5. Keep the Mac awake** while the site should be up: plugged in, lid open, and in a second
+Terminal window `caffeinate -dis` (stop it with Ctrl+C).
+
+**6. Accounts.** The site uses the Mac's own database, so every exam, student and mark already
+there is online too. The demo accounts' password `labexam-demo` is public, so before sending the
+link to anyone but an examiner, give the teacher a new password:
+
+```bash
+docker compose exec api python -m app.users set-password teacher@example.com
+```
+
+**7. Test it through the link** (each says plainly whether it passed):
+
+```bash
+docker compose exec -T -e API_URL=https://<link> api python -m app.exam_check   # one whole exam
+sh scripts/test-round.sh https://<link>                                       # the full test round
+```
+
+### Everyday commands (on the Mac, in `~/labexam-ai`)
+
+| Task | Command |
+| --- | --- |
+| Start, or start again after a restart (prints the new link) | `sh deploy/tunnel.sh` |
+| Show the link again | `sh deploy/tunnel.sh link` |
+| Take the site offline (data stays) | `sh deploy/tunnel.sh stop` |
+| Logs | `sh deploy/tunnel.sh logs` |
+| Back to day-to-day development (Vite on localhost:5173) | `sh deploy/tunnel.sh stop && docker compose up -d` |
+
+`http://localhost:8000/docs` still works on the Mac while the site is online. The link changes
+whenever the tunnel starts again (a Mac restart, `tunnel.sh stop`), so send the new one round.
+Cloudflare's quick tunnels are meant for testing and demos and carry no uptime promise, which
+suits a project demo; a fixed link would need a domain of your own on Cloudflare.
+
+**If something goes wrong:** no link after 2 minutes means the Mac can't reach Cloudflare
+(`sh deploy/tunnel.sh logs`; try another network, some college Wi-Fi blocks it). Viva
+questions that are always the fallbacks mean Ollama isn't running or the model isn't pulled.
+
+## Or: a free cloud server (Oracle Always Free)
+
+The server is an **Oracle Cloud Always Free** ARM machine (4 cores, 24 GB of memory), and it
+runs the same containers as a laptop does, so nobody's own laptop has to stay on:
 
 ```
  any laptop ──https──▶ Caddy (web app + /api) ──▶ API ──▶ PostgreSQL
@@ -26,7 +139,7 @@ The files: [`deploy/compose.cloud.yml`](../deploy/compose.cloud.yml) (Ollama and
 over `docker-compose.yml`), [`frontend/caddy/Caddyfile`](../frontend/caddy/Caddyfile),
 [`deploy/setup.sh`](../deploy/setup.sh) and [`deploy/check.sh`](../deploy/check.sh).
 
-## 1. Make the server (once, in the browser)
+### 1. Make the server (once, in the browser)
 
 1. Sign up at [cloud.oracle.com](https://cloud.oracle.com). Pick **India South (Hyderabad)** or
    **India West (Mumbai)** as the home region; it can't be changed later. The card is only
@@ -49,7 +162,7 @@ over `docker-compose.yml`), [`frontend/caddy/Caddyfile`](../frontend/caddy/Caddy
 Oracle can reclaim a free machine that sits nearly idle for 7 days. Upgrading the account to
 **Pay As You Go** stops that; it stays free within the Always Free limits.
 
-## 2. Put LabExam AI on it
+### 2. Put LabExam AI on it
 
 From the Mac:
 
@@ -100,7 +213,7 @@ docker compose restart api worker
 docker compose exec api python -m app.detector check
 ```
 
-## 3. Testing it many times
+### 3. Testing it many times
 
 Run these after every update, and as often as you like before the demo. Each one says plainly
 whether it passed.
@@ -133,7 +246,7 @@ LOADTEST_HOST=https://<site> LOADTEST_PASSWORD=<printed password> \
 The report lands in `docs/results/loadtest.html` on the server; copy it to the Mac with `scp`.
 Afterwards, `docker compose exec api python -m app.seed remove` deletes the 30 test students.
 
-## Everyday commands (on the server, in `~/labexam-ai`)
+### Everyday commands (on the server, in `~/labexam-ai`)
 
 | Task | Command |
 | --- | --- |
@@ -146,7 +259,7 @@ Afterwards, `docker compose exec api python -m app.seed remove` deletes the 30 t
 The containers start again by themselves after the server reboots. The database is still
 copied to `backups/` every 5 minutes, and README.md "Backups" says how to bring one back.
 
-## If something goes wrong
+### If something goes wrong
 
 - **The link doesn't open at all**: check the three ingress rules in step 1.3, and
   `sudo iptables -L INPUT -n | head` on the server shows ACCEPT lines for 80 and 443.
