@@ -23,9 +23,10 @@ services:
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "--url", "http://web:80"]
     environment:
-      # Only whether the login key is set, never the key: the site must not go public with the
-      # development key, or anyone could sign in as anyone
-      JWT_SECRET_SET: ${JWT_SECRET:?set JWT_SECRET in .env first (docs/deploy.md)}
+      # Only whether the login key is set, never the key itself. deploy/tunnel.sh refuses to
+      # start without one: the site must not go public with the development key, or anyone
+      # could sign in as anyone
+      JWT_SECRET_SET: ${JWT_SECRET:+yes}
     depends_on:
       - web
 
