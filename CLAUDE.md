@@ -37,7 +37,7 @@ docker compose up --build
 docker compose exec api python -m app.users demo   # first time only
 ```
 
-Web on http://localhost:5173, API docs on http://localhost:8000/docs. **Online** (a must, decided 22 Nov 2026): an Oracle Cloud Always Free ARM server runs the same stack plus Ollama and Caddy (Let's Encrypt https on an sslip.io name); see [docs/deploy.md](docs/deploy.md). Live checks there: `sh deploy/check.sh 5`. Checks before a PR (CI runs the same):
+Web on http://localhost:5173, API docs on http://localhost:8000/docs. **Online** (a must, decided 22 Nov 2026): no free cloud server could be had (Oracle full, Google wants prepayment, Azure credit used), so the Mac runs the stack and a free Cloudflare quick tunnel gives it an https link: `sh deploy/tunnel.sh` (Caddy + cloudflared, `deploy/compose.tunnel.yml`). An Oracle Always Free server setup also exists. Both in [docs/deploy.md](docs/deploy.md). Checks before a PR (CI runs the same):
 
 ```bash
 docker compose exec api sh -c "ruff check . && ruff format --check . && pytest"
@@ -70,12 +70,12 @@ Live end-to-end checks: `python -m app.sandbox`, `app.grading`, `app.exam_check`
 
 ## Timeline and open work (as of 1 Dec 2026)
 
-- **Submission 3 Dec 2026.** The app is feature-complete: several questions per exam (#75), demo polish (#76), every page reviewed and fixed (#80, 1 Dec). Open PRs #73, #74, #77, #78 were folded into #80 on 1 Dec.
+- **Submission 3 Dec 2026; demo 9 Dec 2026.** The app is feature-complete: several questions per exam (#75), demo polish (#76), every page reviewed and fixed (#80, 1 Dec). Open PRs #73, #74, #77, #78 were folded into #80 on 1 Dec.
 - **Detector done** (PR #71): UniXcoder ships (test F1 0.90, 2.5% false flags on POJ-104 student code, GPT-4o held out). Qwen + LoRA was dropped for GPU time; say so in the report. No more retraining.
 - **Demo:** `python -m app.demo prepare` leaves a finished DSA exam with a planted copy; the timed script is docs/demo.md.
 - **Test rounds** (`sh scripts/test-round.sh [URL]`, docs/test-rounds.md): 15 scripted sessions + browser drills + Locust, against localhost or the deployed site; results in `docs/results/rounds/<tag>/` feed the report's controlled evaluation.
 - **Nawazish, on the Mac:** one real spoken viva answer; the controlled evaluation run; backup video (#28); report review and rehearsal (#31, #32). The report is written by the team, not Claude (Nawazish, 24 Nov).
-- **Online deploy** (docs/deploy.md) waits on a free server; the demo runs on the Mac.
+- **Online:** `sh deploy/tunnel.sh` on the Mac (2 Dec); the link changes on every restart, and the Mac must stay awake.
 
 ## Holds: don't start these unless asked
 

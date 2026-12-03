@@ -1,0 +1,37 @@
+# LabExam AI online through a free Cloudflare quick tunnel (docs/deploy.md, "Free: from the
+# Mac"). Cloudflare gives the site an https link (https://<random words>.trycloudflare.com) and
+# sends each visit down the tunnel to this Caddy as plain http inside Docker, so Caddy has no
+# certificate of its own and no port open on the Mac. Mounted over the cloud Caddyfile by
+# deploy/compose.tunnel.yml.
+:80 {
+	encode zstd gzip
+
+	# The API, including the exam clock's and the live view's WebSockets. Caddy keeps the
+	# browser's Host header (the trycloudflare.com name), so the sockets' same-page check holds.
+	handle /api/* {
+		# Spoken viva answers are uploaded here (the API refuses more than 5 MB itself)
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy api:8000 {
+			# Every visit came in over https at Cloudflare, so the login cookie is marked secure
+			header_up X-Forwarded-Proto https
+			# The visitor's own address, which Cloudflare puts in this header, for the
+			# wrong-password limit; without it every visitor would look like the tunnel
+			header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+		}
+	}
+
+	# The built web app; every other path is a page of the app itself
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}
