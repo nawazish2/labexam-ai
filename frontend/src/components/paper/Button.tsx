@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils'
 // is an underlined link. "pen" and "pen-outline" are red and belong on teacher screens only,
 // for acting on a flag (Review pair, Mark as copied).
 const buttonVariants = cva(
-  'paper-focus inline-flex shrink-0 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-xs border-[1.5px] font-mono text-sm font-semibold no-underline transition-colors disabled:cursor-not-allowed aria-disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
+  'paper-focus inline-flex shrink-0 cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-xs border-[1.5px] font-mono text-sm font-semibold no-underline transition-[background-color,color,transform,box-shadow] duration-150 ease-out enabled:active:translate-x-[1.5px] enabled:active:translate-y-[1.5px] motion-reduce:transition-none motion-reduce:active:translate-x-0 motion-reduce:active:translate-y-0 disabled:cursor-not-allowed aria-disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
   {
     variants: {
       variant: {
         primary:
-          'border-ink bg-ink text-sheet hover:bg-ink-2 disabled:border-dashed disabled:border-faint disabled:bg-transparent disabled:text-muted',
+          'border-ink bg-ink text-sheet shadow-[2px_2px_0_var(--color-rule)] hover:bg-ink-2 enabled:active:shadow-none disabled:border-dashed disabled:border-faint disabled:bg-transparent disabled:text-muted disabled:shadow-none',
         secondary:
           'border-ink bg-transparent text-ink hover:bg-sheet disabled:border-faint disabled:text-faint',
-        text: 'border-transparent bg-transparent text-ink underline decoration-1 underline-offset-4 hover:text-muted disabled:text-faint',
+        text: 'border-transparent bg-transparent text-ink underline decoration-1 underline-offset-4 hover:text-muted active:translate-x-0 active:translate-y-0 disabled:text-faint',
         pen: 'border-red-pen bg-red-pen text-sheet hover:brightness-90',
         'pen-outline': 'border-red-pen bg-transparent text-red-pen hover:bg-sheet',
       },

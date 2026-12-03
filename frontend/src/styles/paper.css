@@ -28,9 +28,36 @@
   --shadow-sheet: 6px 6px 0 var(--color-ink);
   --shadow-sheet-lg: 8px 8px 0 var(--color-ink);
   --shadow-sheet-sm: 5px 5px 0 var(--color-ink);
+  --shadow-sheet-xs: 2px 2px 0 var(--color-ink);
 }
 
 @layer components {
+  /* Archival cotton-paper grain: subtle tactile tooth without external assets */
+  .paper {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.032'/%3E%3C/svg%3E");
+  }
+
+  /* Animated ink underline for masthead navigation links */
+  .paper-nav-link {
+    position: relative;
+  }
+  .paper-nav-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    height: 1.5px;
+    background: var(--color-ink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .paper-nav-link:hover::after,
+  .paper-nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
   /* A small mono label in capitals, above a value or as a table head */
   .paper-cap {
     font-family: var(--font-mono);

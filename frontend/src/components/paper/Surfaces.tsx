@@ -7,7 +7,7 @@ export function Card({
   className,
   lift = 'default',
   ...props
-}: ComponentProps<'section'> & { lift?: 'default' | 'hero' | 'phone' | 'none' }) {
+}: ComponentProps<'section'> & { lift?: 'default' | 'hero' | 'phone' | 'subtle' | 'none' }) {
   return (
     <section
       className={cn(
@@ -15,6 +15,7 @@ export function Card({
         lift === 'default' && 'shadow-sheet',
         lift === 'hero' && 'shadow-sheet-lg',
         lift === 'phone' && 'shadow-sheet-sm',
+        lift === 'subtle' && 'shadow-sheet-xs',
         className,
       )}
       {...props}
