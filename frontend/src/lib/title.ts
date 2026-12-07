@@ -4,11 +4,11 @@
 
 import { useEffect } from 'react'
 
-const APP = 'LabExam AI'
+const APP = 'VivaBench'
 
 // Most specific first: the first pattern that matches the path names the page
 const ROUTES: [RegExp, string][] = [
-  [/^\/$/, 'LabExam AI · Fair lab practical exams'],
+  [/^\/$/, 'VivaBench · Fair lab practical exams'],
   [/^\/login\/?$/, 'Sign in'],
   [/^\/design\/?$/, 'Design system'],
   [/^\/teacher\/?$/, 'Home'],

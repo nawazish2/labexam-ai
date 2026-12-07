@@ -127,7 +127,7 @@ const AT_A_GLANCE = [
   { label: 'Automatic penalties', value: '0' },
 ]
 
-// What goes wrong in a lab practical today, and what LabExam AI does about each
+// What goes wrong in a lab practical today, and what VivaBench does about each
 const PROBLEMS = [
   {
     problem: 'One question for the whole row',
@@ -396,7 +396,7 @@ export function LandingPage() {
                     <p className="m-0 text-lg leading-[1.55] text-pretty text-ink-2">{item.detail}</p>
                   </div>
                   <div className="mt-auto flex flex-col gap-2.5 border-t-[3px] border-double border-ink px-6 pt-5 pb-6">
-                    <span className="paper-cap text-ink">What LabExam AI does</span>
+                    <span className="paper-cap text-ink">What VivaBench does</span>
                     <p className="m-0 text-lg leading-[1.55] text-pretty">{item.fix}</p>
                   </div>
                 </Card>
@@ -737,7 +737,7 @@ export function LandingPage() {
 
         <footer className="flex flex-wrap items-center gap-x-7 gap-y-3 border-t-[3px] border-double border-ink pt-[22px] pb-4">
           <span className="text-xl font-semibold">
-            LabExam <i className="font-medium">AI</i>
+            Viva<i className="font-medium">Bench</i>
           </span>
           <span className="paper-cap">Fair lab practicals</span>
           <div className="flex-1" />

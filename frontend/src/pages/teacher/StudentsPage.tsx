@@ -448,7 +448,7 @@ function printSlips(logins: NewLogin[]) {
         `<div class="slip"><b>${escape(login.name)}</b><span>Roll number</span><code>${escape(login.roll_no)}</code><span>Password</span><code>${escape(login.password ?? '')}</code></div>`,
     )
     .join('')
-  page.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>LabExam AI sign-in slips</title><style>
+  page.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>VivaBench sign-in slips</title><style>
     body{font:15px Georgia,serif;margin:24px;color:#1D1B16}
     .grid{display:grid;grid-template-columns:repeat(2,1fr)}
     .slip{border:1px dashed #5E584C;padding:14px 16px;display:flex;flex-direction:column;gap:2px;break-inside:avoid}

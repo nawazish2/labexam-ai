@@ -21,7 +21,7 @@ export function Page({ className, children, ...props }: ComponentProps<'div'>) {
   )
 }
 
-/** "LabExam AI", with AI in italic. Links home when given somewhere to go. */
+/** "VivaBench", with Bench in italic. Links home when given somewhere to go. */
 export function Wordmark({ to, size = 'default' }: { to?: string; size?: 'default' | 'phone' }) {
   const text = (
     <span
@@ -30,7 +30,7 @@ export function Wordmark({ to, size = 'default' }: { to?: string; size?: 'defaul
         size === 'phone' ? 'text-2xl' : 'text-[30px] leading-9',
       )}
     >
-      LabExam <i className="font-medium">AI</i>
+      Viva<i className="font-medium">Bench</i>
     </span>
   )
   return to ? (

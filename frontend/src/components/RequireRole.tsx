@@ -23,7 +23,7 @@ export function RequireRole({ role }: { role: Role }) {
 function ServerUnreachable({ onRetry }: { onRetry: () => void }) {
   return (
     <Page>
-      <StatePanel kind="error" title="Can’t reach the LabExam AI server." action={<Button onClick={onRetry}>Try again</Button>}>
+      <StatePanel kind="error" title="Can’t reach the VivaBench server." action={<Button onClick={onRetry}>Try again</Button>}>
         Check that it is running, then try again. Nothing you wrote has been lost.
       </StatePanel>
     </Page>
