@@ -7,7 +7,9 @@ from app.llm import LLMClient, LLMError
 
 
 def client(handler) -> LLMClient:
-    return LLMClient("http://ollama", "qwen2.5-coder:7b", transport=httpx.MockTransport(handler))
+    return LLMClient(
+        "http://ollama", "qwen2.5-coder:7b", transport=httpx.MockTransport(handler), mode="local"
+    )
 
 
 def answering(content: str, status: int = 200):

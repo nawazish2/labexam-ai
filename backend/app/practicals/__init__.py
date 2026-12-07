@@ -1,5 +1,5 @@
 """Ready-made practical papers, one per CSE lab subject, each with three questions the way a real
-lab practical is set: DSA, OOP, DBMS, Computer Networks and Software Engineering.
+lab practical is set: DSA, OOP, DBMS, Computer Networks, Software Engineering and Operating Systems.
 
 Every question is a problem with five versions the teacher wrote by hand (in these files), so
 neighbouring seats get different versions of every question. A version is a statement, a
@@ -87,9 +87,9 @@ def expected_output(language: str, solution: str, stdin: str) -> str:
 
 def papers() -> list[Paper]:
     """Every paper, in the order the teacher sees them."""
-    from app.practicals import dbms, dsa, networks, oop, se
+    from app.practicals import dbms, dsa, networks, oop, os_lab, se
 
-    return [dsa.PAPER, oop.PAPER, dbms.PAPER, networks.PAPER, se.PAPER]
+    return [dsa.PAPER, oop.PAPER, dbms.PAPER, networks.PAPER, se.PAPER, os_lab.PAPER]
 
 
 def problem_title(paper: Paper, question: Question) -> str:

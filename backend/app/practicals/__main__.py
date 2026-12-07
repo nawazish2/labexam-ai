@@ -1,7 +1,7 @@
 """Loads the ready-made practical papers (see __init__.py), or removes them again:
 
-    python -m app.practicals load                 all five papers, every student seated
-    python -m app.practicals load --only dbms,cn  just these (dsa, oop, dbms, cn, se)
+    python -m app.practicals load                 all six papers, every student seated
+    python -m app.practicals load --only dbms,os  just these (dsa, oop, dbms, cn, se, os)
     python -m app.practicals load --no-seats      leave the seating to the teacher
     python -m app.practicals remove               the papers' exams and problems
 

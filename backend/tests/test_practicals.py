@@ -27,8 +27,8 @@ class LocalSandbox:
         )
 
 
-def test_five_papers_of_three_questions_with_five_versions_each():
-    assert [paper.subject for paper in PAPERS] == ["DSA", "OOP", "DBMS", "CN", "SE"]
+def test_six_papers_of_three_questions_with_five_versions_each():
+    assert [paper.subject for paper in PAPERS] == ["DSA", "OOP", "DBMS", "CN", "SE", "OS"]
     for paper in PAPERS:
         assert len(paper.questions) == 3, paper.title
         for question in paper.questions:

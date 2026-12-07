@@ -210,6 +210,7 @@ const PAPERS = [
   { subject: 'DBMS', name: 'Database Systems', questions: ['Joins and grouping', 'Subqueries and aggregates', 'Functional dependencies'], lang: 'SQL · Python' },
   { subject: 'CN', name: 'Computer Networks', questions: ['Error detection', 'Routing algorithms', 'IP addressing and subnetting'], lang: 'C++ · Java · Python' },
   { subject: 'SE', name: 'Software Engineering', questions: ['Unit under test', 'Test-case design', 'Software metrics'], lang: 'C++ · Java · Python' },
+  { subject: 'OS', name: 'Operating Systems', questions: ['CPU scheduling', 'Page replacement', 'Deadlock and disk scheduling'], lang: 'C++ · Java · Python · C' },
 ]
 
 // The final detector run (docs/results/results.md): UniXcoder at the calibrated threshold
@@ -257,7 +258,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Which labs can use it today?',
-    a: 'Any lab where the answer is a program or a SQL query: DSA, OOP, DBMS, Computer Networks algorithms, Software Engineering testing, and more. Five ready-made papers come with it. Network, notebook, hardware and upload questions are planned.',
+    a: 'Any lab where the answer is a program or a SQL query: DSA, OOP, DBMS, Operating Systems, Computer Networks algorithms, Software Engineering testing, and more. Six ready-made papers come with it. Network, notebook, hardware and upload questions are planned.',
   },
   {
     q: 'Can I write my own questions?',
@@ -587,8 +588,8 @@ export function LandingPage() {
         </section>
 
         <section id="papers" aria-labelledby="papers-h" className="scroll-mt-6 md:scroll-mt-28 border-t-[1.5px] border-ink pt-16 pb-20">
-          <SectionHead id="papers-h" title="Five papers, ready to set" label="3 questions × 5 hand-written variants each" />
-          <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <SectionHead id="papers-h" title="Six papers, ready to set" label="3 questions × 5 hand-written variants each" />
+          <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {PAPERS.map((paper) => (
               <li key={paper.subject}>
                 <Card lift="subtle" className="flex h-full flex-col">

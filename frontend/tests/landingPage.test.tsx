@@ -97,3 +97,21 @@ test('landing practical preview toggles cleanly between Code C++ and SQL DBMS', 
   expect(container.textContent).toContain('SQL viva')
   expect(container.textContent).toContain('HAVING')
 })
+
+test('landing page lists all six ready-made CSE lab papers including Operating Systems', async () => {
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    )
+  })
+
+  expect(container.textContent).toContain('Six papers, ready to set')
+  for (const label of ['Data Structures', 'Object-Oriented Programming', 'Database Systems', 'Computer Networks', 'Software Engineering', 'Operating Systems']) {
+    expect(container.textContent).toContain(label)
+  }
+  expect(container.textContent).toContain('CPU scheduling')
+  expect(container.textContent).toContain('Page replacement')
+  expect(container.textContent).toContain('Deadlock and disk scheduling')
+})
