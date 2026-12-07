@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     # Ollama runs on the laptop itself rather than in Docker, so on a Mac it can use the GPU
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5-coder:7b"
+    # Optional OpenAI-compatible API fallback (e.g. DeepSeek). Modes: local, fallback, api
+    llm_mode: str = "local"
+    llm_fallback_url: str = ""
+    llm_fallback_model: str = "deepseek-chat"
+    llm_fallback_api_key: str = ""
     # Spoken viva answers: faster-whisper's model, kept in HF_HOME after the first download.
     # "small" understands Indian English well and runs on a laptop CPU in a few seconds.
     whisper_model: str = "small"

@@ -76,3 +76,102 @@ def test_status_when_ollama_is_down():
         raise httpx.ConnectError("connection refused")
 
     assert client(handler).status() == "down"
+
+
+def openai_answering(content: str, status: int = 200):
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(
+            {
+                "path": request.url.path,
+                "auth": request.headers.get("authorization"),
+                "body": json.loads(request.content),
+            }
+        )
+        return httpx.Response(
+            status,
+            json={"choices": [{"message": {"role": "assistant", "content": content}}]},
+        )
+
+    return handler, requests
+
+
+def test_fallback_mode_uses_openai_api_when_ollama_is_down():
+    def ollama_down(request):
+        raise httpx.ConnectError("connection refused")
+
+    api_handler, api_requests = openai_answering('{"title": "From DeepSeek"}')
+    llm = LLMClient(
+        "http://ollama",
+        "qwen2.5-coder:7b",
+        transport=httpx.MockTransport(ollama_down),
+        mode="fallback",
+        fallback_url="https://api.deepseek.com/v1",
+        fallback_api_key="sk-test",
+        fallback_model="deepseek-chat",
+        fallback_transport=httpx.MockTransport(api_handler),
+    )
+
+    answer = llm.chat_json("system", "question", {"type": "object"}, temperature=0.3)
+
+    assert answer == {"title": "From DeepSeek"}
+    assert llm.status() == "ok"
+    [sent] = api_requests
+    assert sent["path"] == "/v1/chat/completions"
+    assert sent["auth"] == "Bearer sk-test"
+    assert sent["body"]["model"] == "deepseek-chat"
+    assert sent["body"]["response_format"] == {"type": "json_object"}
+    assert sent["body"]["temperature"] == 0.3
+
+
+def test_fallback_mode_recovers_when_ollama_returns_bad_json_and_strips_fences():
+    bad_ollama, _ = answering("not json at all")
+    api_handler, _ = openai_answering('```json\n{"score": 2}\n```')
+    llm = LLMClient(
+        "http://ollama",
+        "qwen2.5-coder:7b",
+        transport=httpx.MockTransport(bad_ollama),
+        mode="fallback",
+        fallback_url="https://api.deepseek.com/v1",
+        fallback_api_key="sk-test",
+        fallback_transport=httpx.MockTransport(api_handler),
+    )
+
+    assert llm.chat_json("system", "question", {"type": "object"}) == {"score": 2}
+
+
+def test_api_mode_calls_openai_compatible_endpoint_directly():
+    def should_not_call_ollama(request):
+        raise AssertionError("Ollama should not be called in api mode")
+
+    api_handler, api_requests = openai_answering('{"ok": true}')
+    llm = LLMClient(
+        "http://ollama",
+        "qwen2.5-coder:7b",
+        transport=httpx.MockTransport(should_not_call_ollama),
+        mode="api",
+        fallback_url="https://api.deepseek.com/v1",
+        fallback_api_key="sk-test",
+        fallback_model="deepseek-chat",
+        fallback_transport=httpx.MockTransport(api_handler),
+    )
+
+    assert llm.model == "deepseek-chat"
+    assert llm.status() == "ok"
+    assert llm.chat_json("system", "question", {"type": "object"}) == {"ok": True}
+    assert len(api_requests) == 1
+
+
+def test_api_mode_without_key_is_down_and_raises_llm_error():
+    llm = LLMClient(
+        "http://ollama",
+        "qwen2.5-coder:7b",
+        mode="api",
+        fallback_url="https://api.deepseek.com/v1",
+        fallback_api_key="",
+    )
+
+    assert llm.status() == "down"
+    with pytest.raises(LLMError, match="fallback API isn't configured"):
+        llm.chat_json("system", "question", {"type": "object"})

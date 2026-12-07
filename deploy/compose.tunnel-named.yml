@@ -1,0 +1,8 @@
+# Named Cloudflare tunnel override: merged over deploy/compose.tunnel.yml by deploy/tunnel.sh
+# whenever CLOUDFLARE_TUNNEL_TOKEN is set in .env, giving a permanent custom-domain https URL
+# (e.g. https://labexam.yourdomain.com) that survives restarts and Mac sleep.
+services:
+  tunnel:
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}

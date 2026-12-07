@@ -13,6 +13,11 @@ x-backend-env: &backend-env
   # Ollama runs on the laptop itself, outside Docker, so it can use the GPU (see README.md)
   OLLAMA_URL: http://host.docker.internal:11434
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+  # Optional OpenAI-compatible API fallback (e.g. DeepSeek); local is the offline default
+  LLM_MODE: ${LLM_MODE:-local}
+  LLM_FALLBACK_URL: ${LLM_FALLBACK_URL:-}
+  LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-deepseek-chat}
+  LLM_FALLBACK_API_KEY: ${LLM_FALLBACK_API_KEY:-}
   # Spoken viva answers: recordings wait in /data/audio until transcribed, and the Whisper
   # model is downloaded once into /data/models
   AUDIO_DIR: /data/audio
